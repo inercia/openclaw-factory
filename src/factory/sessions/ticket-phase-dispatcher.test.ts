@@ -280,6 +280,143 @@ describe("authoritative ticket phase dispatcher", () => {
     expect(sends).toHaveLength(1);
   });
 
+  it("creates a no-checkout session without source, preflight or worktree requests", async () => {
+    const { dispatcher, creates, sends, sessions, workspacePreparation } = fixture({
+      managedWorkspaceHost: true,
+      mutateTicket: (ticket) => {
+        ticket.status = "open";
+        ticket.integrationOverride = "none";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+        ticket.delivery = {
+          status: "absent",
+          primarySession: { sessionKey: "agent:writer:factory:primary", agentId: "writer" },
+        };
+      },
+    });
+    sessions.clear();
+    const result = await dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "implementation",
+      initiator: "scheduler", schedulerToken: "scheduler:1",
+      scheduler: { mode: "no-checkout" },
+    });
+    expect(result).toMatchObject({ state: "accepted", resolution: "created" });
+    expect(creates).toHaveLength(1);
+    expect(creates[0]).not.toHaveProperty("worktree");
+    expect(creates[0]).not.toHaveProperty("cwd");
+    expect(workspacePreparation.sourceRoots).not.toHaveBeenCalled();
+    expect(workspacePreparation.preflights).not.toHaveBeenCalled();
+    expect(workspacePreparation.inspections).not.toHaveBeenCalled();
+    expect(String(sends[0]?.message)).toContain("This is a non-code ticket");
+    expect(String(sends[0]?.message)).toContain("PROGRESS: CHECK: task:");
+    const linked = sessions.get(String(result.sessionKey))?.pluginExtensions as Array<{
+      value?: Record<string, unknown>;
+    }>;
+    expect(linked[0]?.value).toMatchObject({ schedulerMode: "no-checkout" });
+    expect(linked[0]?.value).not.toHaveProperty("repository");
+  });
+
+  it("uses the ticket workdir for a no-checkout create", async () => {
+    const { dispatcher, creates, sessions } = fixture({
+      managedWorkspaceHost: true,
+      mutateTicket: (ticket) => {
+        ticket.status = "open";
+        ticket.integrationOverride = "none";
+        ticket.workdir = "/srv/non-code";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+        ticket.delivery = {
+          status: "absent",
+          primarySession: { sessionKey: "agent:writer:factory:primary", agentId: "writer" },
+        };
+      },
+    });
+    sessions.clear();
+    await dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "implementation", initiator: "manual",
+    });
+    expect(creates[0]).toMatchObject({ cwd: "/srv/non-code" });
+    expect(creates[0]).not.toHaveProperty("worktree");
+  });
+
+  it("preserves code-ticket managed create parameters", async () => {
+    const { dispatcher, creates, sessions, ticket } = fixture({
+      managedWorkspaceHost: true,
+      managedPreflight: { state: "none", branch: "openclaw/ob-1" },
+      mutateTicket: (ticket) => {
+        ticket.status = "open";
+        ticket.worktreeMode = "managed";
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+      },
+    });
+    sessions.clear();
+    delete ticket.delivery.primarySession;
+    await dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "implementation", initiator: "manual",
+    });
+    expect(creates).toEqual([expect.objectContaining({
+      cwd: "/repo",
+      worktree: true,
+      worktreeName: "ob-1",
+      worktreeBaseRef: "main",
+    })]);
+  });
+
+  it("rejects a no-checkout classification before creating a session", async () => {
+    const { dispatcher, creates, sends } = fixture({
+      managedWorkspaceHost: true,
+      mutateTicket: (ticket) => {
+        ticket.status = "open";
+        ticket.integrationOverride = "none";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+      },
+    });
+    const result = await dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "implementation", initiator: "manual",
+    });
+    expect(result).toMatchObject({ state: "failed", code: "code_evidence_present" });
+    expect(creates).toHaveLength(0);
+    expect(sends).toHaveLength(0);
+  });
+
+  it("resumes the existing no-checkout primary without creating a second session", async () => {
+    const { dispatcher, creates, sends, sessions } = fixture({
+      mutateTicket: (ticket) => {
+        ticket.status = "blocked";
+        ticket.integrationOverride = "none";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+        ticket.delivery = {
+          status: "absent",
+          primarySession: { sessionKey: "agent:writer:factory:primary", agentId: "writer" },
+        };
+      },
+    });
+    const result = await dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "resume", initiator: "manual",
+    });
+    expect(result).toMatchObject({
+      state: "accepted", resolution: "resumed", sessionKey: "agent:writer:factory:primary",
+    });
+    expect(creates).toHaveLength(0);
+    expect(sends).toHaveLength(1);
+    expect(String(sends[0]?.message)).toContain("This is a non-code ticket");
+    const linked = sessions.get(String(result.sessionKey))?.pluginExtensions as Array<{
+      value?: Record<string, unknown>;
+    }>;
+    expect(linked[0]?.value).toMatchObject({ schedulerMode: "no-checkout" });
+  });
+
   it("keeps one implementation admission episode while the checkout base SHA appears", async () => {
     let releaseSend!: () => void;
     const sendGate = new Promise<void>((resolve) => { releaseSend = resolve; });

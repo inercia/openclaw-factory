@@ -22,6 +22,11 @@
 
 import { managedWorktreeName } from "./worktree-name.ts";
 import { requestsManagedWorktree } from "./worktree-intent.ts";
+import {
+  classifyTicketExecution,
+  type TicketExecutionClassification,
+  type TicketExecutionRow,
+} from "./ticket-execution-mode.ts";
 
 export { managedWorktreeName };
 
@@ -56,12 +61,7 @@ export function normalizeSessionWorkspacePolicy(value: unknown): SessionWorkspac
   };
 }
 
-export interface SessionWorkspaceRow {
-  readonly repository?: string;
-  readonly worktree?: string;
-  readonly worktreeBranch?: string;
-  /** Per-ticket managed worktree intent; `managed` outranks an off policy. */
-  readonly worktreeMode?: "managed" | "none";
+export interface SessionWorkspaceRow extends TicketExecutionRow {
   /** Per-ticket base ref for the managed checkout; overrides the policy. */
   readonly worktreeBaseRef?: string;
   /** Per-ticket name prefix for the managed checkout; overrides the policy. */
@@ -84,6 +84,7 @@ export interface WorktreeInspectionResult {
 }
 
 export type SessionWorkspaceKind =
+  | "no-checkout"
   | "ticket-worktree"
   | "managed-worktree"
   | "ticket-directory"
@@ -113,6 +114,8 @@ export interface SessionWorkspace {
 
 export interface ResolveSessionWorkspaceInput {
   readonly row: SessionWorkspaceRow;
+  /** Live classification supplied by a caller that already resolved it. */
+  readonly classification?: TicketExecutionClassification;
   readonly ticketId: string;
   readonly policy: SessionWorkspacePolicy;
   readonly inspect: (
@@ -168,6 +171,22 @@ export async function resolveSessionWorkspace(
 ): Promise<SessionWorkspace> {
   const { row, policy } = input;
   const warnings: string[] = [];
+  const classification = input.classification ?? (
+    row.repository !== undefined || row.integrationOverride !== undefined ||
+    row.integrationChoiceError !== undefined || row.requirementError !== undefined ||
+    row.hasCodeEvidence !== undefined
+      ? classifyTicketExecution(row, { worktreePolicy: policy.mode })
+      : undefined
+  );
+  if (classification && !classification.ok) {
+    throw Object.assign(new Error(classification.detail), { code: classification.reason });
+  }
+  if (classification?.ok && classification.mode === "no-checkout") {
+    return {
+      kind: "no-checkout",
+      ...(row.workdir ? { cwd: row.workdir } : {}),
+    };
+  }
   const managedIntent = row.worktreeMode === "managed";
   const managedRequested = requestsManagedWorktree(row.worktreeMode, policy.mode);
   const baseRef = row.worktreeBaseRef ?? policy.baseRef;
@@ -350,6 +369,10 @@ export async function resolveSessionWorkspace(
 /** One line an operator can find in the Start log. */
 export function sessionWorkspaceLogLine(ticketId: string, workspace: SessionWorkspace): string {
   switch (workspace.kind) {
+    case "no-checkout":
+      return workspace.cwd
+        ? `no-checkout (workdir ${workspace.cwd})`
+        : "no-checkout (agent default)";
     case "ticket-worktree":
       return `ticket worktree ${workspace.cwd}${workspace.branch ? ` (branch ${workspace.branch})` : ""}`;
     case "managed-worktree":

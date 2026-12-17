@@ -20,7 +20,7 @@ export const FACTORY_TICKET_NAMESPACE = "ticket";
 export const FACTORY_TICKET_SCHEMA_VERSION = 1 as const;
 
 export type TicketLaunchSource = "manual" | "scheduler";
-export type TicketSchedulerMode = "exclusive-direct";
+export type TicketSchedulerMode = "exclusive-direct" | "no-checkout";
 
 /**
  * The stable delivery role a ticket session carries. The primary implementation
@@ -141,9 +141,11 @@ export function ticketLinkOfRow(row: unknown): TicketSessionLink | null {
       replacementReason.length > 1000 || (role !== undefined && role !== "primary")
     )) return null;
     const schedulerMode = value.schedulerMode;
-    if (schedulerMode !== undefined && schedulerMode !== "exclusive-direct") return null;
+    if (schedulerMode !== undefined &&
+        schedulerMode !== "exclusive-direct" && schedulerMode !== "no-checkout") return null;
     const repository = value.repository;
     if (repository !== undefined && (typeof repository !== "string" || !repository.startsWith("/"))) return null;
+    if (schedulerMode === "no-checkout" && repository !== undefined) return null;
     return {
       schemaVersion: FACTORY_TICKET_SCHEMA_VERSION,
       workspaceId,

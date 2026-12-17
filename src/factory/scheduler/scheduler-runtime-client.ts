@@ -698,6 +698,13 @@ export function createSchedulerRuntimeClient(deps: SchedulerRuntimeClientDeps): 
   };
 
   const launchLinkedSession = async (launch: LaunchRequest): Promise<{ sessionKey: string }> => {
+    if (launch.link.schedulerMode === "no-checkout" &&
+        (launch.worktree || launch.link.repository)) {
+      throw Object.assign(
+        new Error("A no-checkout launch cannot request a worktree or repository"),
+        { stage: "create", code: "NO_CHECKOUT_WORKSPACE_INVALID" },
+      );
+    }
     const key = sessionKey(
       launch.agentId,
       launch.link.workspaceId,

@@ -1,7 +1,7 @@
 import type { ExecutorClient } from "../../shared/scheduler-executor.ts";
 import type { TicketSessionClaim } from "../../shared/session-launch.ts";
 import { resolveTicketSession, type TicketSessionGuard, type TicketSessionResolution } from "../../shared/session-launch.ts";
-import { readLinkedSessionScan } from "../../shared/session-link.ts";
+import { linkSessionToTicket, readLinkedSessionScan } from "../../shared/session-link.ts";
 import type { SessionLinkClient } from "../../shared/session-link.ts";
 import { managedWorktreeName } from "../../shared/worktree-name.ts";
 import {
@@ -38,6 +38,8 @@ import type { ManagedWorktreePreflightResult, WorktreeInspectionResult } from ".
 import { deliveryActor } from "../../shared/delivery-actors.ts";
 import { composeFactoryPrompt } from "../../shared/prompt-catalog.ts";
 import type { PromptTemplateContext } from "../../shared/prompt-context.ts";
+import { classifyTicketExecution } from "../../shared/ticket-execution-mode.ts";
+import type { TicketSchedulerMode } from "../../shared/session-link.ts";
 import {
   lifecyclePolicyPromptFacts,
   unavailableLifecyclePolicyPromptFacts,
@@ -64,7 +66,7 @@ export interface TicketPhaseDispatchRequest {
   readonly initiator: "manual" | "scheduler";
   readonly schedulerToken?: string;
   readonly scheduler?: {
-    readonly mode?: "exclusive-direct";
+    readonly mode?: TicketSchedulerMode;
   };
   readonly reconcileOnly?: boolean;
   readonly pullRequestCorrection?: {
@@ -259,6 +261,15 @@ function replacementWorktreePrefix(sessionKey: string): string {
 
 function sourceSha(ticket: TicketPhaseDispatchTicket): string | undefined {
   return ticket.delivery?.headSha ?? ticket.delivery?.implementationSha;
+}
+
+function hasCodeEvidence(ticket: TicketPhaseDispatchTicket): boolean {
+  const delivery = ticket.delivery;
+  return Boolean(
+    delivery?.repositoryId || delivery?.repositoryRoot || delivery?.worktreePath ||
+    delivery?.implementationSha || delivery?.headSha || delivery?.publication ||
+    delivery?.integration,
+  );
 }
 
 function canonicalEpisode(
@@ -764,35 +775,92 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
           }
         }
 
-        let plan: Awaited<ReturnType<typeof resolveSessionWorkspace>> | undefined;
         const shouldPrepareWorkspace = (!exact || replaceSessionKey) && (
           request.phase === "implementation" || request.phase === "recovery" ||
           request.phase === "discussion" ||
           (manualPrimaryRecovery && (request.phase === "resume" || request.phase === "unblock"))
         );
+        const workspacePolicy = shouldPrepareWorkspace
+          ? deps.workspacePolicyFor?.(request.workspaceId) ?? { mode: "off" as const }
+          : { mode: "off" as const };
+        const preparesPrimaryWorkspace = role === "primary" && (
+          request.phase === "implementation" || request.phase === "recovery" ||
+          request.phase === "discussion" || request.phase === "resume" ||
+          request.phase === "unblock"
+        );
+        const workspaceRow = {
+          repository: ticket.repository,
+          workdir: ticket.workdir,
+          worktree: ticket.worktree,
+          worktreeBranch: ticket.worktreeBranch,
+          worktreeMode: ticket.worktreeMode,
+          worktreeBaseRef: ticket.worktreeBaseRef,
+          worktreeName: ticket.worktreeName,
+          integrationOverride: ticket.integrationOverride,
+          integrationChoiceError: ticket.integrationChoiceError,
+          requirementError: ticket.requirementError,
+          hasCodeEvidence: hasCodeEvidence(ticket),
+        };
+        const classification = preparesPrimaryWorkspace
+          ? classifyTicketExecution(workspaceRow, { worktreePolicy: workspacePolicy.mode })
+          : undefined;
+        if (classification && !classification.ok) {
+          throw Object.assign(new Error(classification.detail), { code: classification.reason });
+        }
+        const executionMode = classification?.ok ? classification.mode : undefined;
+        if (request.scheduler?.mode === "no-checkout" && executionMode !== "no-checkout") {
+          throw Object.assign(
+            new Error("The scheduler selected no-checkout, but the live ticket is not repository-less non-code work"),
+            { code: "NO_CHECKOUT_MODE_MISMATCH" },
+          );
+        }
+        if (exact?.link.schedulerMode === "no-checkout" && executionMode !== "no-checkout") {
+          throw Object.assign(
+            new Error("The retained no-checkout session cannot be reclassified without closing or recovering its ticket episode"),
+            { code: "NO_CHECKOUT_RECLASSIFIED" },
+          );
+        }
+        let plan: Awaited<ReturnType<typeof resolveSessionWorkspace>> | undefined;
         if (shouldPrepareWorkspace) {
-          if (deps.workspaceRoot && deps.workspacePolicyFor && deps.sourceRoot && deps.preflight && deps.inspect) {
+          if (classification?.ok && classification.mode === "no-checkout") {
+            plan = await resolveSessionWorkspace({
+              row: workspaceRow,
+              classification,
+              ticketId: ticket.id,
+              policy: workspacePolicy,
+              inspect: async () => ({ ok: false }),
+            });
+          } else if (deps.workspaceRoot && deps.workspacePolicyFor && deps.sourceRoot && deps.preflight && deps.inspect) {
             const provisionReplacement = Boolean(manualPrimaryRecovery && retainedPrimary);
             plan = await resolveSessionWorkspace({
+              classification,
               row: {
-                repository: ticket.repository,
-                workdir: ticket.workdir,
-                ...(provisionReplacement ? {} : { worktree: ticket.worktree }),
+                ...workspaceRow,
+                ...(provisionReplacement
+                  ? { worktree: undefined, worktreeBranch: undefined }
+                  : { worktree: ticket.worktree, worktreeBranch: ticket.worktreeBranch }),
                 worktreeMode: ticket.worktreeMode,
                 worktreeBaseRef: ticket.worktreeBaseRef,
                 worktreeName: provisionReplacement
                   ? replacementWorktreePrefix(retainedPrimary!)
                   : ticket.worktreeName,
-                ...(provisionReplacement ? {} : { worktreeBranch: ticket.worktreeBranch }),
               },
               ticketId: ticket.id,
-              policy: deps.workspacePolicyFor(request.workspaceId),
+              policy: workspacePolicy,
               sourceRoot: () => deps.sourceRoot!(request.workspaceId, ticket.repository),
               preflight: (input) => deps.preflight!(request.workspaceId, input),
               inspect: (path, branch, baseRef) => deps.inspect!(request.workspaceId, path, branch, baseRef),
               ...(request.scheduler?.mode === "exclusive-direct" ? { exclusiveDirect: true } : {}),
             });
           }
+        } else if (classification?.ok && classification.mode === "no-checkout") {
+          plan = await resolveSessionWorkspace({
+            row: workspaceRow,
+            classification,
+            ticketId: ticket.id,
+            policy: workspacePolicy,
+            inspect: async () => ({ ok: false }),
+          });
         }
 
         const workdir = request.phase === "pr_changes" || request.phase === "pr_checks_failed"
@@ -845,7 +913,7 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
           let prompt: string;
           switch (request.phase) {
           case "implementation":
-            prompt = withWorkspaceGuidance(buildStartPrompt(prompts.startWork, {
+            prompt = buildStartPrompt(prompts.startWork, {
               id: ticket.id,
               title,
               issueType: ticket.issueType ?? "task",
@@ -855,7 +923,10 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
               assignee,
               integrationChoice: ticket.integrationOverride,
               integrationChoiceError: undefined,
-            }, actor, boardKey, promptContext, promptLifecyclePolicy), launchWorkspaceOf(plan));
+            }, actor, boardKey, promptContext, promptLifecyclePolicy);
+            if (executionMode !== "no-checkout") {
+              prompt = withWorkspaceGuidance(prompt, launchWorkspaceOf(plan));
+            }
             break;
           case "discussion":
             prompt = buildDiscussPrompt(prompts.discuss, { id: ticket.id, title, assignee }, {
@@ -979,11 +1050,22 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
             break;
         }
 
+          if (executionMode === "no-checkout") {
+            prompt = withWorkspaceGuidance(prompt, launchWorkspaceOf(plan));
+          }
           return composeFactoryPrompt(prompt, [], { actor, agentId, role, assignee });
         };
         const linkStarted = !replaceSessionKey && exact
           ? exact.link.startedAt
           : new Date(now()).toISOString();
+        if (exact && !replaceSessionKey && role === "primary" &&
+            executionMode === "no-checkout" && exact.link.schedulerMode !== "no-checkout") {
+          await linkSessionToTicket(phaseClient, {
+            key: exact.key,
+            agentId,
+            link: { ...exact.link, schedulerMode: "no-checkout" },
+          });
+        }
         const result = await resolveTicketSession({
           client: deps.client(),
           workspaceId: request.workspaceId,
@@ -1014,7 +1096,7 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
             ...(request.scheduler?.mode === "exclusive-direct" ? {
               schedulerMode: "exclusive-direct" as const,
               ...(ticket.repository ? { repository: ticket.repository } : {}),
-            } : {}),
+            } : executionMode === "no-checkout" ? { schedulerMode: "no-checkout" as const } : {}),
             ...(role === "primary" && (!exact || replaceSessionKey || exact.archived === true) && retainedPrimary
               ? {
                   replacesSessionKey: retainedPrimary,

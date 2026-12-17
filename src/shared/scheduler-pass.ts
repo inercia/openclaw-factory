@@ -189,7 +189,7 @@ export async function runTicketDrivenPass(params: {
     phase: "implementation";
     initiator: "scheduler";
     schedulerToken: string;
-    scheduler?: { mode?: "exclusive-direct" };
+    scheduler?: { mode?: "exclusive-direct" | "no-checkout" };
   }) => Promise<{
     state: "accepted" | "partial" | "failed";
     sessionKey?: string;
