@@ -15,6 +15,7 @@
 import {
   effectiveSchedulerConcurrency,
   NO_ISOLATED_CHECKOUT_REASON,
+  NO_CHECKOUT_CAPACITY_REASON,
   rankCandidates,
   type ClosableContainer,
   type RankingResult,
@@ -47,6 +48,12 @@ export interface SchedulerCard {
   readonly manualOnly?: boolean;
   readonly repository?: string;
   readonly worktreeMode?: "managed" | "none";
+  readonly worktree?: string;
+  readonly worktreeBranch?: string;
+  readonly integrationOverride?: "merge" | "pull_request" | "none";
+  readonly integrationChoiceError?: string;
+  readonly requirementError?: string;
+  readonly hasCodeEvidence?: boolean;
   /** Set when this ticket already belongs to a managed session. */
   readonly managedSessionKey?: string;
 }
@@ -54,6 +61,7 @@ export interface SchedulerCard {
 export interface SchedulerConfig {
   /** Maximum tickets this scheduler runs at once. */
   readonly capacity: number;
+  readonly noCheckoutMaxConcurrent?: number;
 }
 
 export interface SchedulerInput {
@@ -63,6 +71,7 @@ export interface SchedulerInput {
   readonly cards: readonly SchedulerCard[];
   /** Factory already claimed by this scheduler, running or settling. */
   readonly running: readonly string[];
+  readonly runningNoCheckout?: readonly string[];
   /** Factory whose last attempt failed past the budget, with the reason. */
   readonly failed?: Readonly<Record<string, string>>;
   /** null/absent means the roster could not be read. */
@@ -128,6 +137,12 @@ function toRow(card: SchedulerCard): RankingRow {
     ...(card.manualOnly === true ? { manualOnly: true } : {}),
     ...(card.repository ? { repository: card.repository } : {}),
     ...(card.worktreeMode ? { worktreeMode: card.worktreeMode } : {}),
+    ...(card.worktree !== undefined ? { worktree: card.worktree } : {}),
+    ...(card.worktreeBranch !== undefined ? { worktreeBranch: card.worktreeBranch } : {}),
+    ...(card.integrationOverride !== undefined ? { integrationOverride: card.integrationOverride } : {}),
+    ...(card.integrationChoiceError !== undefined ? { integrationChoiceError: card.integrationChoiceError } : {}),
+    ...(card.requirementError !== undefined ? { requirementError: card.requirementError } : {}),
+    hasCodeEvidence: card.hasCodeEvidence === true,
   };
 }
 
@@ -147,6 +162,8 @@ export function rankSchedulerCandidates(input: SchedulerInput): RankingResult {
     worktreePolicy: input.worktreePolicy,
     concurrency: effectiveSchedulerConcurrency(input.config.capacity, input.maxLaunches),
     selectionMode: "isolated",
+    activeNoCheckout: input.runningNoCheckout?.length ?? 0,
+    noCheckoutMaxConcurrent: input.config.noCheckoutMaxConcurrent,
     now: input.now ?? 0,
     readiness:
       input.readyIds == null
@@ -234,6 +251,11 @@ export function decide(input: SchedulerInput): SchedulerDecision {
         entry.reason === "marked manual-only" ||
         entry.reason === "repository missing" ||
         entry.reason === NO_ISOLATED_CHECKOUT_REASON ||
+        entry.reason === NO_CHECKOUT_CAPACITY_REASON ||
+        entry.reason === "managed worktree requires repository" ||
+        entry.reason === "legacy checkout metadata" ||
+        entry.reason === "delivery requirement conflict" ||
+        entry.reason === "code evidence present" ||
         entry.reason === "unassigned",
     )
     .map((entry) => `${entry.id}: ${entry.reason}`);

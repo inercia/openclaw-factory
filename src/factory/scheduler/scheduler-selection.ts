@@ -1,4 +1,4 @@
-import { NO_ISOLATED_CHECKOUT_REASON, rankCandidates, type ParkedWorktreeReservation } from "../../shared/scheduler-ranking.ts";
+import { NO_CHECKOUT_CAPACITY_REASON, NO_ISOLATED_CHECKOUT_REASON, rankCandidates, type ParkedWorktreeReservation } from "../../shared/scheduler-ranking.ts";
 import { hasLinkedSession, otherSchedulerLinks, schedulerOwnedLinks, type SessionLinkIndex } from "../../shared/scheduler-discovery.ts";
 import { isInterruptedSession, linkKey } from "../../shared/session-link.ts";
 import { freeSlots, LAUNCH_CONSISTENCY_WINDOW_MS, liveReservations, reconcileTracking, trackedInProgressCount, type LaunchReservation, type SelectionScope, type TrackedTicket } from "../../shared/scheduler-lifecycle.ts";
@@ -25,6 +25,7 @@ export function planSchedulerSelection(input: {
   readonly reservations: Map<string, LaunchReservation>;
   readonly parked: ReadonlyMap<string, ParkedWorktreeReservation>;
   readonly capacity: number;
+  readonly noCheckoutMaxConcurrent?: number;
   readonly knownAgentIds: readonly string[] | null;
   readonly worktreeMode: SessionWorkspacePolicy["mode"];
   readonly now: number;
@@ -41,6 +42,7 @@ export function planSchedulerSelection(input: {
         ...(Date.parse(owned.session.link.startedAt) > 0
           ? { launchedAt: Date.parse(owned.session.link.startedAt) }
           : {}),
+        ...(owned.session.link.schedulerMode === "no-checkout" ? { noCheckout: true } : {}),
       });
     }
     for (const card of cards) {
@@ -73,6 +75,15 @@ export function planSchedulerSelection(input: {
       return row === "open" && Number.isFinite(startedAt) && input.now - startedAt < LAUNCH_CONSISTENCY_WINDOW_MS;
     });
     const otherCount = new Set(otherLinks.map((entry) => entry.session.key)).size;
+    const activeNoCheckoutIds = new Set([
+      ...[...tracked.values()].filter((entry) => entry.status === "in_progress" && entry.noCheckout).map((entry) => entry.id),
+      ...otherLinks
+        .filter((entry) => entry.session.link.schedulerMode === "no-checkout")
+        .map((entry) => entry.ticketId),
+      ...[...liveReservations([...reservations.values()], input.now)]
+        .filter((entry) => entry.noCheckout)
+        .map((entry) => entry.id),
+    ]);
 
     const live = liveReservations([...reservations.values()], input.now);
     reservations.clear();
@@ -100,6 +111,16 @@ export function planSchedulerSelection(input: {
         ...(card.manualOnly === true ? { manualOnly: true } : {}),
         ...(card.repository ? { repository: card.repository } : {}),
         ...(card.worktreeMode ? { worktreeMode: card.worktreeMode } : {}),
+        ...(card.worktree !== undefined ? { worktree: card.worktree } : {}),
+        ...(card.worktreeBranch !== undefined ? { worktreeBranch: card.worktreeBranch } : {}),
+        ...(card.integrationOverride !== undefined ? { integrationOverride: card.integrationOverride } : {}),
+        ...(card.integrationChoiceError !== undefined ? { integrationChoiceError: card.integrationChoiceError } : {}),
+        ...(card.requirementError !== undefined ? { requirementError: card.requirementError } : {}),
+        hasCodeEvidence: card.hasCodeEvidence ?? Boolean(
+          card.delivery?.repositoryId || card.delivery?.repositoryRoot || card.delivery?.worktreePath ||
+          card.delivery?.implementationSha || card.delivery?.headSha || card.delivery?.publication ||
+          card.delivery?.integration
+        ),
       })),
       scope,
       excluded: [
@@ -113,6 +134,8 @@ export function planSchedulerSelection(input: {
       worktreePolicy: input.worktreeMode,
       concurrency: input.capacity,
       selectionMode: "isolated",
+      activeNoCheckout: activeNoCheckoutIds.size,
+      noCheckoutMaxConcurrent: input.noCheckoutMaxConcurrent,
       parked: parked,
       now: input.now,
       readiness: readiness.readyIds === undefined
@@ -121,7 +144,15 @@ export function planSchedulerSelection(input: {
     });
     const pending = ranking.choices.slice(0, slots).map((choice) => choice.id);
     const skipped = ranking.rejections
-      .filter((entry) => entry.reason === NO_ISOLATED_CHECKOUT_REASON)
+      .filter((entry) =>
+        entry.reason === NO_ISOLATED_CHECKOUT_REASON ||
+        entry.reason === NO_CHECKOUT_CAPACITY_REASON ||
+        entry.reason === "repository missing" ||
+        entry.reason === "managed worktree requires repository" ||
+        entry.reason === "legacy checkout metadata" ||
+        entry.reason === "delivery requirement conflict" ||
+        entry.reason === "code evidence present"
+      )
       .map((entry) => ({ id: entry.id, reason: entry.reason }));
     const skipReason = skipped.map((entry) => `${entry.id}: ${entry.reason}`).join("; ");
     return { pending, trackedCount: trackedInProgressCount([...tracked.values()]), otherCount, slots, skipped,

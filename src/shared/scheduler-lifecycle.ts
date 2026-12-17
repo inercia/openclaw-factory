@@ -32,6 +32,8 @@ export interface TrackedTicket {
   readonly sessionKey?: string;
   /** This tracked launch owns the configured primary repository exclusively. */
   readonly exclusiveDirect?: boolean;
+  /** This live ticket consumes the scheduler's dedicated no-checkout cap. */
+  readonly noCheckout?: boolean;
   /** Canonical repository identity for cross-workspace fencing. */
   readonly repository?: string;
   /** Time the scheduler accepted the launch, used only for bounded snapshot lag. */
@@ -194,6 +196,7 @@ export interface LaunchReservation {
   readonly token: string;
   readonly expiresAt: number;
   readonly exclusiveDirect?: boolean;
+  readonly noCheckout?: boolean;
   readonly repository?: string;
 }
 

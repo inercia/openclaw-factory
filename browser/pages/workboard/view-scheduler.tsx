@@ -45,6 +45,7 @@ export interface SchedulerCapability {
   readonly enabled: boolean;
   readonly capacity: number;
   readonly pollIntervalMs: number;
+  readonly noCheckout?: { readonly maxConcurrent: number };
 }
 
 const RUN_MENU_ID = "factory-run-menu";
@@ -146,6 +147,9 @@ export function SchedulerControl(props: {
           readonly worktreeName?: string;
           readonly workdir?: string;
           readonly manualOnly?: boolean;
+          readonly integrationOverride?: "merge" | "pull_request" | "none";
+          readonly integrationChoiceError?: string;
+          readonly requirementError?: string;
           readonly closedAt?: number;
           readonly dependencies?: readonly { type: string; issueId: string; dependsOnId: string }[];
         })
@@ -154,6 +158,7 @@ export function SchedulerControl(props: {
   const cards = (): PassCard[] =>
     state().cards.map((card) => {
       const meta = ticketMetaOf(card);
+      const delivery = card.metadata?.delivery as PassCard["delivery"] | undefined;
       return {
         id: card.id,
         title: card.title,
@@ -176,6 +181,15 @@ export function SchedulerControl(props: {
         ...(meta?.worktreeName ? { worktreeName: meta.worktreeName } : {}),
         ...(meta?.workdir ? { workdir: meta.workdir } : {}),
         ...(meta?.manualOnly === true ? { manualOnly: true } : {}),
+        ...(meta?.integrationOverride ? { integrationOverride: meta.integrationOverride } : {}),
+        ...(meta?.integrationChoiceError ? { integrationChoiceError: meta.integrationChoiceError } : {}),
+        ...(meta?.requirementError ? { requirementError: meta.requirementError } : {}),
+        ...(delivery ? { delivery } : {}),
+        hasCodeEvidence: Boolean(
+          delivery?.repositoryId || delivery?.repositoryRoot || delivery?.worktreePath ||
+          delivery?.implementationSha || delivery?.headSha || delivery?.publication ||
+          delivery?.integration
+        ),
       };
     });
 
@@ -407,6 +421,7 @@ export function SchedulerControl(props: {
     client: { request } as ExecutorClient,
     workspaceId: () => state().workspaceId,
     capacity: () => props.scheduler?.capacity ?? 1,
+    noCheckoutMaxConcurrent: () => props.scheduler?.noCheckout?.maxConcurrent,
     boardFilter: () => state().boardFilter,
     cards,
     readyIds: () => state().readyIds,

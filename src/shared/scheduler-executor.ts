@@ -82,6 +82,7 @@ export interface LaunchRecord {
   readonly reason?: string;
   readonly sessionKey?: string;
   readonly exclusiveDirect?: boolean;
+  readonly noCheckout?: boolean;
 }
 
 export interface ExecutorBudget {
@@ -226,7 +227,7 @@ export async function launchTicket(
   order: SchedulerOrder,
   budget: ExecutorBudget,
 ): Promise<
-  | { ok: true; sessionKey?: string; exclusiveDirect?: boolean }
+  | { ok: true; sessionKey?: string; exclusiveDirect?: boolean; noCheckout?: boolean }
   | {
       ok: false;
       reason: string;
@@ -289,6 +290,7 @@ export async function launchTicket(
       ok: true,
       sessionKey: resolved.sessionKey,
       ...(order.exclusiveDirect ? { exclusiveDirect: true } : {}),
+      ...(order.noCheckout ? { noCheckout: true } : {}),
     };
   } catch (error) {
     const detail = errorMessage(error) || "unknown error";

@@ -1225,6 +1225,21 @@ describe("read-only plugin runtime", () => {
     }
   });
 
+  it("validates scheduler no-checkout concurrency with a conservative default", () => {
+    expect(readFactoryPluginConfig({ scheduler: {} }).config?.scheduler?.noCheckout)
+      .toEqual({ maxConcurrent: 1 });
+    expect(readFactoryPluginConfig({ scheduler: {
+      noCheckout: { maxConcurrent: 0 },
+    } }).config?.scheduler?.noCheckout).toEqual({ maxConcurrent: 0 });
+    for (const noCheckout of [
+      "yes", { maxConcurrent: -1 }, { maxConcurrent: 1.5 },
+      { maxConcurrent: 33 }, { unknown: true },
+    ]) {
+      expect(readFactoryPluginConfig({ scheduler: { noCheckout } }).error)
+        .toMatch(/scheduler\.noCheckout/);
+    }
+  });
+
   it("defaults sessions.worktree to off and validates the opt-in", () => {
     // Omitted sessions stay omitted; the gateway applies the off default.
     expect(readFactoryPluginConfig({}).config?.sessions).toBeUndefined();

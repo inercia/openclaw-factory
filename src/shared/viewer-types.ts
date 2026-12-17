@@ -377,6 +377,7 @@ export interface ViewerRow {
   readonly requireVerification?: boolean;
   /** Per-ticket Git integration override; absent inherits defaults. */
   readonly requireIntegration?: boolean;
+  readonly requirementError?: string;
   /** Base ref for that managed checkout, from `worktreeBaseRef`. */
   readonly worktreeBaseRef?: string;
   /** Name prefix for that managed checkout, from `worktreeName`. */

@@ -498,3 +498,80 @@ describe("concurrent checkout requirement", () => {
     }
   });
 });
+
+describe("no-checkout isolated selection", () => {
+  const noCheckout = (id: string, overrides: Partial<RankingRow> = {}) => row({
+    id,
+    integrationOverride: "none",
+    hasCodeEvidence: false,
+    ...overrides,
+  });
+
+  it.each(["off", "auto", "required"] as const)(
+    "selects a classified non-code ticket under %s policy",
+    (worktreePolicy) => {
+      const result = rank([noCheckout("spike")], {
+        selectionMode: "isolated",
+        worktreePolicy,
+      });
+      expect(result.choices.map((choice) => choice.id)).toEqual(["spike"]);
+    },
+  );
+
+  it("keeps one no-checkout slot while filling normal capacity with managed work", () => {
+    const result = rank([
+      noCheckout("one"),
+      noCheckout("two", { createdAt: 2_000 }),
+      row({ id: "managed", createdAt: 3_000, repository: "/repo", worktreeMode: "managed" }),
+    ], {
+      selectionMode: "isolated",
+      concurrency: 3,
+      noCheckoutMaxConcurrent: 1,
+    });
+    expect(result.choices.map((choice) => choice.id)).toEqual(["one", "managed"]);
+    expect(result.rejections).toContainEqual({
+      id: "two",
+      reason: "no-checkout capacity reached",
+    });
+  });
+
+  it("uses explicit rejection reasons and keeps exclusive-direct checkout-only", () => {
+    const result = rank([
+      noCheckout("legacy", { worktree: "/old" }),
+      noCheckout("managed-intent", { worktreeMode: "managed" }),
+      noCheckout("evidence", { hasCodeEvidence: true }),
+      row({ id: "conflict", integrationOverride: "none", requirementError: "bad", hasCodeEvidence: false }),
+      row({ id: "missing", repository: undefined, worktreeMode: "managed" }),
+    ], { selectionMode: "isolated" });
+    expect(Object.fromEntries(result.rejections.map((entry) => [entry.id, entry.reason])))
+      .toMatchObject({
+        legacy: "legacy checkout metadata",
+        "managed-intent": "managed worktree requires repository",
+        evidence: "code evidence present",
+        conflict: "delivery requirement conflict",
+        missing: "repository missing",
+      });
+
+    const direct = rank([noCheckout("spike")], { selectionMode: "exclusive-direct" });
+    expect(direct.choices).toEqual([]);
+  });
+
+  it("reports cap exhaustion at zero", () => {
+    const result = rank([noCheckout("spike")], {
+      selectionMode: "isolated",
+      noCheckoutMaxConcurrent: 0,
+    });
+    expect(result.rejections).toContainEqual({
+      id: "spike",
+      reason: "no-checkout capacity reached",
+    });
+  });
+
+  it("fails closed when a repository-less row lacks decoded evidence state", () => {
+    const result = rank([row({ id: "unknown", integrationOverride: "none" })], {
+      selectionMode: "isolated",
+    });
+    expect(result.choices).toEqual([]);
+    expect(result.rejections).toContainEqual({ id: "unknown", reason: "code evidence present" });
+  });
+});

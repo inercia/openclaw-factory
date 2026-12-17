@@ -38,12 +38,14 @@ import {
 } from "./scheduler-discovery.ts";
 import {
   effectiveSchedulerConcurrency,
+  NO_CHECKOUT_CAPACITY_REASON,
   NO_ISOLATED_CHECKOUT_REASON,
   rankCandidates,
   type ParkedWorktreeReservation,
   type RankingDependency,
   type RankingRow,
 } from "./scheduler-ranking.ts";
+import { classifyTicketExecution } from "./ticket-execution-mode.ts";
 import type { ManagedWorktreeInventoryEntry } from "./worktree-retirement.ts";
 import type { FactoryDeliverySummary } from "./contracts.ts";
 import type { DeliveryRequirements } from "./delivery-policy.ts";
@@ -81,6 +83,8 @@ export interface PassCard {
   readonly workdir?: string;
   readonly repository?: string;
   readonly delivery?: FactoryDeliverySummary;
+  /** Decoded code-evidence fact. Undefined is reserved for legacy callers. */
+  readonly hasCodeEvidence?: boolean;
   /** Scheduler-local diagnostic from the fresh delivery read. */
   readonly deliveryReadError?: string;
   /** A blocked question followed by an answer in a later comment. */
@@ -152,6 +156,7 @@ export async function runTicketDrivenPass(params: {
   readonly client: ExecutorClient;
   readonly workspaceId: string | undefined;
   readonly capacity: number;
+  readonly noCheckoutMaxConcurrent?: number;
   readonly boardFilter: string;
   readonly cards: readonly PassCard[];
   readonly tracked: Map<string, TrackedTicket>;
@@ -292,7 +297,7 @@ export async function runTicketDrivenPass(params: {
       ...(owned.session.link.schedulerMode === "exclusive-direct" ? {
         exclusiveDirect: true,
         ...(owned.session.link.repository ? { repository: owned.session.link.repository } : {}),
-      } : {}),
+      } : owned.session.link.schedulerMode === "no-checkout" ? { noCheckout: true } : {}),
     });
   }
   for (const card of params.cards) {
@@ -541,6 +546,23 @@ export async function runTicketDrivenPass(params: {
       (session.link.workspaceId === params.workspaceId ||
         Boolean(session.link.repository && params.cards.some((card) => card.repository === session.link.repository)))
     );
+  const activeNoCheckoutIds = new Set<string>();
+  for (const entry of params.tracked.values()) {
+    if (entry.status === "in_progress" && entry.noCheckout) activeNoCheckoutIds.add(entry.id);
+  }
+  for (const reservation of live) {
+    if (reservation.noCheckout) activeNoCheckoutIds.add(reservation.id);
+  }
+  for (const session of (params.links ?? new Map()).values()) {
+    if (session.archived === true || isInterruptedSession(session) ||
+        session.link.schedulerMode !== "no-checkout") continue;
+    const status = statusById.get(session.link.ticketId);
+    const startedAt = Date.parse(session.link.startedAt);
+    if (status === "in_progress" || (status === "open" && Number.isFinite(startedAt) &&
+        params.now - startedAt < LAUNCH_CONSISTENCY_WINDOW_MS)) {
+      activeNoCheckoutIds.add(session.link.ticketId);
+    }
+  }
   const effectiveCapacity = directOwner ? 1 : params.capacity;
   const slots = directOwner ? 0 : freeSlots({
     capacity: effectiveCapacity,
@@ -571,6 +593,16 @@ export async function runTicketDrivenPass(params: {
     ...(card.manualOnly === true ? { manualOnly: true } : {}),
     ...(card.repository ? { repository: card.repository } : {}),
     ...(card.worktreeMode ? { worktreeMode: card.worktreeMode } : {}),
+    ...(card.worktree !== undefined ? { worktree: card.worktree } : {}),
+    ...(card.worktreeBranch !== undefined ? { worktreeBranch: card.worktreeBranch } : {}),
+    ...(card.integrationOverride !== undefined ? { integrationOverride: card.integrationOverride } : {}),
+    ...(card.integrationChoiceError !== undefined ? { integrationChoiceError: card.integrationChoiceError } : {}),
+    ...(card.requirementError !== undefined ? { requirementError: card.requirementError } : {}),
+    hasCodeEvidence: card.hasCodeEvidence ?? Boolean(
+      card.delivery?.repositoryId || card.delivery?.repositoryRoot || card.delivery?.worktreePath ||
+      card.delivery?.implementationSha || card.delivery?.headSha || card.delivery?.publication ||
+      card.delivery?.integration
+    ),
   }));
   const ranking = rankCandidates({
     rows,
@@ -590,6 +622,8 @@ export async function runTicketDrivenPass(params: {
     worktreePolicy: params.workspace?.policy.mode,
     concurrency: effectiveSchedulerConcurrency(params.capacity, limit),
     selectionMode: "isolated",
+    activeNoCheckout: activeNoCheckoutIds.size,
+    noCheckoutMaxConcurrent: params.noCheckoutMaxConcurrent,
     parked: params.parked,
     now: params.now,
     readiness:
@@ -607,7 +641,12 @@ export async function runTicketDrivenPass(params: {
         entry.reason === "marked manual-only" ||
         entry.reason === "repository missing" ||
         entry.reason === NO_ISOLATED_CHECKOUT_REASON ||
+        entry.reason === NO_CHECKOUT_CAPACITY_REASON ||
         entry.reason === "managed worktree reservation is parked" ||
+        entry.reason === "managed worktree requires repository" ||
+        entry.reason === "legacy checkout metadata" ||
+        entry.reason === "delivery requirement conflict" ||
+        entry.reason === "code evidence present" ||
         entry.reason === "unassigned",
     )
     .map((entry) => ({ id: entry.id, reason: entry.reason }));
@@ -696,10 +735,26 @@ export async function runTicketDrivenPass(params: {
     if (occupied >= (exclusiveDirect ? 1 : launchBudget)) break;
     const card = params.cards.find((entry) => entry.id === id);
     if (!card?.agentId) continue;
+    const classification = classifyTicketExecution({
+      repository: card.repository,
+      worktreeMode: card.worktreeMode,
+      worktree: card.worktree,
+      worktreeBranch: card.worktreeBranch,
+      integrationOverride: card.integrationOverride,
+      integrationChoiceError: card.integrationChoiceError,
+      requirementError: card.requirementError,
+      hasCodeEvidence: card.hasCodeEvidence ?? Boolean(
+        card.delivery?.repositoryId || card.delivery?.repositoryRoot || card.delivery?.worktreePath ||
+        card.delivery?.implementationSha || card.delivery?.headSha || card.delivery?.publication ||
+        card.delivery?.integration
+      ),
+    }, { worktreePolicy: params.workspace?.policy.mode });
+    const noCheckout = !exclusiveDirect && classification.ok && classification.mode === "no-checkout";
     params.reservations.set(id, {
       id,
       token: params.token,
       expiresAt: params.now + (params.reservationMs ?? 120_000),
+      ...(noCheckout ? { noCheckout: true } : {}),
       ...(exclusiveDirect ? {
         exclusiveDirect: true,
         ...(card.repository ? { repository: card.repository } : {}),
@@ -744,6 +799,7 @@ export async function runTicketDrivenPass(params: {
         ...(card.worktreeName ? { worktreeName: card.worktreeName } : {}),
         ...(card.workdir ? { workdir: card.workdir } : {}),
         ...(exclusiveDirect ? { exclusiveDirect: true } : {}),
+        ...(noCheckout ? { noCheckout: true } : {}),
       },
       { attempts: 3, baseDelayMs: 30_000 },
     );
@@ -757,6 +813,7 @@ export async function runTicketDrivenPass(params: {
         ...(choiceReason ? { reason: choiceReason } : {}),
         ...(result.sessionKey ? { sessionKey: result.sessionKey } : {}),
         ...(result.exclusiveDirect ? { exclusiveDirect: true } : {}),
+        ...(result.noCheckout ? { noCheckout: true } : {}),
       };
       launched.push(record);
       params.tracked.set(id, {
@@ -768,7 +825,7 @@ export async function runTicketDrivenPass(params: {
         ...(result.exclusiveDirect ? {
           exclusiveDirect: true,
           ...(card.repository ? { repository: card.repository } : {}),
-        } : {}),
+        } : result.noCheckout ? { noCheckout: true } : {}),
       });
     } else {
       if (result.ownerConflict && params.parked) {
@@ -783,14 +840,15 @@ export async function runTicketDrivenPass(params: {
       }
       // An ambiguous launch may already occupy capacity.
       if (result.uncertain) occupied += 1;
-      if (exclusiveDirect && result.uncertain) {
+      if ((exclusiveDirect || noCheckout) && result.uncertain) {
         params.tracked.set(id, {
           id,
           token: params.token,
           status: "in_progress",
           launchedAt: params.now,
           ...(result.sessionKey ? { sessionKey: result.sessionKey } : {}),
-          exclusiveDirect: true,
+          ...(exclusiveDirect ? { exclusiveDirect: true } : {}),
+          ...(noCheckout ? { noCheckout: true } : {}),
           ...(card.repository ? { repository: card.repository } : {}),
         });
       }

@@ -1385,6 +1385,142 @@ describe("concurrent scheduling checkout isolation", () => {
   });
 });
 
+describe("no-checkout scheduler capacity", () => {
+  const nonCode = (id: string, createdAt = 1_000): PassCard => card({
+    id,
+    createdAt,
+    repository: undefined,
+    worktreeMode: undefined,
+    integrationOverride: "none",
+  });
+
+  it("launches one no-checkout plus one managed ticket at a dedicated cap of one", async () => {
+    const harness = pass({
+      capacity: 3,
+      noCheckoutMaxConcurrent: 1,
+      cards: [
+        nonCode("spike-a"),
+        nonCode("spike-b", 2_000),
+        card({ id: "managed", createdAt: 3_000 }),
+      ],
+    });
+    const result = await harness.run();
+    expect(result.launched.map((entry) => entry.id)).toEqual(["spike-a", "managed"]);
+    expect(result.launched).toContainEqual(expect.objectContaining({ id: "spike-a", noCheckout: true }));
+    expect(result.tracked).toContainEqual(expect.objectContaining({ id: "spike-a", noCheckout: true }));
+    expect(result.skipped).toContainEqual({ id: "spike-b", reason: "no-checkout capacity reached" });
+
+  });
+
+  it("counts no-checkout sessions from another scheduler instance", async () => {
+    const linked: LinkedSession = {
+      key: "agent:other-spike",
+      hasActiveRun: true,
+      link: {
+        schemaVersion: 1,
+        workspaceId: "alpha",
+        ticketId: "other-spike",
+        launchSource: "scheduler",
+        schedulerToken: "other-run",
+        schedulerMode: "no-checkout",
+        startedAt: new Date(10_000).toISOString(),
+      },
+    };
+    const harness = pass({
+      capacity: 3,
+      noCheckoutMaxConcurrent: 1,
+      cards: [nonCode("other-spike"), nonCode("next-spike")],
+      links: new Map([[linkKey("alpha", "other-spike"), linked]]),
+    });
+    const result = await harness.run();
+    expect(result.launched).toEqual([]);
+    expect(result.skipped).toContainEqual({ id: "next-spike", reason: "no-checkout capacity reached" });
+  });
+
+  it("retains cap accounting across restart and releases expired reservations", async () => {
+    const tracked = new Map<string, TrackedTicket>([["persisted", {
+      id: "persisted",
+      token: "previous-run",
+      status: "in_progress",
+      confirmedInProgress: true,
+      noCheckout: true,
+    }]]);
+    const reservations = new Map<string, LaunchReservation>([["expired", {
+      id: "expired",
+      token: "run:1",
+      expiresAt: 9_999,
+      noCheckout: true,
+    }]]);
+    const blocked = await pass({
+      capacity: 3,
+      noCheckoutMaxConcurrent: 1,
+      cards: [nonCode("next"), card({ id: "persisted", status: "in_progress" })],
+      tracked,
+      reservations,
+    }).run();
+    expect(blocked.launched).toEqual([]);
+    expect(blocked.skipped).toContainEqual({ id: "next", reason: "no-checkout capacity reached" });
+
+    reservations.delete("expired");
+    tracked.clear();
+    const released = await pass({
+      capacity: 3,
+      noCheckoutMaxConcurrent: 1,
+      cards: [nonCode("next")],
+      reservations,
+    }).run();
+    expect(released.launched.map((entry) => entry.id)).toEqual(["next"]);
+  });
+
+  it("disables automatic no-checkout launches at zero without rejecting managed work", async () => {
+    const harness = pass({
+      capacity: 2,
+      noCheckoutMaxConcurrent: 0,
+      cards: [nonCode("spike"), card({ id: "managed" })],
+    });
+    const result = await harness.run();
+    expect(result.launched.map((entry) => entry.id)).toEqual(["managed"]);
+    expect(result.skipped).toContainEqual({ id: "spike", reason: "no-checkout capacity reached" });
+  });
+
+  it("keeps exclusive-direct fencing conservative", async () => {
+    const tracked = new Map<string, TrackedTicket>([["direct", {
+      id: "direct",
+      token: "run:1",
+      status: "in_progress",
+      confirmedInProgress: true,
+      exclusiveDirect: true,
+    }]]);
+    const result = await pass({
+      capacity: 3,
+      cards: [nonCode("spike"), card({ id: "direct", status: "in_progress", worktreeMode: "none" })],
+      tracked,
+    }).run();
+    expect(result.launched).toEqual([]);
+    expect(result.slots).toBe(0);
+  });
+
+  it("does not enter exclusive-direct fallback while a no-checkout ticket is active", async () => {
+    const tracked = new Map<string, TrackedTicket>([["spike", {
+      id: "spike",
+      token: "run:1",
+      status: "in_progress",
+      confirmedInProgress: true,
+      noCheckout: true,
+    }]]);
+    const result = await pass({
+      capacity: 3,
+      cards: [
+        { ...nonCode("spike"), status: "in_progress" },
+        card({ id: "direct", worktreeMode: "none" }),
+      ],
+      tracked,
+    }).run();
+    expect(result.launched).toEqual([]);
+    expect(result.exclusiveDirect).toBeUndefined();
+  });
+});
+
 describe("stale tracked entries (ob-3i5.247)", () => {
   it("keeps a vanished entry after one pass, then drops it once the store confirms absence", async () => {
     const tracked = new Map<string, TrackedTicket>([

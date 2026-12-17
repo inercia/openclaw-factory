@@ -109,6 +109,7 @@ export function toCard(row: ViewerRow, position: number, boardId?: string): Fact
         ...(row.requireIntegration !== undefined
           ? { requireIntegration: row.requireIntegration }
           : {}),
+        ...(row.requirementError ? { requirementError: row.requirementError } : {}),
         ...(row.worktreeBaseRef ? { worktreeBaseRef: row.worktreeBaseRef } : {}),
         ...(row.worktreeName ? { worktreeName: row.worktreeName } : {}),
         ...(row.manualOnly === true ? { manualOnly: true } : {}),
