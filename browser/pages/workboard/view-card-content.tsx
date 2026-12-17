@@ -20,6 +20,7 @@ import {
   type FactoryProps,
 } from "./view-helpers.tsx";
 import { SessionStatus, type SessionStatusPresentation } from "./view-session-status.tsx";
+import { classifyFactoryCardExecution } from "../../lib/workboard/execution-mode.ts";
 function alertLabel(alert: CardAlert) {
   if (alert.kind === "stale") {
     if (alert.ageMs === undefined) {
@@ -373,10 +374,15 @@ export function CardWorktreeChip(input: {
 
 export function CardRepositoryChip(input: { card: FactoryCard }) {
   const path = createMemo(() => input.card.metadata?.tickets?.repository?.trim() ?? "");
+  const noCheckout = createMemo(() => {
+    const classification = classifyFactoryCardExecution(input.card);
+    return classification?.ok === true && classification.mode === "no-checkout";
+  });
   const missing = createMemo(() => {
     const type = input.card.metadata?.tickets?.type;
     return (
       !path() &&
+      !noCheckout() &&
       input.card.status !== "closed" &&
       type !== undefined &&
       type !== "epic"
@@ -395,6 +401,28 @@ export function CardRepositoryChip(input: { card: FactoryCard }) {
       >
         <span class="factory-repository-chip__icon" aria-hidden="true">{icons.gitMerge}</span>
         <span class="factory-truncate">{path() ? label() : t("factory.repositoryMissingShort")}</span>
+      </span>
+    </Show>
+  );
+}
+
+export function CardNoCheckoutChip(input: { card: FactoryCard }) {
+  const workdir = createMemo(() => input.card.metadata?.tickets?.workdir?.trim() ?? "");
+  const noCheckout = createMemo(() => {
+    const classification = classifyFactoryCardExecution(input.card);
+    return classification?.ok === true && classification.mode === "no-checkout";
+  });
+  const tooltip = createMemo(() => workdir()
+    ? t("factory.noCheckoutWorkdirTooltip", { path: workdir() })
+    : t("factory.noCheckoutAgentDefaultTooltip"));
+  return (
+    <Show when={noCheckout()}>
+      <span
+        class="factory-chip factory-no-checkout-chip"
+        title={tooltip()}
+        aria-label={tooltip()}
+      >
+        <span class="factory-truncate">{t("factory.noCheckoutBadge")}</span>
       </span>
     </Show>
   );
@@ -422,6 +450,10 @@ export function CardMeta(input: {
       (input.card.status !== "closed" && input.card.metadata?.tickets?.type !== "epic"),
     ),
   );
+  const noCheckout = createMemo(() => {
+    const classification = classifyFactoryCardExecution(input.card);
+    return classification?.ok === true && classification.mode === "no-checkout";
+  });
   let overflow: HTMLElement | undefined;
   const orderedChips = () =>
     labels().flatMap((label) => {
@@ -430,8 +462,9 @@ export function CardMeta(input: {
     });
   return (
     <>
-      {!labels().length && !input.archived && !hasWorktree() && !integrationMode() ? null : (
+      {!labels().length && !input.archived && !hasWorktree() && !integrationMode() && !noCheckout() ? null : (
         <div class="factory-card__meta">
+          <CardNoCheckoutChip card={input.card} />
           <CardRepositoryChip card={input.card} />
           <CardWorktreeChip card={input.card} session={input.session} />
           <Show when={integrationMode()}>

@@ -179,7 +179,59 @@ it("classifies permanent scheduler configuration problems", () => {
     ...card,
     metadata: { tickets: { ...card.metadata?.tickets!, worktreeMode: "none" as const } },
   };
-  expect(getCardSchedulingBlock(direct)).toBeUndefined();
+  expect(getCardSchedulingBlock(direct)).toMatchObject({
+    severity: "warning",
+    title: "repository missing",
+  });
+});
+
+it("allows valid no-checkout cards regardless of managed worktree policy", () => {
+  const noCheckout = createFactoryCard({
+    agentId: "writer",
+    metadata: {
+      tickets: {
+        status: "open",
+        type: "task",
+        integrationChoice: "none",
+        workdir: "/srv/operations",
+        dependencyCount: 0,
+        dependentCount: 0,
+        commentCount: 0,
+      },
+      delivery: { status: "absent" },
+    },
+  });
+  expect(getCardSchedulingBlock(noCheckout, {
+    knownAgentIds: ["writer"],
+    worktreePolicy: "required",
+    readyIds: [noCheckout.id],
+  })).toBeUndefined();
+});
+
+it("shows precise invalid no-checkout rejection reasons", () => {
+  const base = createFactoryCard({
+    agentId: "writer",
+    metadata: {
+      tickets: {
+        status: "open",
+        type: "task",
+        integrationChoice: "none",
+        dependencyCount: 0,
+        dependentCount: 0,
+        commentCount: 0,
+      },
+    },
+  });
+  const legacy = {
+    ...base,
+    metadata: {
+      ...base.metadata,
+      tickets: { ...base.metadata?.tickets!, worktree: "/srv/stale" },
+    },
+  };
+  expect(getCardSchedulingBlock(legacy)).toMatchObject({
+    title: "legacy checkout metadata",
+  });
 });
 
 it("shows assignment failures as warnings and manual-only as information", () => {

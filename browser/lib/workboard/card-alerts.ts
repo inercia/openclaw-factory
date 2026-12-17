@@ -8,6 +8,7 @@ import { deliveryStatusDriftReason } from "./delivery-lifecycle.ts";
 import type { FactoryCard, FactoryDependencyState, FactoryLifecycle } from "./types.ts";
 import type { SchedulerParkedReservation } from "../factory/scheduler-service-client.ts";
 import type { ViewerReadinessExplanation } from "../../../src/shared/viewer-types.ts";
+import { hasTicketCodeEvidence } from "../../../src/shared/ticket-execution-mode.ts";
 
 export type CardAlert = {
   kind: "diagnostic" | "blocked" | "dependency" | "stale" | "session" | "delivery" | "scheduling";
@@ -45,6 +46,7 @@ export function getCardSchedulingBlock(
   // this indicator is specifically about an open ticket the scheduler skips.
   if (card.status !== "open") return undefined;
   const ticket = card.metadata?.tickets;
+  const classifiedTicket = ticket as (typeof ticket & { readonly requirementError?: string });
   const explanation = scheduling?.readyExplanations?.find((entry) => entry.issueId === card.id);
   const ready = scheduling?.readyIds
     ? scheduling.readyIds.includes(card.id)
@@ -60,12 +62,25 @@ export function getCardSchedulingBlock(
       ...(ticket?.manualOnly === true ? { manualOnly: true } : {}),
       ...(ticket?.repository ? { repository: ticket.repository } : {}),
       ...(ticket?.worktreeMode ? { worktreeMode: ticket.worktreeMode } : {}),
+      ...(ticket?.worktree !== undefined ? { worktree: ticket.worktree } : {}),
+      ...(ticket?.worktreeBranch !== undefined ? { worktreeBranch: ticket.worktreeBranch } : {}),
+      ...(ticket?.integrationChoice !== undefined
+        ? { integrationOverride: ticket.integrationChoice }
+        : {}),
+      ...(ticket?.integrationChoiceError !== undefined
+        ? { integrationChoiceError: ticket.integrationChoiceError }
+        : {}),
+      ...(classifiedTicket?.requirementError !== undefined
+        ? { requirementError: classifiedTicket.requirementError }
+        : {}),
+      hasCodeEvidence: hasTicketCodeEvidence(card.metadata),
     },
     {
       scope: { boardFilter: "__all__", allBoards: true },
       knownAgentIds: scheduling?.knownAgentIds ?? null,
       ...(ready !== undefined ? { ready } : {}),
       ...(scheduling?.worktreePolicy ? { worktreePolicy: scheduling.worktreePolicy } : {}),
+      ...(ticket && !ticket.repository?.trim() ? { selectionMode: "isolated" as const } : {}),
       ...(scheduling?.parked?.length ? {
         parked: new Map(scheduling.parked.map((entry) => [entry.ticketId, { ...entry }])),
       } : {}),

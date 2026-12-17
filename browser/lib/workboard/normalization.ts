@@ -326,6 +326,7 @@ const factoryMetadataSchema = z
         worktreeMode: z.enum(["managed", "none"]).optional(),
         integrationChoice: z.enum(["merge", "pull_request", "none"]).optional(),
         integrationChoiceError: z.string().optional(),
+        requirementError: z.string().optional(),
         requireVerification: z.boolean().optional(),
         requireIntegration: z.boolean().optional(),
         worktreeBaseRef: z.string().optional(),

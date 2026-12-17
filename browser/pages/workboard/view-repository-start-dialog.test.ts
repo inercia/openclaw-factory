@@ -147,6 +147,26 @@ describe("manual Start repository dialog", () => {
     expect(view.calls.some(([method]) => method === "factory.cards.update")).toBe(false);
   });
 
+  it("starts a no-checkout ticket directly without opening the repository dialog", async () => {
+    const card = cardWith();
+    const noCheckout = {
+      ...card,
+      metadata: {
+        ...card.metadata,
+        tickets: {
+          ...card.metadata?.tickets!,
+          integrationChoice: "none" as const,
+          workdir: "/srv/operations",
+        },
+      },
+    };
+    const view = renderCard(noCheckout);
+    startButton(view.container).click();
+    await waitForFast(() => expect(view.calls.some(([method]) => method === "factory.cards.start")).toBe(true));
+    expect(view.state.repositoryStartDialog).toBeNull();
+    expect(view.calls.some(([method]) => method === "factory.cards.update")).toBe(false);
+  });
+
   it("resumes a linked ticket without prompting for a repository", async () => {
     const linkedCard = cardWith("managed");
     const session = createGatewaySession({

@@ -41,7 +41,12 @@ function forControlUiThemes(assertion: () => void) {
 
 function mount(options: {
   workspaceId?: string;
-  scheduler?: { enabled: boolean; capacity: number; pollIntervalMs: number };
+  scheduler?: {
+    enabled: boolean;
+    capacity: number;
+    pollIntervalMs: number;
+    noCheckout?: { maxConcurrent: number };
+  };
   cards?: Parameters<typeof createFactoryCard>[0][];
   initialStatus?: Record<string, unknown>;
   failStatus?: string | (() => string | null);
@@ -251,6 +256,26 @@ it("shows a readable scope, never the all-boards sentinel, in the trigger toolti
   await waitForFast(() => expect(ui.tooltip().textContent).toContain("Pause scheduling · All boards"));
   expect(ui.tooltip().textContent).not.toContain("__all__");
   expect(ui.trigger().hasAttribute("title")).toBe(false);
+});
+
+it("shows skipped reasons and the configured no-checkout cap", async () => {
+  const ui = mount({
+    scheduler: {
+      enabled: true,
+      capacity: 2,
+      pollIntervalMs: 60_000,
+      noCheckout: { maxConcurrent: 1 },
+    },
+    initialStatus: {
+      state: "playing",
+      boardFilter: "__all__",
+      skipped: [{ id: "fixture", reason: "no-checkout capacity reached" }],
+    },
+  });
+  await waitForFast(() => expect(ui.tooltip().textContent).toContain("No-checkout capacity: 1"));
+  expect(ui.tooltip().textContent).toContain(
+    "Skipped Fixture work: no-checkout capacity reached",
+  );
 });
 
 it("opens a menu with Next then Automatic without dispatching", async () => {

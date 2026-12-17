@@ -6,6 +6,7 @@ import { getFactoryState } from "../../lib/workboard/runtime.ts";
 import type { FactoryCard } from "../../lib/workboard/types.ts";
 import { RepositoryPicker } from "./view-repository-picker.tsx";
 import { factoryMutationContext, type FactoryProps } from "./view-helpers.tsx";
+import { classifyFactoryCardExecution } from "../../lib/workboard/execution-mode.ts";
 
 type WorktreeMode = "managed" | "none";
 
@@ -59,6 +60,10 @@ export function DetailWorkspaceProperties(props: {
 }) {
   const canonicalRepository = () => props.card.metadata?.tickets?.repository ?? "";
   const mode = () => props.card.metadata?.tickets?.worktreeMode;
+  const noCheckout = () => {
+    const classification = classifyFactoryCardExecution(props.card);
+    return classification?.ok === true && classification.mode === "no-checkout";
+  };
   const [repository, setRepository] = createSignal(canonicalRepository());
   const [saving, setSaving] = createSignal(false);
   const changed = () => repository().trim() !== canonicalRepository().trim();
@@ -140,10 +145,12 @@ export function DetailWorkspaceProperties(props: {
       <div class="factory-detail__row factory-detail__workspace-row">
         <span>{t("factory.fieldWorktreeMode")}</span>
         <Show
-          when={props.writable}
+          when={props.writable && !noCheckout()}
           fallback={
             <strong>
-              {mode() === "managed"
+              {noCheckout()
+                ? t("factory.noCheckoutBadge")
+                : mode() === "managed"
                 ? t("factory.worktreeModeManaged")
                 : mode() === "none"
                   ? t("factory.worktreeModeNone")

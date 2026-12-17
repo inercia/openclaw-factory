@@ -268,10 +268,6 @@ export function unselectableReason(
       worktreePolicy: context.worktreePolicy,
     });
     if (!classification.ok) {
-      if (classification.reason === "repository_missing" &&
-          context.selectionMode === "isolated" && !managedRequested) {
-        return NO_ISOLATED_CHECKOUT_REASON;
-      }
       return rejectionReasonOf(classification.reason);
     }
     if (context.selectionMode === "exclusive-direct") {

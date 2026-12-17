@@ -107,6 +107,7 @@ import {
   TicketNotesSection,
   TicketParentLink,
 } from "./ticket/card-detail-sections.tsx";
+import { CardNoCheckoutChip } from "./view-card-content.tsx";
 
 const factoryCardDetailTitleId = "factory-card-detail-title";
 
@@ -559,6 +560,7 @@ function CardDetailsContent(props: FactoryProps & { card: FactoryCard }) {
                     {t("factory.epicBadge")}
                   </span>
                 </Show>
+                <CardNoCheckoutChip card={card()} />
                 <h2 id={factoryCardDetailTitleId} tabindex="-1" autofocus>
                   <span class="sr-only">{t("factory.detailTitle")}: </span>
                   <InlineText

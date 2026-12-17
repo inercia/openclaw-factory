@@ -181,6 +181,36 @@ describe("detail workspace properties", () => {
     );
   });
 
+  it("shows no-checkout as the workspace mode", () => {
+    const card = createFactoryCard({
+      metadata: {
+        tickets: {
+          type: "task",
+          integrationChoice: "none",
+          workdir: "/srv/operations",
+        },
+      },
+    });
+    const { state, container, renderView } = createFactoryView({
+      client: createFactoryTestClient({}),
+      requestGateway: vi.fn(async () => ({ repositories: [] })),
+    });
+    state.cards = [card];
+    state.detailCardId = card.id;
+    state.detailTab = "details";
+    renderView();
+    expect(container.querySelector(".factory-detail__workspace-row")?.textContent).not.toContain(
+      "Repository missing",
+    );
+    const modeRow = [...container.querySelectorAll<HTMLElement>(
+      ".factory-detail__workspace-row",
+    )].find((row) => row.textContent?.includes("Checkout mode"));
+    expect(modeRow?.textContent).toContain("No checkout");
+    expect(container.querySelector(".factory-no-checkout-chip")?.getAttribute("title")).toContain(
+      "/srv/operations",
+    );
+  });
+
   it.each([
     { label: "read-only", canWrite: false, live: false },
     { label: "live session", canWrite: true, live: true },
