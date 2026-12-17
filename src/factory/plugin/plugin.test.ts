@@ -643,8 +643,8 @@ describe("read-only plugin runtime", () => {
 
     registerFactoryPlugin(host, { reader: stubReader() });
 
-    expect(host.hooks.map((entry) => entry.hook)).toEqual(["before_prompt_build"]);
-    const handler = host.hooks[0]!.handler;
+    expect(host.hooks.map((entry) => entry.hook)).toEqual(["before_prompt_build", "cron_changed"]);
+    const handler = host.hooks.find((entry) => entry.hook === "before_prompt_build")!.handler;
     expect(handler({ prompt: "work the ticket" }, { workspaceDir: root })).toMatchObject({
       appendSystemContext: expect.stringContaining("packaged `factory` skill"),
     });
@@ -664,7 +664,8 @@ describe("read-only plugin runtime", () => {
 
     registerFactoryPlugin(host, { reader: stubReader() });
 
-    expect(host.hooks[0]!.handler({ prompt: "work the bead" }, { workspaceDir: root }))
+    const handler = host.hooks.find((entry) => entry.hook === "before_prompt_build")!.handler;
+    expect(handler({ prompt: "work the bead" }, { workspaceDir: root }))
       .toMatchObject({ appendSystemContext: expect.stringContaining("packaged `factory` skill") });
   });
 

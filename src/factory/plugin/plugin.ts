@@ -21,6 +21,13 @@ import type { FactoryStoreClient } from "../store/store-client.ts";
 import type { DoltServerSupervisor } from "../store/dolt-server.ts";
 import { WorkspaceRegistry, type FactoryStoreReader } from "../store/workspaces.ts";
 import { inspectFactoryArtifact, type FactoryArtifactDiagnostic } from "./artifact-revision.ts";
+import {
+  configureNativePrAutomations,
+  refreshNativePrAutomationsOnCronChange,
+  resetNativePrAutomations,
+  type NativePrAutomationCronChangedEvent,
+} from "../delivery/native-pr-automations.ts";
+import { resolveServiceCron } from "./scheduler-composition.ts";
 
 export { readLiveArchivePolicy, readSchedulerCards } from "./scheduler-composition.ts";
 
@@ -115,6 +122,8 @@ export function registerFactoryPlugin(
   const gatewayBinding = createFactoryGatewayBinding(api);
   api = gatewayBinding.api;
 
+  resetNativePrAutomations();
+
   // The link lives on the session, so the namespace must exist before any
   // launch tries to write it (ob-3i5.34).
   if (!registerFactorySessionExtension(api, gatewayBinding.viable)) {
@@ -207,6 +216,16 @@ export function registerFactoryPlugin(
   ) {
     api.logger.info("factory: workflow guidance is active for configured workspaces");
   }
+  const on = api.on as unknown as ((
+    hook: "cron_changed",
+    handler: (event: NativePrAutomationCronChangedEvent, ctx: unknown) => Promise<void>,
+  ) => unknown) | undefined;
+  on?.call(api, "cron_changed", async (event, ctx) => {
+    if (!gatewayBinding.viable()) return;
+    if (event.action !== "added" && event.action !== "updated" && event.action !== "removed") return;
+    configureNativePrAutomations(() => resolveServiceCron(ctx));
+    await refreshNativePrAutomationsOnCronChange(event);
+  });
 
   let lifecycle: ReturnType<typeof composeFactoryServices>;
   try {

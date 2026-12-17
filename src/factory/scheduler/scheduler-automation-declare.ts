@@ -59,7 +59,10 @@ export interface FactorySchedulerCronJob {
   readonly name?: string;
   readonly description?: string;
   readonly agentId?: string;
+  readonly sessionKey?: string;
+  readonly owner?: { readonly agentId?: string; readonly sessionKey?: string };
   readonly enabled?: boolean;
+  readonly updatedAtMs?: number;
   readonly schedule?: {
     readonly kind?: string;
     readonly everyMs?: number;

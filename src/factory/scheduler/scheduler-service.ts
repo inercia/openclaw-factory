@@ -132,6 +132,11 @@ import {
   withLifecycleTimeout,
 } from "./scheduler-service-support.ts";
 import { createSchedulerDeliveryProjection } from "./scheduler-delivery-projection.ts";
+import {
+  configureNativePrAutomations,
+  freshNativePrAutomationsForTickets,
+  type NativePrAutomationTicket,
+} from "../delivery/native-pr-automations.ts";
 export { isTransientSchedulerFailure } from "./scheduler-service-support.ts";
 export type * from "./scheduler-service-types.ts";
 
@@ -906,6 +911,48 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     }
   };
 
+  const refreshNativePrAutomations = async (
+    workspaceId: string,
+    cards: readonly PassCard[],
+    links: SessionLinkIndex,
+  ): Promise<void> => {
+    const tickets: NativePrAutomationTicket[] = [];
+    for (const card of cards) {
+      const publication = card.delivery?.publication;
+      if (!publication) continue;
+      const primary = links.get(linkKey(workspaceId, card.id));
+      if (!primary || primary.archived === true || primary.linkAmbiguous === true || !primary.sessionId) {
+        tickets.push({
+          id: card.id,
+          delivery: {
+            primarySession: { sessionKey: publication.publishingSessionKey },
+            publication: {
+              publishingSessionKey: publication.publishingSessionKey,
+              pullRequestUrl: publication.pullRequestUrl,
+            },
+          },
+        });
+        continue;
+      }
+      const agentId = primary.key.match(/^agent:([^:]+):/)?.[1];
+      tickets.push({
+        id: card.id,
+        delivery: {
+          primarySession: {
+            sessionKey: primary.key,
+            ...(agentId ? { agentId } : {}),
+            sessionId: primary.sessionId,
+          },
+          publication: {
+            publishingSessionKey: publication.publishingSessionKey,
+            pullRequestUrl: publication.pullRequestUrl,
+          },
+        },
+      });
+    }
+    if (tickets.length) await freshNativePrAutomationsForTickets(tickets);
+  };
+
   /** The link index already carries the verified run state the runtime client lacks. */
   const runStateFor = (links: SessionLinkIndex) => (key: string): boolean | undefined => {
     for (const session of links.values()) {
@@ -1252,6 +1299,13 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       status = { ...status, state: "disabled", reason: "scheduler.enabled is false" };
       return status;
     }
+    configureNativePrAutomations(() => {
+      try {
+        return serviceContext?.getCron?.() ?? null;
+      } catch {
+        return null;
+      }
+    });
     if (!intent) {
       status = { ...status, state: "idle", reason: "not started" };
       return status;
@@ -1264,6 +1318,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         const archivePolicy = deps.archivePolicy?.(intent.workspaceId) ?? DEFAULT_DEPARTURE_ARCHIVE_POLICY;
         const cards = await deps.readCards(intent.workspaceId);
         const links = await deps.readLinks(intent.workspaceId);
+        await refreshNativePrAutomations(intent.workspaceId, cards, links);
         ({ archived, skipped, failed } = await archiveClosedLinkedSessions(
           intent.workspaceId,
           cards,
@@ -1361,6 +1416,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     if (intent !== passIntent) return status;
     const readiness = deps.readReadiness?.(intent.workspaceId) ?? {};
     const links = await deps.readLinks(intent.workspaceId);
+    await refreshNativePrAutomations(intent.workspaceId, cards, links);
     const archivePolicy = deps.archivePolicy?.(intent.workspaceId) ?? DEFAULT_DEPARTURE_ARCHIVE_POLICY;
     try {
       await archiveClosedLinkedSessions(intent.workspaceId, cards, links, archivePolicy);
@@ -1879,6 +1935,13 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         await refreshCapabilities(true);
         if (!ownsStartup(attempt)) return false;
         serviceContext = ctx;
+        configureNativePrAutomations(() => {
+          try {
+            return serviceContext?.getCron?.() ?? null;
+          } catch {
+            return null;
+          }
+        });
         if (deps.inspectAutomation) {
           await refreshAutomation(ctx);
           if (!ownsStartup(attempt)) return false;
