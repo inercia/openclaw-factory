@@ -48,6 +48,7 @@ import type { composeFactoryTransport, FactoryTransportOverrides } from "./trans
 import { resolveFactoryPluginRoot } from "./artifact-revision.ts";
 import { createPromptBoardReader, createPromptPlanReader } from "./prompt-board-composition.ts";
 import { composeHumanReviewHost, humanReviewPrimaryRunState } from "./human-review-composition.ts";
+import { composeFactoryNativeSessionArchiveGuard } from "./native-session-archive-composition.ts";
 export interface FactoryServiceOverrides extends FactoryTransportOverrides {
   readonly repository?: FactoryRepository;
   readonly authorizer?: FactoryViewerAuthorizer;
@@ -133,6 +134,9 @@ export function composeFactoryServices(input: {
       nudge: (raw) => readNudgeTimingConfig(raw),
       deferrals: (raw) => readDeferralsConfig(raw),
     },
+  });
+  composeFactoryNativeSessionArchiveGuard({
+    api, config, repository, dashboardSettings, isCurrent: input.isActive,
   });
   const integrationCoordinator = new DeliveryIntegrationCoordinator(
     new GitDeliveryIntegrationHost(),
