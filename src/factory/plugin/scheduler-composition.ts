@@ -6,9 +6,7 @@ import {
   DEFAULT_ARCHIVE_IDLE_MS,
   MAX_ARCHIVE_IDLE_MS,
 } from "../../shared/session-archive-guard.ts";
-import {
-  deliveryReadinessRevision,
-} from "../../shared/delivery-blockers.ts";
+import { deliveryReadinessRevision } from "../../shared/delivery-blockers.ts";
 import {
   DEFAULT_NUDGE_POLICY,
   withDashboardNudge,
