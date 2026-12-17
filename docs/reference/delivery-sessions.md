@@ -28,12 +28,11 @@ Every behavior carries one label:
 | **Target** | Approved design that is not shipped. It authorizes no effect until implemented and verified. |
 | **External** | Owned by another system (the OpenClaw publication broker or GitHub). |
 
-Sections 1–4 describe the model and current behavior. Section 5 lists remaining
-verified gaps. Sections 6 and 7 describe the shipped local reconciler, rounds
-and human-review backend. Section 8 keeps target GitHub observation/correction
-behavior, with the shipped SHA-equivalence proof in section 8.4; section 9
-describes shipped merge reconciliation. Section 10 records implementation
-status. A prompt never
+Sections 1–4 describe the model and current behavior. Section 5 records verified
+gap closure. Sections 6–8 describe the shipped local reconciler, rounds,
+human-review backend and bounded GitHub observation/correction behavior, with
+the shipped SHA-equivalence proof in section 8.4. Section 9 describes shipped
+merge reconciliation. Section 10 records implementation status. A prompt never
 turns a Target into authority: it only resumes an already authorized phase.
 
 **Contents**
@@ -45,7 +44,7 @@ turns a Target into authority: it only resumes an already authorized phase.
 5. [Verified gaps](#5-verified-gaps)
 6. [The delivery reconciler](#6-delivery-reconciler-shipped-rollout-gated)
 7. [Review identity, rounds and human review](#7-review-identity-rounds-and-human-review-local-backend-shipped)
-8. [Target: GitHub observation and correction](#8-target-github-observation-and-correction)
+8. [GitHub observation and correction (shipped)](#8-github-observation-and-correction-shipped)
 9. [Merge policy (shipped)](#9-merge-policy-shipped)
 10. [Implementation status and remaining plan](#10-implementation-status-and-remaining-plan)
 11. [Failure and exception matrix](#11-failure-and-exception-matrix)
@@ -465,31 +464,81 @@ caller's full-write authority** at the time of the call and never enables
 GitHub auto-merge. GitHub remains authoritative for checks, reviews,
 mergeability and branch protection.
 
-#### 4.4. GitHub reviews
+#### 4.4. GitHub reviews, threads and checks
 
-**Shipped.** GitHub reviews can block landing only through GitHub's own branch
-protection. Factory does not read reviews, threads or checks and never turns a
-GitHub approval into a REVIEW record.
+**Shipped.** For an exact PR publication bound to a Factory ticket, the Factory
+scheduler performs a bounded, read-only GraphQL observation of the current head,
+reviews, review threads, checks, merge state and merge-commit result. That input
+can dispatch the correction phases in section 8, but it remains GitHub provider
+data. A GitHub approval never becomes a Factory `PROGRESS: REVIEW:` record, and
+a Factory review never proves that GitHub has approved the PR. GitHub branch
+protection remains authoritative for GitHub-required reviews and checks.
 
 **External.** `github_publish action=request_review` posts exactly
 `@clawsweeper re-review` and proves only that the comment exists. A lost
 response is reconciled by reading PR comments, never by resending.
 
+#### 4.5. OpenClaw and Factory PR monitoring
+
+OpenClaw and Factory can read the same PR, but they do not own the same delivery
+facts. OpenClaw owns generic session and PR behavior for a user's conversation:
+branch discovery, PR summaries, current-head checks, the PR reader, publication
+brokering and the optional **CI monitoring** automations **Auto-fix CI & address
+comments**, **Auto-merge when ready** and **Auto-archive on merge or close**.
+Those automations are opt-in, target one exact session PR and continue while the
+browser is closed. Factory owns ticket policy, status and evidence, the retained
+primary/reviewer/integrator role sessions, correction dispatch for its bound PR,
+and verified integration and ticket closure.
+
+| Signal or effect | OpenClaw ownership | Factory ownership |
+| --- | --- | --- |
+| Session PR discovery, summary and on-demand checks | Session-bound read projection and CI detail | None; Factory starts from an exact, ticket-bound publication |
+| GitHub reviews, threads, checks and PR state | Generic reader state and optional session automation input | Bounded provider observation for correction and delivery reconciliation |
+| Source edit and republish | Session/publication workspace and authorized broker action | Primary role owns ticket corrections and preserves the checked/reviewed source lineage |
+| Ticket CHECK/REVIEW, status, rounds and blockers | No authority | Beads and delivery policy are authoritative |
+| Merge and integration | Authorized operator or opt-in session automation for ordinary OpenClaw workflows | Dedicated integrator reconciles or lands the bound PR and proves integration before closure |
+| Session cleanup | Generic archive lifecycle and optional PR auto-archive | Retains the primary and worktrees until verified integration or authorized discard |
+
+The following coexistence rules avoid two systems making competing decisions:
+
+- OpenClaw's read-only PR rows, GitHub reader and checks view may run alongside
+  Factory. They are useful operator views, not delivery evidence.
+- Factory-managed PRs must not also enable **Auto-fix CI & address comments**:
+  Factory already observes feedback and dispatches `pr_changes` or
+  `pr_checks_failed` to the retained primary. Concurrent generic repair loops
+  can edit and republish the same workspace without Factory's episode or handled
+  finding receipts.
+- Factory-managed PRs must not enable **Auto-merge when ready**. The Factory
+  integrator owns the configured landing mode and verifies the exact result.
+  When Factory policy selects GitHub native auto-merge, GitHub is the landing
+  provider and Factory only verifies prerequisites and reconciles `MERGED`;
+  this is not the OpenClaw session auto-merge automation.
+- Do not enable **Auto-archive on merge or close** for a Factory ticket. A merged
+  or closed PR can exist before Factory has verified delivery evidence and
+  retained-session cleanup, so generic session archival can remove required
+  custody too early.
+- Disable a competing OpenClaw PR automation before starting a Factory
+  correction or integration round. An automation success, no-op or archive is
+  never a Factory CHECK, REVIEW, handoff or integration proof.
+
+At each boundary, use the owning system's current facts: GitHub is authoritative
+for provider head/state/reviews/checks/merge result; the OpenClaw session owns
+its workspace and generic automation; Beads and Factory own ticket policy,
+evidence, role dispatch and closure. A view or automation that read older
+provider or session state cannot override a fresh authoritative read.
+
 ---
 
 ### 5. Verified gaps
 
-Each gap was checked against the code. The plan in section 10 closes them in
-dependency order.
-
-| # | Gap | Evidence | Consequence |
-| --- | --- | --- | --- |
-| G9 | GitHub reviews, threads and checks are not observed. | Reconciliation reads only `state`, `headRefOid`, `mergeCommit`, `mergedAt`. | GitHub feedback never reaches Factory. |
-G1 (review-to-status reconciliation), G8 (derived rounds and limits) and the
-G4/G5/G12 publication ownership/equivalence work are no longer gaps after their
-verified implementation tickets closed. The dedicated integrator correction loop
-and G10 auto-merge reconciliation are also closed. The rollout remains deliberately disabled by default;
-being shipped does not mean every Gateway has enabled `apply`.
+Each reported gap is checked against the code and removed when its exit criteria
+are verified. G1 (review-to-status reconciliation), G8 (derived rounds and
+limits), G4/G5/G12 (publication ownership/equivalence), G9 (GitHub observation
+and PR correction) and G10 (auto-merge reconciliation) are closed. The bounded
+observation and correction implementation is shipped; it is separate from the
+generic OpenClaw session PR automations described in section 4.5. The delivery
+reconciler rollout remains deliberately disabled by default, and being shipped
+does not mean every Gateway has enabled `apply`.
 
 ---
 
@@ -684,7 +733,7 @@ published branch is handled in section 8.5.
 
 ---
 
-### 8. Target: GitHub observation and correction
+### 8. GitHub observation and correction (shipped)
 
 #### 8.1. Factory review and GitHub review are separate gates
 
@@ -700,7 +749,11 @@ proves a GitHub approval.
 
 #### 8.2. Provider observation
 
-A bounded, revisioned read of the exact bound PR (GraphQL is needed for threads):
+A bounded, revisioned GraphQL read of the exact bound PR. The shipped query is
+limited to the latest 50 reviews, 100 review threads, 100 check contexts and the
+first comment in each thread. Pagination and broader thread resolution are not
+claimed. `observedAt` is excluded from the provider revision so the reconciler
+can detect unchanged facts:
 
 ```text
 PullRequestObservation
@@ -866,9 +919,9 @@ closed, later passes do not dispatch another integrator or close it again.
 
 Each phase is independently shippable, keeps all invariants of section 12 and
 ends with the listed exit criteria. Phases 0–2 delivered the rollout-gated local
-loop; Phase 3 has a shipped backend with UI work remaining; Phase 4 delivers
-publication ownership and source equivalence, Phase 5 remains target GitHub
-observation/correction work and 6 is optional.
+loop; Phase 3 has a shipped backend with UI work remaining; Phases 4–6 delivered
+publication ownership/source equivalence, bounded GitHub observation/correction
+and native auto-merge reconciliation. The reconciler remains rollout-gated.
 
 #### Phase 0 — Safe rollout switch (shipped)
 

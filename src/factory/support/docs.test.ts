@@ -378,6 +378,24 @@ describe("documentation information architecture", () => {
     ]) expect(delivery).toContain(token);
   });
 
+  it("documents non-overlapping OpenClaw and Factory PR monitoring", () => {
+    const delivery = read("docs/reference/delivery-sessions.md");
+    for (const token of [
+      "OpenClaw and Factory PR monitoring",
+      "Auto-fix CI & address comments",
+      "Auto-merge when ready",
+      "Auto-archive on merge or close",
+      "Factory-managed PRs must not also enable",
+      "Bounded provider observation",
+      "GitHub observation and correction (shipped)",
+    ]) expect(delivery, `delivery guidance is missing ${token}`).toContain(token);
+    for (const stale of [
+      "Factory does not read reviews, threads or checks",
+      "Target: GitHub observation and correction",
+      "GitHub feedback never reaches Factory",
+    ]) expect(delivery, stale).not.toContain(stale);
+  });
+
   it("documents source-separated review identity and override limits", () => {
     const guidance = [
       read("docs/reference/delivery-sessions.md"),
