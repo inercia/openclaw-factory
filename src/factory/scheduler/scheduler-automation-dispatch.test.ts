@@ -647,6 +647,24 @@ describe("cardsFromSnapshot", () => {
     expect(cards[0]).toMatchObject({ repository: "/srv/project", worktreeMode: "managed" });
     expect(cards[1]?.repository).toBeUndefined();
   });
+
+  it("decodes no-checkout diagnostics conservatively", () => {
+    const { cards } = cardsFromSnapshot({
+      unfiled: [{
+        id: "spike",
+        title: "Spike",
+        status: "open",
+        integrationOverride: "invalid",
+        delivery: "unreadable",
+        createdAt: "2026-11-20T00:00:00.000Z",
+      }],
+    });
+    expect(cards[0]).toMatchObject({
+      integrationChoiceError: "invalid integration override",
+      hasCodeEvidence: true,
+    });
+    expect(cards[0]?.integrationOverride).toBeUndefined();
+  });
 });
 
 describe("readDispatcherState", () => {
@@ -660,6 +678,18 @@ describe("readDispatcherState", () => {
     });
     expect(state.tracked.map((ticket) => ticket.id)).toEqual(["ob-1"]);
     expect(state.reservations.map((entry) => entry.id)).toEqual(["ob-2"]);
+  });
+
+  it("retains no-checkout mode for tracked entries and reservations", () => {
+    const state = readDispatcherState({
+      version: 1,
+      token: AUTOMATION_TOKEN,
+      updatedAt: "2026-11-20T00:00:00.000Z",
+      tracked: [{ id: "ob-1", token: AUTOMATION_TOKEN, status: "in_progress", noCheckout: true }],
+      reservations: [{ id: "ob-2", token: AUTOMATION_TOKEN, expiresAt: 5, noCheckout: true }],
+    });
+    expect(state.tracked[0]).toMatchObject({ noCheckout: true });
+    expect(state.reservations[0]).toMatchObject({ noCheckout: true });
   });
 });
 

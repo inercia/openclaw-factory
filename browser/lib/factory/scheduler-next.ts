@@ -38,6 +38,7 @@ export interface NextParams {
   readonly client: ExecutorClient;
   readonly workspaceId: string | undefined;
   readonly capacity: number;
+  readonly noCheckoutMaxConcurrent?: number;
   readonly boardFilter: string;
   readonly cards: readonly PassCard[];
   readonly tracked: Map<string, TrackedTicket>;
@@ -77,6 +78,9 @@ export async function runNextOnce(params: NextParams): Promise<NextResult> {
       client: params.client,
       workspaceId: params.workspaceId,
       capacity: params.capacity,
+      ...(params.noCheckoutMaxConcurrent !== undefined
+        ? { noCheckoutMaxConcurrent: params.noCheckoutMaxConcurrent }
+        : {}),
       boardFilter: params.boardFilter,
       cards: params.cards,
       tracked: params.tracked,
@@ -120,6 +124,7 @@ export interface NextActionDeps {
   readonly client: ExecutorClient;
   readonly workspaceId: () => string | undefined;
   readonly capacity: () => number;
+  readonly noCheckoutMaxConcurrent?: () => number | undefined;
   readonly boardFilter: () => string;
   readonly cards: () => readonly PassCard[];
   readonly tracked: Map<string, TrackedTicket>;
@@ -171,6 +176,9 @@ export function createNextAction(deps: NextActionDeps): NextAction {
         client: deps.client,
         workspaceId: deps.workspaceId(),
         capacity: deps.capacity(),
+        ...(deps.noCheckoutMaxConcurrent?.() !== undefined
+          ? { noCheckoutMaxConcurrent: deps.noCheckoutMaxConcurrent!() }
+          : {}),
         boardFilter: deps.boardFilter(),
         cards: deps.cards(),
         readyIds: deps.readyIds?.(),

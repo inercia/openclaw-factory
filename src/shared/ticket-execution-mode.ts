@@ -52,8 +52,17 @@ export interface TicketCodeEvidence {
   readonly integration?: unknown;
 }
 
+export interface TicketCodeEvidenceInput {
+  readonly delivery?: TicketCodeEvidence;
+}
+
 /** Code provenance that makes a repository-less ticket unsafe to classify as non-code. */
-export function hasTicketCodeEvidence(delivery: TicketCodeEvidence | undefined): boolean {
+export function hasTicketCodeEvidence(
+  input: TicketCodeEvidence | TicketCodeEvidenceInput | undefined,
+): boolean {
+  const delivery = input && "delivery" in input
+    ? input.delivery
+    : input as TicketCodeEvidence | undefined;
   return Boolean(
     delivery?.repositoryId || delivery?.repositoryRoot || delivery?.worktreePath ||
     delivery?.implementationSha || delivery?.headSha || delivery?.publication ||

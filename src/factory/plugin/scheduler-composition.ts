@@ -13,6 +13,7 @@ import {
   withDashboardWakeUp,
 } from "../../shared/nudge-policy.ts";
 import type { PromptBoardContext, PromptPluginContext } from "../../shared/prompt-context.ts";
+import { hasTicketCodeEvidence } from "../../shared/ticket-execution-mode.ts";
 import { storeProjectionIdentityOf } from "../../shared/store-projection.ts";
 import { readFactoryPluginConfig, type DeliveryReconcilerConfig, type FactoryPluginConfig, type FactoryPromptsConfig, type FactorySchedulerConfig, type FactorySessionsConfig } from "./config.ts";
 import type { FactoryPluginHost } from "./host.ts";
@@ -570,11 +571,8 @@ export function readAgentIds(runtime: NonNullable<FactoryPluginHost["runtime"]>)
   return [...ids];
 }
 
-export async function readSchedulerCards(
-  snapshots: FactorySnapshotService,
-  workspaceId: string,
-  onRead?: (view: SnapshotView) => void,
-): Promise<
+export async function readSchedulerCards(snapshots: FactorySnapshotService, workspaceId: string,
+  onRead?: (view: SnapshotView) => void): Promise<
   readonly {
     readonly id: string;
     readonly title: string;
@@ -592,6 +590,8 @@ export async function readSchedulerCards(
     readonly parentId?: string;
     readonly manualOnly?: boolean;
     readonly integrationOverride?: "merge" | "pull_request" | "none";
+    readonly integrationChoiceError?: string;
+    readonly requirementError?: string;
     readonly repository?: string;
     readonly worktreeMode?: "managed" | "none";
     readonly worktree?: string;
@@ -600,6 +600,7 @@ export async function readSchedulerCards(
     readonly worktreeName?: string;
     readonly workdir?: string;
     readonly delivery?: NonNullable<SnapshotView["unfiled"][number]["delivery"]>;
+    readonly hasCodeEvidence?: boolean;
   }[]
 > {
   // A scheduling decision must not use a board captured before the last
@@ -633,14 +634,15 @@ export async function readSchedulerCards(
     ...(row.worktreeName ? { worktreeName: row.worktreeName } : {}),
     ...(row.workdir ? { workdir: row.workdir } : {}),
     ...(row.delivery ? { delivery: row.delivery } : {}),
+    hasCodeEvidence: hasTicketCodeEvidence(row),
     ...(row.issueType ? { type: row.issueType } : {}),
     ...(row.parentId ? { parentId: row.parentId } : {}),
     ...(row.manualOnly === true ? { manualOnly: true } : {}),
     ...(row.integrationOverride ? { integrationOverride: row.integrationOverride } : {}),
+    ...(row.integrationChoiceError ? { integrationChoiceError: row.integrationChoiceError } : {}),
+    ...(row.requirementError ? { requirementError: row.requirementError } : {}),
     ...(boardId ? { boardId } : {}),
-    ...(typeof row.schedulerToken === "string" && row.schedulerToken
-      ? { schedulerToken: row.schedulerToken }
-      : {}),
+    ...(typeof row.schedulerToken === "string" && row.schedulerToken ? { schedulerToken: row.schedulerToken } : {}),
     ...(typeof row.revision === "string" && row.revision ? { revision: row.revision } : {}),
   }));
 }

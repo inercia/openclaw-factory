@@ -644,6 +644,24 @@
             "default": 2,
             "description": "Maximum factory the scheduler runs at once."
           },
+          "noCheckout": {
+            "type": "object",
+            "additionalProperties": false,
+            "default": {
+              "maxConcurrent": 1
+            },
+            "description": "Concurrency for automatic repository-less non-code launches.",
+            "properties": {
+              "maxConcurrent": {
+                "type": "number",
+                "multipleOf": 1,
+                "minimum": 0,
+                "maximum": 32,
+                "default": 1,
+                "description": "Maximum live automatic no-checkout launches. Zero disables automatic no-checkout starts without disabling manual Start."
+              }
+            }
+          },
           "pollIntervalMs": {
             "type": "number",
             "minimum": 5000,
@@ -729,9 +747,9 @@
     }
   },
   "controlUi": {
-    "entry": "dist/control-ui/2857b94ed6b7f3e5e02e4e7e9022b4a183cee4824ab8ccd24650c3acfeff2169/index.js",
+    "entry": "dist/control-ui/f35d0d9282766b8a2a05fa9e6321997fb0595e10cfc189d7ec95329e7307cddb/index.js",
     "styles": [
-      "dist/control-ui/2857b94ed6b7f3e5e02e4e7e9022b4a183cee4824ab8ccd24650c3acfeff2169/index.css"
+      "dist/control-ui/f35d0d9282766b8a2a05fa9e6321997fb0595e10cfc189d7ec95329e7307cddb/index.css"
     ]
   },
   "activation": {
@@ -995,6 +1013,10 @@
     "scheduler.capacity": {
       "label": "Scheduler capacity",
       "help": "Global cap and per-dashboard default: a dashboard capacity can only narrow it, never raise it. Default 2."
+    },
+    "scheduler.noCheckout.maxConcurrent": {
+      "label": "No-checkout concurrency",
+      "help": "Maximum concurrent automatic no-checkout launches. Default 1; zero disables automatic launches but keeps manual Start available."
     },
     "scheduler.pollIntervalMs": {
       "label": "Scheduler poll interval (ms)",

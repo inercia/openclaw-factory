@@ -209,6 +209,13 @@ export function cardsFromSnapshot(payload: unknown): {
     ...(["merge", "pull_request", "none"].includes(textOf(row.integrationOverride))
       ? { integrationOverride: textOf(row.integrationOverride) as "merge" | "pull_request" | "none" }
       : {}),
+    ...(textOf(row.integrationChoiceError) || (row.integrationOverride !== undefined &&
+      !["merge", "pull_request", "none"].includes(textOf(row.integrationOverride)))
+      ? { integrationChoiceError: textOf(row.integrationChoiceError) || "invalid integration override" }
+      : {}),
+    ...(typeof row.requireVerification === "boolean" ? { requireVerification: row.requireVerification } : {}),
+    ...(typeof row.requireIntegration === "boolean" ? { requireIntegration: row.requireIntegration } : {}),
+    ...(textOf(row.requirementError) ? { requirementError: textOf(row.requirementError) } : {}),
     ...(textOf(row.repository) ? { repository: textOf(row.repository) } : {}),
     ...(textOf(row.worktree) ? { worktree: textOf(row.worktree) } : {}),
     ...(textOf(row.worktreeBranch) ? { worktreeBranch: textOf(row.worktreeBranch) } : {}),
@@ -218,7 +225,13 @@ export function cardsFromSnapshot(payload: unknown): {
     ...(textOf(row.worktreeBaseRef) ? { worktreeBaseRef: textOf(row.worktreeBaseRef) } : {}),
     ...(textOf(row.worktreeName) ? { worktreeName: textOf(row.worktreeName) } : {}),
     ...(textOf(row.workdir) ? { workdir: textOf(row.workdir) } : {}),
-    ...(isRecord(row.delivery) ? { delivery: row.delivery as unknown as PassCard["delivery"] } : {}),
+    ...(isRecord(row.delivery) ? {
+      delivery: row.delivery as unknown as PassCard["delivery"],
+      hasCodeEvidence: Boolean(
+        row.delivery.repositoryId || row.delivery.repositoryRoot || row.delivery.worktreePath ||
+        row.delivery.implementationSha || row.delivery.headSha || row.delivery.publication || row.delivery.integration
+      ),
+    } : row.delivery === undefined ? { hasCodeEvidence: false } : { hasCodeEvidence: true }),
   })).filter((card) => card.id);
   const readyIds = Array.isArray(payload.readyIds)
     ? payload.readyIds.filter((id): id is string => typeof id === "string")
@@ -276,6 +289,7 @@ export function readDispatcherState(raw: unknown): DispatcherState {
       ...(textOf(entry.releaseFailure) ? { releaseFailure: textOf(entry.releaseFailure) } : {}),
       ...(entry.interrupted === true ? { interrupted: true } : {}),
       ...(entry.exclusiveDirect === true ? { exclusiveDirect: true } : {}),
+      ...(entry.noCheckout === true ? { noCheckout: true } : {}),
       ...(textOf(entry.repository) ? { repository: textOf(entry.repository) } : {}),
     });
   }
@@ -291,6 +305,7 @@ export function readDispatcherState(raw: unknown): DispatcherState {
       token,
       expiresAt,
       ...(entry.exclusiveDirect === true ? { exclusiveDirect: true } : {}),
+      ...(entry.noCheckout === true ? { noCheckout: true } : {}),
       ...(textOf(entry.repository) ? { repository: textOf(entry.repository) } : {}),
     });
   }
@@ -349,6 +364,7 @@ export function readDispatcherState(raw: unknown): DispatcherState {
 async function readAutomationSettings(deps: DispatcherDeps): Promise<{
   worktree: SessionWorkspacePolicy;
   capacity?: number;
+  noCheckoutMaxConcurrent?: number;
   group?: string;
   archive?: DispatcherDeps["archive"];
 }> {
@@ -382,6 +398,10 @@ async function readAutomationSettings(deps: DispatcherDeps): Promise<{
       capacity: typeof scheduler.capacity === "number"
         ? Math.min(scheduler.capacity, typeof dashboard.schedulerCapacity === "number"
           ? dashboard.schedulerCapacity : scheduler.capacity)
+        : undefined,
+      noCheckoutMaxConcurrent: isRecord(scheduler.noCheckout) &&
+        typeof scheduler.noCheckout.maxConcurrent === "number"
+        ? scheduler.noCheckout.maxConcurrent
         : undefined,
       archive,
     };
@@ -470,6 +490,9 @@ async function runDispatch(deps: DispatcherDeps): Promise<DispatcherResult> {
     client,
     workspaceId: deps.workspaceId,
     capacity: cleanupOnly ? 0 : capacity,
+    ...(settings.noCheckoutMaxConcurrent !== undefined
+      ? { noCheckoutMaxConcurrent: settings.noCheckoutMaxConcurrent }
+      : {}),
     ...(settings.group ? { group: settings.group } : {}),
     workspace: {
       policy: settings.worktree,

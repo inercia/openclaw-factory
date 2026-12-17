@@ -1,4 +1,8 @@
 import { requestsManagedWorktree } from "./worktree-intent.js";
+import {
+  classifyTicketExecution,
+  type TicketExecutionRejection,
+} from "./ticket-execution-mode.js";
 
 /**
  * The one leaf-first ranking for scheduler candidates.
@@ -47,6 +51,13 @@ export interface RankingRow {
   /** Ticket repository and checkout intent used before a launch is attempted. */
   readonly repository?: string;
   readonly worktreeMode?: "managed" | "none";
+  readonly worktree?: string;
+  readonly worktreeBranch?: string;
+  readonly integrationOverride?: string;
+  readonly integrationChoiceError?: string;
+  readonly requirementError?: string;
+  /** Decoded by the row builder; missing is not treated as proof of no evidence. */
+  readonly hasCodeEvidence?: boolean;
 }
 
 export type RankingWorktreePolicy = "off" | "auto" | "required";
@@ -82,6 +93,10 @@ export interface RankingInput {
   /** Stable containment for stale managed-worktree reservations. */
   readonly parked?: ReadonlyMap<string, ParkedWorktreeReservation>;
   readonly readiness: RankingReadiness;
+  /** No-checkout launches already active or reserved across scheduler instances. */
+  readonly activeNoCheckout?: number;
+  /** Dedicated no-checkout cap; absent preserves the default of one. */
+  readonly noCheckoutMaxConcurrent?: number;
   /** Current epoch milliseconds, supplied by the caller so ranking stays pure. */
   readonly now: number;
 }
@@ -157,6 +172,7 @@ export const RECENT_WORK_STATUSES: ReadonlySet<string> = new Set([
 
 export const NO_ISOLATED_CHECKOUT_REASON =
   "no isolated checkout (required for concurrent scheduling)" as const;
+export const NO_CHECKOUT_CAPACITY_REASON = "no-checkout capacity reached" as const;
 
 export function effectiveSchedulerConcurrency(
   capacity: number,
@@ -179,6 +195,11 @@ export type SchedulerRejectionReason =
   | "marked manual-only"
   | "container with open children"
   | "repository missing"
+  | "managed worktree requires repository"
+  | "legacy checkout metadata"
+  | "delivery requirement conflict"
+  | "code evidence present"
+  | "no-checkout capacity reached"
   | typeof NO_ISOLATED_CHECKOUT_REASON
   | "managed worktree reservation is parked"
   | "not ready";
@@ -235,12 +256,29 @@ export function unselectableReason(
   if (row.manualOnly === true) return "marked manual-only";
   if (context.hasOpenChildren) return "container with open children";
   const managedRequested = requestsManagedWorktree(row.worktreeMode, context.worktreePolicy);
-  if (context.selectionMode === "exclusive-direct") {
-    if (row.worktreeMode !== "none") return NO_ISOLATED_CHECKOUT_REASON;
-    if (!row.repository?.trim()) return "repository missing";
-  } else if (context.selectionMode === "isolated") {
-    if (!managedRequested) return NO_ISOLATED_CHECKOUT_REASON;
-    if (!row.repository?.trim()) return "repository missing";
+  if (context.selectionMode === "isolated" || context.selectionMode === "exclusive-direct") {
+    if (context.selectionMode === "exclusive-direct" && row.worktreeMode !== "none") {
+      return NO_ISOLATED_CHECKOUT_REASON;
+    }
+    if (context.selectionMode === "isolated" && row.integrationOverride === "none" &&
+        !row.repository?.trim() && row.hasCodeEvidence === undefined) {
+      return "code evidence present";
+    }
+    const classification = classifyTicketExecution(row, {
+      worktreePolicy: context.worktreePolicy,
+    });
+    if (!classification.ok) {
+      if (classification.reason === "repository_missing" &&
+          context.selectionMode === "isolated" && !managedRequested) {
+        return NO_ISOLATED_CHECKOUT_REASON;
+      }
+      return rejectionReasonOf(classification.reason);
+    }
+    if (context.selectionMode === "exclusive-direct") {
+      if (classification.mode !== "direct") return NO_ISOLATED_CHECKOUT_REASON;
+    } else if (classification.mode === "direct") {
+      return NO_ISOLATED_CHECKOUT_REASON;
+    }
   } else {
     if (managedRequested && !row.repository?.trim()) return "repository missing";
     const concurrency = Number.isFinite(context.concurrency)
@@ -251,6 +289,16 @@ export function unselectableReason(
   if (context.parked?.has(row.id)) return "managed worktree reservation is parked";
   if (context.ready === false) return "not ready";
   return undefined;
+}
+
+function rejectionReasonOf(reason: TicketExecutionRejection): SchedulerRejectionReason {
+  switch (reason) {
+    case "managed_without_repository": return "managed worktree requires repository";
+    case "legacy_checkout_metadata": return "legacy checkout metadata";
+    case "integration_requirement_conflict": return "delivery requirement conflict";
+    case "code_evidence_present": return "code evidence present";
+    case "repository_missing": return "repository missing";
+  }
 }
 
 interface RankedCandidate extends RankedChoice {
@@ -585,8 +633,31 @@ export function rankCandidates(input: RankingInput): RankingResult {
       left.createdAt - right.createdAt ||
       left.id.localeCompare(right.id),
   );
+  const cap = input.noCheckoutMaxConcurrent === undefined
+    ? 1
+    : Number.isFinite(input.noCheckoutMaxConcurrent)
+      ? Math.max(0, Math.floor(input.noCheckoutMaxConcurrent))
+      : 0;
+  const active = Number.isFinite(input.activeNoCheckout)
+    ? Math.max(0, Math.floor(input.activeNoCheckout!))
+    : 0;
+  let noCheckoutRemaining = Math.max(0, cap - active);
+  const choices = candidates.filter((candidate) => {
+    if (input.selectionMode !== "isolated") return true;
+    const row = byId.get(candidate.id)!;
+    const classification = classifyTicketExecution(row, {
+      worktreePolicy: input.worktreePolicy,
+    });
+    if (!classification.ok || classification.mode !== "no-checkout") return true;
+    if (noCheckoutRemaining > 0) {
+      noCheckoutRemaining -= 1;
+      return true;
+    }
+    reject(candidate.id, NO_CHECKOUT_CAPACITY_REASON);
+    return false;
+  });
 
-  return { choices: candidates, rejections, closable, readiness: "available" };
+  return { choices, rejections, closable, readiness: "available" };
 }
 
 function rowOfMap(rows: readonly RankingRow[]): ReadonlyMap<string, RankingRow> {

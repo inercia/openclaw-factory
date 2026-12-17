@@ -360,6 +360,7 @@ function readTracked(raw: unknown): TrackedTicket[] {
         ? { launchedAt: entry.launchedAt }
         : {}),
       ...(entry.exclusiveDirect === true ? { exclusiveDirect: true } : {}),
+      ...(entry.noCheckout === true ? { noCheckout: true } : {}),
       ...(typeof entry.repository === "string" && entry.repository.startsWith("/")
         ? { repository: entry.repository }
         : {}),
@@ -389,6 +390,7 @@ function readReservations(raw: unknown): LaunchReservation[] {
       token,
       expiresAt,
       ...(entry.exclusiveDirect === true ? { exclusiveDirect: true } : {}),
+      ...(entry.noCheckout === true ? { noCheckout: true } : {}),
       ...(typeof entry.repository === "string" && entry.repository.startsWith("/")
         ? { repository: entry.repository }
         : {}),

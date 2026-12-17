@@ -31,6 +31,7 @@ import { readDoltConfig, type FactoryDoltConfig } from "../store/dolt-server.ts"
 import { readReadySourceConfig, type ReadySource } from "../store/ready.ts";
 import { readStoreTransportConfig } from "../store/store-transport-config.ts";
 import { readDeliveryGithubConfig, type FactoryDeliveryGithubConfig } from "./delivery-github-config.ts";
+import { readNoCheckoutConfig } from "./scheduler-no-checkout-config.ts";
 import type {
   FactoryStoreHttpConfig,
   FactoryStoreTransportMode,
@@ -787,14 +788,12 @@ export interface FactorySchedulerConfig {
   readonly workspaces: readonly string[];
   readonly agentId?: string;
   readonly dispatchInterval?: string;
+  readonly noCheckout?: { readonly maxConcurrent: number };
   readonly nudge?: NudgePolicyConfig;
   readonly recovery: { readonly autoBlockOnExhaustion: boolean };
 }
 
-export function readSchedulerConfig(raw: unknown): {
-  config?: FactorySchedulerConfig;
-  error?: string;
-} {
+export function readSchedulerConfig(raw: unknown): { config?: FactorySchedulerConfig; error?: string } {
   if (raw === undefined) return {};
   if (!isRecord(raw)) return { error: "scheduler must be an object" };
   const enabled = raw.enabled === true;
@@ -881,18 +880,19 @@ export function readSchedulerConfig(raw: unknown): {
       return { error: "scheduler.recovery.autoBlockOnExhaustion must be a boolean" };
     }
   }
-  return {
-    config: {
+  const noCheckout = readNoCheckoutConfig(raw.noCheckout);
+  if (noCheckout.error) return { error: noCheckout.error };
+  return { config: {
       enabled,
       capacity: Math.floor(capacityRaw),
       pollIntervalMs: Math.floor(pollRaw),
       workspaces,
+      noCheckout: noCheckout.config!,
       recovery: {
         autoBlockOnExhaustion: !isRecord(recoveryRaw) || recoveryRaw.autoBlockOnExhaustion !== false,
       },
       ...(typeof agentId === "string" ? { agentId: agentId.trim() } : {}),
       ...(typeof dispatchInterval === "string" ? { dispatchInterval } : {}),
       ...(nudge ? { nudge } : {}),
-    },
-  };
+  } };
 }

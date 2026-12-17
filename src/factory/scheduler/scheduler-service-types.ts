@@ -35,6 +35,7 @@ export interface SchedulerConfigLike {
   readonly enabled: boolean;
   readonly capacity: number;
   readonly pollIntervalMs: number;
+  readonly noCheckout?: { readonly maxConcurrent: number };
   readonly nudge?: NudgePolicyConfig;
   readonly recovery?: { readonly autoBlockOnExhaustion?: boolean };
 }
