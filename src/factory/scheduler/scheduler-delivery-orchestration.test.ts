@@ -150,4 +150,48 @@ describe("PR correction delivery orchestration", () => {
       pullRequestCorrection: expect.objectContaining({ headSha: "b".repeat(40) }),
     }));
   });
+
+  it("re-reads native Auto-fix immediately before dispatch and records no correction receipt when delegated", async () => {
+    const { card, links, reconcilerPlan } = correctionFixture();
+    const receipts = new Map<string, DeliveryPhaseReceipt>();
+    const dispatch = vi.fn();
+    const fresh = vi.fn(async () => "enabled" as const);
+
+    const result = await runSchedulerDeliveryOrchestration({
+      workspaceId: "alpha",
+      cards: [card],
+      links,
+      backendLaunch: true,
+      token: "scheduler:1",
+      receipts,
+      knownAgentIds: ["programador"],
+      agentAccess: () => ({ filesystem: "write", exec: true }),
+      readPolicy: async () => policyState,
+      readCards: async () => [card],
+      readLinks: async () => links,
+      cardsWithDeliveryRecords: async (_workspaceId, rows) => rows,
+      client: () => ({ request: async () => undefined }),
+      phaseDispatcher: { dispatch },
+      runStateOf: () => () => false,
+      persist: vi.fn(async () => true),
+      recordFailure: vi.fn(),
+      recordPhasePrompt: vi.fn(async () => undefined),
+      recordIntegrationReceipt: vi.fn(async () => undefined),
+      now: () => Date.parse("2026-12-01T00:01:00.000Z"),
+      log: vi.fn(),
+      reconcilerMode: "apply",
+      reconcilerPlans: [reconcilerPlan],
+      markPrObservationHandled: vi.fn(async () => undefined),
+      readNativeAutoFix: fresh,
+    });
+
+    expect(fresh).toHaveBeenCalledWith({ workspaceId: "alpha", ticketId: card.id, fresh: true });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(receipts).toHaveLength(0);
+    expect(result.dispatches).toBe(0);
+    expect(result.plans).toEqual([expect.objectContaining({
+      action: "pending",
+      reason: "native Auto-fix enabled before correction dispatch",
+    })]);
+  });
 });

@@ -35,6 +35,8 @@ export interface ReconcilerConfirmationFact {
   readonly confirmedBy?: string;
 }
 
+export type NativeAutoFixState = "absent" | "enabled" | "disabled" | "unknown";
+
 /** Facts already resolved by the delivery/readiness authority. */
 export interface ReconcilerFacts {
   readonly status: DeliveryReconcilerStatus;
@@ -57,6 +59,8 @@ export interface ReconcilerFacts {
   readonly handledReviewIds?: readonly string[];
   readonly handledThreadIds?: readonly string[];
   readonly githubBotAllowlist?: readonly string[];
+  /** Live owner of PR correction work, when the detector is available. */
+  readonly nativeAutoFix?: NativeAutoFixState;
   /** Whether Factory review is required independently of the provider review. */
   readonly reviewRequired?: boolean;
   /** Whether the bound published head is covered by the SHA-equivalence proof. */
@@ -369,6 +373,17 @@ function decidePullRequestObservation(facts: ReconcilerFacts): DeliveryReconcile
     return [thread.id];
   });
   if (actionableReviewIds.length > 0 || actionableThreadIds.length > 0) {
+    if (facts.nativeAutoFix === "enabled" || facts.nativeAutoFix === "unknown") {
+      return {
+        action: "wait",
+        code: "delegated_to_native_auto_fix",
+        reason: facts.nativeAutoFix === "enabled"
+          ? "native Auto-fix owns pull-request correction work"
+          : "native Auto-fix ownership is unknown; suppressing competing pull-request correction work",
+        ignoredReviewIds,
+        ignoredThreadIds,
+      };
+    }
     const selectedReviews = new Set(actionableReviewIds);
     const selectedThreads = new Set(actionableThreadIds);
     return {
@@ -405,6 +420,15 @@ function decidePullRequestObservation(facts: ReconcilerFacts): DeliveryReconcile
   const approved = observation.reviewDecision?.toUpperCase() === "APPROVED";
   const reviewSatisfied = facts.reviewRequired !== true || approved;
   if (reviewSatisfied && failedChecks) {
+    if (facts.nativeAutoFix === "enabled" || facts.nativeAutoFix === "unknown") {
+      return {
+        action: "wait",
+        code: "delegated_to_native_auto_fix",
+        reason: facts.nativeAutoFix === "enabled"
+          ? "native Auto-fix owns failed-check correction work"
+          : "native Auto-fix ownership is unknown; suppressing competing failed-check correction work",
+      };
+    }
     return {
       action: "dispatch",
       phase: "pr_checks_failed",

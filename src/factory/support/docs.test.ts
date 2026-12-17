@@ -385,7 +385,7 @@ describe("documentation information architecture", () => {
       "Auto-fix CI & address comments",
       "Auto-merge when ready",
       "Auto-archive on merge or close",
-      "Factory-managed PRs must not also enable",
+      "delegated_to_native_auto_fix",
       "Bounded provider observation",
       "GitHub observation and correction (shipped)",
     ]) expect(delivery, `delivery guidance is missing ${token}`).toContain(token);

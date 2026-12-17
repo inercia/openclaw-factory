@@ -5,6 +5,7 @@ import {
   type RepositoryAutoMergePrerequisites,
 } from "../delivery/repository-auto-merge.ts";
 import type { DeliveryCommandRunner } from "../delivery/delivery-integration-host.ts";
+import type { NativeAutoFixState } from "../delivery/delivery-reconciler.ts";
 
 export const PR_OBSERVATION_STORE_NAMESPACE = "factory-pr-observations";
 
@@ -26,6 +27,7 @@ export interface PrObservationEntry {
   readonly lastFailureKind?: "unavailable" | "rate_limited" | "not_found";
   readonly nextPollAt: string;
   readonly failures: number;
+  readonly nativeAutoFix?: NativeAutoFixState;
   readonly repositoryAutoMerge?: RepositoryAutoMergePrerequisites;
 }
 
@@ -44,6 +46,7 @@ export interface RecordPrObservationSuccessInput extends PrObservationIdentity {
   readonly observation: PullRequestObservation;
   readonly revision: string;
   readonly now?: Date | string | number;
+  readonly pollIntervalMinutes?: number;
 }
 
 export interface RecordPrObservationFailureInput extends PrObservationIdentity {
@@ -88,6 +91,10 @@ function readEntry(value: unknown): PrObservationEntry | undefined {
       value.lastFailureKind === "not_found" ? { lastFailureKind: value.lastFailureKind } : {}),
     nextPollAt: value.nextPollAt,
     failures: Number(value.failures),
+    ...(value.nativeAutoFix === "absent" || value.nativeAutoFix === "enabled" ||
+      value.nativeAutoFix === "disabled" || value.nativeAutoFix === "unknown"
+      ? { nativeAutoFix: value.nativeAutoFix }
+      : {}),
     ...(repositoryAutoMerge ? { repositoryAutoMerge } : {}),
   };
 }
@@ -193,7 +200,7 @@ export class PrObservationStore {
         observation: input.observation,
         revision: input.revision,
         lastObservedAt: new Date(nowMs).toISOString(),
-        nextPollAt: addMinutes(nowMs, SUCCESS_POLL_INTERVAL_MINUTES),
+        nextPollAt: addMinutes(nowMs, input.pollIntervalMinutes ?? SUCCESS_POLL_INTERVAL_MINUTES),
         failures: 0,
       };
       await this.store.register(key, recorded);
@@ -217,6 +224,41 @@ export class PrObservationStore {
         lastFailureKind: input.kind ?? "unavailable",
         nextPollAt: addMinutes(nowMs, failureDelayMinutes(failures, input.retryAfterSeconds)),
         failures,
+      };
+      await this.store.register(key, recorded);
+    });
+    return recorded!;
+  }
+
+  async recordNativeAutoFix(input: ReadPrObservationInput & {
+    readonly nativeAutoFix: NativeAutoFixState;
+    readonly baselineCurrentFeedback?: boolean;
+  }): Promise<PrObservationEntry> {
+    const key = entryKey(input.workspaceId, input.ticketId);
+    const nowMs = timeMs(input.now);
+    let recorded: PrObservationEntry;
+    await this.serialized(key, async () => {
+      const existing = readEntry(await this.store.lookup(key));
+      const pullRequestUrl = input.pullRequestUrl ?? existing?.pullRequestUrl;
+      if (!pullRequestUrl) throw new TypeError("A pull request URL is required");
+      const current: PrObservationEntry = existing?.pullRequestUrl === pullRequestUrl
+        ? existing
+        : resetEntry(pullRequestUrl, nowMs);
+      recorded = {
+        ...current,
+        nativeAutoFix: input.nativeAutoFix,
+        ...(input.baselineCurrentFeedback && current.observation
+          ? {
+              handledReviewIds: mergeIds(
+                current.handledReviewIds,
+                current.observation.reviews.map((review) => review.id),
+              ),
+              handledThreadIds: mergeIds(
+                current.handledThreadIds,
+                current.observation.threads.map((thread) => thread.id),
+              ),
+            }
+          : {}),
       };
       await this.store.register(key, recorded);
     });

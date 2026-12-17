@@ -823,7 +823,9 @@ describe("read-only plugin runtime", () => {
     });
     expect(readFactoryPluginConfig({
       delivery: { github: { botAllowlist: ["dependabot[bot]", "dependabot[bot]"] } },
-    }).config?.deliveryGithub).toEqual({ botAllowlist: ["dependabot[bot]"], maxCallsPerPass: 10 });
+    }).config?.deliveryGithub).toEqual({
+      botAllowlist: ["dependabot[bot]"], maxCallsPerPass: 10, delegatedPollIntervalMinutes: 15,
+    });
     expect(readFactoryPluginConfig({
       delivery: { github: { maxCallsPerPass: 50 } },
     }).config?.deliveryGithub.maxCallsPerPass).toBe(50);
@@ -837,6 +839,14 @@ describe("read-only plugin runtime", () => {
       expect(readFactoryPluginConfig({
         delivery: { github: { maxCallsPerPass } },
       }).error).toMatch(/delivery\.github\.maxCallsPerPass/);
+    }
+    expect(readFactoryPluginConfig({
+      delivery: { github: { delegatedPollIntervalMinutes: 30 } },
+    }).config?.deliveryGithub.delegatedPollIntervalMinutes).toBe(30);
+    for (const delegatedPollIntervalMinutes of [0, 1441, 1.5, "15"]) {
+      expect(readFactoryPluginConfig({
+        delivery: { github: { delegatedPollIntervalMinutes } },
+      }).error).toMatch(/delivery\.github\.delegatedPollIntervalMinutes/);
     }
     expect(readFactoryPluginConfig({ deferrals: {} }).config?.deferrals).toEqual({
       autoWake: true,

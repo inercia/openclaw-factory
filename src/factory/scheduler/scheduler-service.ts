@@ -811,6 +811,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       readonly card: PassCard;
       readonly pullRequestUrl: string;
       readonly nextPollAt: number;
+      readonly nativeAutoFix?: "absent" | "enabled" | "disabled" | "unknown";
     }[] = [];
     const currentMs = now();
     const policyState = await readPolicy(workspaceId);
@@ -828,15 +829,54 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         if (card.delivery?.blockerCodes?.includes("pull_request_closed_unmerged") ||
             fresh.status?.blockers?.includes("pull_request_closed_unmerged")) continue;
       }
-      const entry = await observations.read({
+      let entry = await observations.read({
         workspaceId,
         ticketId: card.id,
         pullRequestUrl: publication.pullRequestUrl,
         now: currentMs,
       });
+      let nativeAutoFix: "absent" | "enabled" | "disabled" | "unknown" | undefined;
+      if (deps.readNativeAutoFix) {
+        try {
+          nativeAutoFix = await deps.readNativeAutoFix({ workspaceId, ticketId: card.id });
+        } catch (error) {
+          nativeAutoFix = "unknown";
+          log(`factory scheduler: ${card.id}: native Auto-fix read failed: ${String(error)}`);
+        }
+        if (nativeAutoFix) {
+          const handedBack = entry?.nativeAutoFix === "enabled" &&
+            (nativeAutoFix === "absent" || nativeAutoFix === "disabled");
+          if (handedBack) {
+            if (!deps.repository) {
+              nativeAutoFix = "enabled";
+              log(`factory scheduler: ${card.id}: native Auto-fix handover comment could not be recorded`);
+            } else {
+              const result = await deps.repository.write(workspaceId, {
+                kind: "comment",
+                id: card.id,
+                text: "PROGRESS: TEXT: Native auto-fix disabled; Factory resumes corrections from new feedback only.",
+              });
+              if (!result.ok) {
+                nativeAutoFix = "enabled";
+                log(`factory scheduler: ${card.id}: native Auto-fix handover comment failed: ${result.error.message}`);
+              }
+            }
+          }
+          if (nativeAutoFix && observations.recordNativeAutoFix) {
+            entry = await observations.recordNativeAutoFix({
+              workspaceId,
+              ticketId: card.id,
+              pullRequestUrl: publication.pullRequestUrl,
+              nativeAutoFix,
+              baselineCurrentFeedback: handedBack && nativeAutoFix !== "enabled",
+              now: currentMs,
+            });
+          }
+        }
+      }
       const nextPollAt = entry ? Date.parse(entry.nextPollAt) : currentMs;
       if (nextPollAt <= currentMs) {
-        due.push({ card, pullRequestUrl: publication.pullRequestUrl, nextPollAt });
+        due.push({ card, pullRequestUrl: publication.pullRequestUrl, nextPollAt, ...(nativeAutoFix ? { nativeAutoFix } : {}) });
       }
     }
     due.sort((left, right) =>
@@ -861,6 +901,9 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
             observation: result.observation,
             revision: result.revision,
             now: now(),
+            pollIntervalMinutes: candidate.nativeAutoFix === "enabled" || candidate.nativeAutoFix === "unknown"
+              ? deps.deliveryGithub?.delegatedPollIntervalMinutes ?? 15
+              : 5,
           });
         } else {
           await observations.recordFailure({
@@ -1016,6 +1059,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       recordIntegrationReceipt: recordAcceptedIntegration,
       now,
       log,
+      ...(deps.readNativeAutoFix ? { readNativeAutoFix: deps.readNativeAutoFix } : {}),
       reconcilerMode: deps.deliveryReconciler.mode,
       reconcilerPlans,
       ...(deps.markPrObservationHandled ? { markPrObservationHandled: deps.markPrObservationHandled } : {}),
