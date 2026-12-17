@@ -340,7 +340,7 @@ function readDeliveryConfig(raw: unknown): {
 } {
   if (raw === undefined) return { config: {
     defaults: structuredClone(DEFAULT_DELIVERY_POLICY_DEFAULTS),
-    reconciler: { ...DEFAULT_DELIVERY_RECONCILER_CONFIG }, github: { botAllowlist: [], maxCallsPerPass: 10 },
+    reconciler: { ...DEFAULT_DELIVERY_RECONCILER_CONFIG }, github: { botAllowlist: [], maxCallsPerPass: 10, delegatedPollIntervalMinutes: 15 },
   } };
   if (!isRecord(raw)) return { error: "delivery must be an object" };
   for (const key of Object.keys(raw)) {

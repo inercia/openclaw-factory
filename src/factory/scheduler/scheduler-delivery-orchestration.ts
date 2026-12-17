@@ -13,6 +13,7 @@ import {
 } from "./scheduler-delivery.ts";
 import type { TicketPhaseDispatcher } from "../sessions/ticket-phase-dispatcher.ts";
 import type { SchedulerReconcilerPlan } from "./scheduler-reconciler.ts";
+import type { NativeAutoFixState } from "../delivery/delivery-reconciler.ts";
 
 export interface SchedulerDeliveryOrchestrationInput {
   readonly workspaceId: string;
@@ -48,6 +49,11 @@ export interface SchedulerDeliveryOrchestrationInput {
   }) => Promise<void>;
   readonly now: () => number;
   readonly log: (message: string) => void;
+  readonly readNativeAutoFix?: (input: {
+    readonly workspaceId: string;
+    readonly ticketId: string;
+    readonly fresh?: boolean;
+  }) => Promise<NativeAutoFixState | undefined>;
   readonly reconcilerMode?: "off" | "observe" | "apply";
   readonly reconcilerPlans?: readonly SchedulerReconcilerPlan[];
   readonly markPrObservationHandled?: (input: {
@@ -199,6 +205,28 @@ export async function runSchedulerDeliveryOrchestration(
       if (!card) {
         plans.push({ ...plan, action: "pending", reason: "ticket could not be re-read before dispatch" });
         continue;
+      }
+      if (correction && input.readNativeAutoFix) {
+        let nativeAutoFix: NativeAutoFixState | undefined;
+        try {
+          nativeAutoFix = await input.readNativeAutoFix({
+            workspaceId,
+            ticketId: card.id,
+            fresh: true,
+          });
+        } catch {
+          nativeAutoFix = "unknown";
+        }
+        if (nativeAutoFix === "enabled" || nativeAutoFix === "unknown") {
+          plans.push({
+            ...revalidated,
+            action: "pending",
+            reason: nativeAutoFix === "enabled"
+              ? "native Auto-fix enabled before correction dispatch"
+              : "native Auto-fix ownership is unknown before correction dispatch",
+          });
+          continue;
+        }
       }
       const handledIds = [
         ...(revalidated.pullRequestCorrection?.reviewIds ?? []),

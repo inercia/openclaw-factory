@@ -449,9 +449,7 @@ export function createSchedulerControl(
             ...(readiness.humanReview ? { humanReview: readiness.humanReview } : {}),
             ...(readiness.effectiveReview ? { effectiveReview: readiness.effectiveReview } : {}),
             reviewRound: readiness.reviewRound,
-            ...(readiness.reviewMaxRounds !== undefined
-              ? { reviewMaxRounds: readiness.reviewMaxRounds }
-              : {}),
+            ...(readiness.reviewMaxRounds !== undefined ? { reviewMaxRounds: readiness.reviewMaxRounds } : {}),
             ...(readiness.staleReview ? { staleReview: readiness.staleReview } : {}),
             rejectedReviews: readiness.rejectedReviews,
             blockers,
@@ -460,6 +458,7 @@ export function createSchedulerControl(
           ...(pullRequestObservation ? { pullRequestObservation } : {}),
           ...(observation?.handledReviewIds.length ? { handledReviewIds: observation.handledReviewIds } : {}),
           ...(observation?.handledThreadIds.length ? { handledThreadIds: observation.handledThreadIds } : {}),
+          ...(observation?.nativeAutoFix ? { nativeAutoFix: observation.nativeAutoFix } : {}),
           ...(readiness.coveredSourceSha ? { publicationHeadCovered: true } : {}),
           ...(observation?.lastObservedAt ? { lastObservedAt: observation.lastObservedAt } : {}),
           ...(observation?.nextPollAt ? { nextPollAt: observation.nextPollAt } : {}),
