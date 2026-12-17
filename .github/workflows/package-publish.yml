@@ -1,0 +1,179 @@
+name: ClawHub Package Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+  CLAWHUB_VERSION: 0.28.0
+
+jobs:
+  verify:
+    name: Verify release package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve and verify release version
+        env:
+          RELEASE_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_REF" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::Release refs must be stable semantic-version tags such as v0.1.0."
+            exit 1
+          fi
+
+          release_version="${RELEASE_REF#v}"
+          package_version="$(node -p "require('./package.json').version")"
+          manifest_version="$(node -p "require('./openclaw.plugin.json').version")"
+
+          if [[ "$release_version" != "$package_version" || "$release_version" != "$manifest_version" ]]; then
+            echo "::error::Tag $RELEASE_REF does not match package.json ($package_version) and openclaw.plugin.json ($manifest_version)."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+
+      - name: Run source checks
+        run: npm run check
+
+      - name: Build generated plugin artifacts
+        run: npm run plugin:build
+
+      - name: Run backend tests
+        run: npx vitest run --config ./vitest.config.ts
+
+      - name: Run browser tests
+        env:
+          NODE_ENV: development
+        run: npm run test:browser
+
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Run integration smoke tests
+        run: npm run test:integration:smoke
+
+      - name: Build and verify release package
+        run: |
+          set -euo pipefail
+          npm run plugin:pack
+          package_name="$(node -p "require('./package.json').name")"
+          package_version="$(node -p "require('./package.json').version")"
+          cd artifacts
+          sha256sum --check "$package_name-$package_version.tgz.sha256"
+
+      - name: Validate package with ClawHub CLI
+        run: npx --yes "clawhub@$CLAWHUB_VERSION" package validate .
+
+      - name: Upload verified package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: factory-clawhub-package
+          path: |
+            artifacts/*.tgz
+            artifacts/*.tgz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish to ClawHub
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: Default
+    permissions:
+      contents: read
+    steps:
+      - name: Download verified package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: factory-clawhub-package
+          path: artifacts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.16.0
+
+      - name: Resolve package metadata
+        id: package
+        env:
+          RELEASE_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_REF#v}"
+          package="artifacts/openclaw-factory-$version.tgz"
+          checksum="$package.sha256"
+
+          test -f "$package"
+          test -f "$checksum"
+          (cd artifacts && sha256sum --check "$(basename "$checksum")")
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "path=$package" >> "$GITHUB_OUTPUT"
+
+      - name: Install ClawHub CLI
+        run: npm install --global --ignore-scripts "clawhub@$CLAWHUB_VERSION"
+
+      - name: Authenticate to ClawHub
+        env:
+          CLAWHUB_CONFIG_PATH: ${{ runner.temp }}/clawhub-config.json
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$CLAWHUB_TOKEN"
+          clawhub login --token "$CLAWHUB_TOKEN" --no-input
+          clawhub whoami
+
+      - name: Publish package
+        env:
+          CLAWHUB_CONFIG_PATH: ${{ runner.temp }}/clawhub-config.json
+          PACKAGE_PATH: ${{ steps.package.outputs.path }}
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          clawhub package publish "$PACKAGE_PATH" \
+            --family code-plugin \
+            --version "$PACKAGE_VERSION" \
+            --source-repo "$GITHUB_REPOSITORY" \
+            --source-commit "$GITHUB_SHA" \
+            --source-ref "$GITHUB_REF" \
+            --wait \
+            --wait-timeout 1800 \
+            --json | tee "$RUNNER_TEMP/clawhub-package-publish.json"
+
+      - name: Verify published release
+        env:
+          PACKAGE_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          node - "$RUNNER_TEMP/clawhub-package-publish.json" "$PACKAGE_VERSION" <<'NODE'
+          const fs = require('node:fs');
+          const [resultPath, expectedVersion] = process.argv.slice(2);
+          const result = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+          if (result.version !== expectedVersion) {
+            throw new Error(`Published version mismatch: expected ${expectedVersion}, got ${result.version}`);
+          }
+          if (result.publicationStatus !== 'published') {
+            throw new Error(`Publication is not published: ${result.publicationStatus}`);
+          }
+          console.log(JSON.stringify({
+            name: result.name,
+            version: result.version,
+            releaseId: result.releaseId,
+            publicationStatus: result.publicationStatus,
+          }, null, 2));
+          NODE

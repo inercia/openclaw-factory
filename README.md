@@ -101,7 +101,7 @@ See [Architecture](docs/architecture.md) for the shipped boundaries and [Store a
 
 ### 1. Build and verify
 
-Factory builds installable archives with `npm pack`, but the package is deliberately marked `private`. The repository does not publish it to npm; distribute a reviewed archive through your release channel.
+Factory builds installable archives with `npm pack`, but the package is deliberately marked `private`. The repository does not publish it to npm; approved version tags publish the exact reviewed archive to ClawHub.
 
 ```bash
 npm ci --include=dev --ignore-scripts

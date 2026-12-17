@@ -163,5 +163,31 @@ sha256sum -c artifacts/openclaw-factory-<version>.tgz.sha256
 `npm run plugin:pack` builds the backend and Control UI, writes artifact
 revision metadata, validates the reviewed package surface and creates the
 checksum. The package remains `private`; building an archive does not publish
-it. Publication of an approved archive to a release channel is a separate
-operator action and is intentionally outside the project scripts.
+it to npm.
+
+## Publish a ClawHub release
+
+ClawHub releases are published by
+`.github/workflows/package-publish.yml` when a stable semantic-version tag is
+pushed. The tag, `package.json` version and `openclaw.plugin.json` version must
+all match; for example, tag `v0.2.0` requires version `0.2.0` in both files.
+
+Before tagging, update and review the two version fields, then run the release
+candidate checks above from a clean checkout. Push the commit to `main` and let
+the normal CI workflow succeed. Then create and push the matching tag:
+
+```sh
+git tag -a v0.2.0 -m "v0.2.0"
+git push origin v0.2.0
+```
+
+The release workflow rebuilds and verifies the package without a publishing
+secret, then the `publish` job runs in the GitHub environment named `Default`.
+That environment must contain the `CLAWHUB_TOKEN` secret. The workflow uses the
+official ClawHub CLI to publish the exact verified `.tgz`, retains source commit
+and tag attribution, waits for ClawHub security checks and fails unless the
+release reaches `published` state.
+
+The publishing token is consumed only by the `publish` job. Do not copy it into
+repository variables, workflow inputs or logs. Rotate the token in the GitHub
+environment if it is exposed or the ClawHub publisher access changes.
