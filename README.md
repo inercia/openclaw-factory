@@ -99,28 +99,20 @@ See [Architecture](docs/architecture.md) for the shipped boundaries and [Store a
 
 ## Quick start
 
-### 1. Build and verify
+### 1. Install from ClawHub
 
-Factory builds installable archives with `npm pack`, but the package is deliberately marked `private`. The repository does not publish it to npm; approved version tags publish the exact reviewed archive to ClawHub.
-
-```bash
-npm ci --include=dev --ignore-scripts
-npm run plugin:pack
-sha256sum -c artifacts/openclaw-factory-0.1.0.tgz.sha256
-```
-
-Never install an archive you have not verified.
-
-### 2. Install and allow the plugin
+Install the reviewed release from ClawHub. OpenClaw uses ClawHub by default for plugin package names:
 
 ```bash
-openclaw plugins install /path/to/openclaw-factory-0.1.0.tgz
+openclaw plugins install @inercia/openclaw-factory
 openclaw config set plugins.allow '["factory"]' --strict-json
 ```
 
-A locally built archive may report `provenance-invalid`. The explicit `plugins.allow` entry is the local-install gate; it is not a substitute for checksum verification.
+For development, testing or recovery from a previously verified archive, follow
+[Build and install a local archive](CONTRIBUTING.md#build-and-install-a-local-archive)
+instead. The package is deliberately not published to npm.
 
-### 3. Configure an existing store
+### 2. Configure an existing store
 
 ```json5
 {
@@ -154,7 +146,7 @@ Factory manages one loopback `bd serve` endpoint per configured workspace. The b
 
 For a dedicated store fleet, `store.defaultRoot` is the parent used to resolve bare workspace identifiers. Keep `store.discovery` off unless bounded local discovery is explicitly authorized. Every adopted store still needs its own workspace and write/scheduler permission; discovery does not alter `custom.openclaw.store.schemaVersion` or `metadata.openclawFactory.board.icon`.
 
-### 4. Reload and verify
+### 3. Reload and verify
 
 Reload or restart the Gateway using the procedure for your installation, then verify the read path:
 
