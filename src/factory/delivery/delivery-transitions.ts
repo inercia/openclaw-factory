@@ -227,11 +227,16 @@ export function decideDeliveryTransition(input: DeliveryTransitionInput): Delive
       );
     }
     if (kind === "non_code" && !requirements.integration && input.requirements) {
-      if (!(input.completionRationale?.trim() || evidence?.nonCode?.rationale)) {
-        return blocked("not_ready", ["completion_rationale_missing"], "Provide a completion rationale.");
-      }
-      if (requirements.verification && !(input.taskVerification || evidence?.nonCode?.verification)) {
-        return blocked("not_ready", ["task_verification_missing"], "Record successful task-result verification.");
+      const completionRationale = input.completionRationale?.trim() || evidence?.nonCode?.rationale;
+      const taskVerification = input.taskVerification || evidence?.nonCode?.verification;
+      if (!completionRationale && !taskVerification) {
+        return blocked(
+          "not_ready",
+          [requirements.verification ? "task_verification_missing" : "completion_rationale_missing"],
+          requirements.verification
+            ? "Record successful task-result verification or a completion rationale."
+            : "Provide a completion rationale or successful task-result verification.",
+        );
       }
       return { allowed: true, to: "closed", blockers: [] };
     }

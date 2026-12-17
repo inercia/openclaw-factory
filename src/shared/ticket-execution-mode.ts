@@ -42,6 +42,25 @@ export interface TicketExecutionOptions {
   readonly worktreePolicy?: WorktreePolicyMode;
 }
 
+export interface TicketCodeEvidence {
+  readonly repositoryId?: string;
+  readonly repositoryRoot?: string;
+  readonly worktreePath?: string;
+  readonly implementationSha?: string;
+  readonly headSha?: string;
+  readonly publication?: unknown;
+  readonly integration?: unknown;
+}
+
+/** Code provenance that makes a repository-less ticket unsafe to classify as non-code. */
+export function hasTicketCodeEvidence(delivery: TicketCodeEvidence | undefined): boolean {
+  return Boolean(
+    delivery?.repositoryId || delivery?.repositoryRoot || delivery?.worktreePath ||
+    delivery?.implementationSha || delivery?.headSha || delivery?.publication ||
+    delivery?.integration,
+  );
+}
+
 const REJECTION_DETAILS: Readonly<Record<TicketExecutionRejection, string>> = {
   managed_without_repository:
     "Managed checkout intent requires a repository.",

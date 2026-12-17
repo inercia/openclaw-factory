@@ -7,6 +7,7 @@ import { buildMarkdownPrompt } from "../../shared/prompt-markdown.ts";
 import { deliveryActor } from "../../shared/delivery-actors.ts";
 import { blockedTicketGuidance } from "../../shared/blocked-ticket-guidance.ts";
 import { composeFactoryPrompt } from "../../shared/prompt-catalog.ts";
+import { classifyTicketExecution, hasTicketCodeEvidence } from "../../shared/ticket-execution-mode.ts";
 
 /** Intentional defaults, kept separate from ordinary delivery-nudge timing. */
 export const PROVIDER_RECOVERY_RETRY_DELAYS_MS = [
@@ -177,6 +178,18 @@ function promptFor(input: {
   const role = input.session.link.role ?? "primary";
   const agentId = sessionAgentId(input.session) ?? "unknown";
   const actor = deliveryActor(role, agentId, input.session.key);
+  const execution = classifyTicketExecution({
+    repository: input.card.repository,
+    worktree: input.card.worktree,
+    worktreeBranch: input.card.worktreeBranch,
+    worktreeMode: input.card.worktreeMode,
+    integrationOverride: input.card.integrationOverride,
+    integrationChoiceError: input.card.integrationChoiceError,
+    requirementError: input.card.requirementError,
+    hasCodeEvidence: hasTicketCodeEvidence(input.card.delivery),
+    workdir: input.card.workdir,
+  }, { worktreePolicy: "off" });
+  const noCheckout = execution.ok && execution.mode === "no-checkout";
   const prompt = buildMarkdownPrompt({
     title: `Provider failure recovery for ticket ${input.card.id}: ${input.card.title}`,
     sections: [
@@ -199,7 +212,12 @@ function promptFor(input: {
           `1. Re-read ticket \`${input.card.id}\`, its live revision, the session link and current run state.`,
           "2. Stop if the ticket is closed, reassigned, superseded, or this run is active/has been replaced.",
           ...(reconcile
-            ? ["3. Inspect the transcript and repository/tracker state for every possible side effect; never repeat an unverified write.", "4. Continue only work still proven outstanding."]
+            ? [
+                noCheckout
+                  ? "3. Inspect the transcript and tracker state for every possible side effect; never repeat an unverified write or inspect or edit a repository."
+                  : "3. Inspect the transcript and repository/tracker state for every possible side effect; never repeat an unverified write.",
+                "4. Continue only work still proven outstanding.",
+              ]
             : ["3. Re-enter the pending Factory work in this same session without creating a replacement session.", "4. Preserve guarded ticket ownership and all delivery-policy requirements."]),
         ],
       },
@@ -209,6 +227,12 @@ function promptFor(input: {
           "- Never replay after uncertain tool activity or duplicate commits, comments, publications, reviews, or other effects.",
           "- Never create a replacement ticket session while this retained link remains authoritative.",
           "- Do not expose provider payloads or credentials in comments or diagnostics.",
+          ...(noCheckout
+            ? [
+                "- This retained session is no-checkout non-code work: do not edit a repository or create commits, branches, pull requests, or worktrees.",
+                "- If code changes become necessary, post `PROGRESS: BLOCKED:` plus `QUESTION:` and ask to close this non-code ticket and file a code ticket.",
+              ]
+            : []),
         ],
       },
     ],

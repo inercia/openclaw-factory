@@ -50,6 +50,7 @@ import { blockedTicketGuidance } from "../../shared/blocked-ticket-guidance.ts";
 import { composeFactoryPrompt } from "../../shared/prompt-catalog.ts";
 import type { PromptBoardContext, PromptTemplateContext } from "../../shared/prompt-context.ts";
 import { lifecyclePolicyPromptFacts } from "../../shared/lifecycle-policy-prompt.ts";
+import { classifyTicketExecution, hasTicketCodeEvidence } from "../../shared/ticket-execution-mode.ts";
 
 import type {
   DeliveryNudgeReceipt,
@@ -70,6 +71,13 @@ const FULL_RECOVERY_CAPABILITIES: DeliveryRecoveryCapabilities = {
   reviewAgent: true,
   sourceRecovery: true,
 };
+
+function noCheckoutRecoveryGuidance(): string {
+  return [
+    "## No-checkout recovery",
+    "This ticket is repository-less non-code work. Continue only in the retained no-checkout session; do not create or edit a repository, branch, commit, pull request, or worktree. If code changes are required, keep or move the ticket to `blocked` and post `PROGRESS: BLOCKED:` plus `QUESTION:` asking to close this non-code ticket and file a code ticket.",
+  ].join("\n\n");
+}
 
 function capturedLifecyclePolicy(
   policy: DeliveryPolicy,
@@ -359,6 +367,27 @@ export function planRecoveryNudges(input: {
       continue;
     }
     const delivery = card.delivery;
+    const execution = classifyTicketExecution({
+      repository: card.repository,
+      worktree: card.worktree,
+      worktreeBranch: card.worktreeBranch,
+      worktreeMode: card.worktreeMode,
+      integrationOverride: card.integrationOverride,
+      integrationChoiceError: card.integrationChoiceError,
+      requirementError: card.requirementError,
+      hasCodeEvidence: hasTicketCodeEvidence(card.delivery),
+      workdir: card.workdir,
+    }, { worktreePolicy: "off" });
+    const noCheckout = execution.ok && execution.mode === "no-checkout";
+    if (!execution.ok && card.integrationOverride === "none" && !card.repository) {
+      plans.push({
+        action: "pending",
+        ticketId: card.id,
+        phase: "completion",
+        reason: `The repository-less non-code ticket cannot be recovered safely: ${execution.detail}`,
+      });
+      continue;
+    }
     const currentSha = delivery?.headSha ?? delivery?.implementationSha;
     const needsEvidence = delivery?.check === undefined || (
       currentSha !== undefined && delivery.check.sha !== currentSha
@@ -377,7 +406,9 @@ export function planRecoveryNudges(input: {
       !needsEvidence && delivery?.check?.result === "OK";
     const needsPublication = effectiveIntegrationMode(policy.integrationMode, card.integrationOverride) === "pull_request" &&
       delivery?.publication === undefined;
-    const phase: DeliveryPhase = openDispatchRecovery
+    const phase: DeliveryPhase = noCheckout && card.status !== "blocked"
+      ? "completion"
+      : openDispatchRecovery
       ? "implementation"
       : card.status === "blocked"
       ? card.blockedRecovery ? "blocked_answer" : "blocked_delivery"
@@ -754,7 +785,7 @@ export function planRecoveryNudges(input: {
             ? "implementation recovery budget exhausted after the final cooldown"
             : "delivery recovery budget exhausted after the final cooldown";
         const canAutoBlock = autoBlockOnExhaustion && card.status === "in_progress" &&
-          (phase === "implementation" || phase === "requested_changes" || phase === "evidence");
+          (phase === "completion" || phase === "implementation" || phase === "requested_changes" || phase === "evidence");
         plans.push({
           action: "escalate",
           ticketId: card.id,
@@ -785,7 +816,7 @@ export function planRecoveryNudges(input: {
     const sourceSha = delivery?.headSha ?? delivery?.implementationSha;
     const actor = deliveryActor(role, phaseAgentId || card.agentId || "", session.key);
     const lifecyclePolicy = capturedLifecyclePolicy(policy, card, policyRevision);
-    const message = phase === "blocked_answer"
+    let message = phase === "blocked_answer"
       ? buildWakeUpNudgePrompt({
           ticketId: card.id,
           title: card.title,
@@ -881,6 +912,9 @@ export function planRecoveryNudges(input: {
           ...(sourceSha ? { sourceSha } : {}),
           ...(correctionDecision.correction ? { reviewCorrection: correctionDecision.correction } : {}),
         });
+    if (noCheckout && (phase !== "completion" || openDispatchRecovery)) {
+      message = `${message}\n\n${noCheckoutRecoveryGuidance()}`;
+    }
     plans.push({
       action: "nudge",
       ticketId: card.id,

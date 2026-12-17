@@ -115,6 +115,35 @@ function plan(input: {
   });
 }
 
+it("keeps no-checkout work on a non-code completion path", () => {
+  for (const status of ["in_progress", "in_review", "ready_to_integrate"]) {
+    expect(plan({
+      cards: [{
+        id: "ob-none",
+        title: "Research",
+        status,
+        agentId: "programador",
+        integrationOverride: "none",
+      }],
+    })[0]).toMatchObject({
+      action: "pending",
+      phase: "completion",
+      role: "primary",
+      reason: expect.stringMatching(/no-checkout|non-code/i),
+    });
+  }
+});
+
+it("does not reclassify integration=none tickets that retain a repository", () => {
+  expect(plan({
+    cards: [{ ...card("ready_to_integrate"), repository: "/repo", integrationOverride: "none" }],
+  })[0]).toMatchObject({
+    action: "pending",
+    phase: "integration",
+    reason: expect.stringMatching(/Integration is not required|completion rationale/),
+  });
+});
+
 /** A staged policy with an explicitly configured integration agent. */
 function integratorPolicy(agent: string, handoff: "staged" | "inline" = "staged"): DeliveryPolicyState {
   return state({

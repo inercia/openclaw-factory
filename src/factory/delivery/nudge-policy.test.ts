@@ -413,7 +413,7 @@ it("formats every delivery phase as structured Markdown", () => {
     sourceSha: "a".repeat(40),
     targetSha: "b".repeat(40),
   };
-  for (const phase of ["evidence", "implementation", "requested_changes", "blocked_answer", "review", "publication", "integration"] as const) {
+  for (const phase of ["completion", "evidence", "implementation", "requested_changes", "blocked_answer", "review", "publication", "integration"] as const) {
     const prompt = buildDeliveryPhasePrompt({
       ...base,
       phase,
@@ -438,6 +438,24 @@ it("formats every delivery phase as structured Markdown", () => {
     expect(prompt).toContain("## Constraints");
     expect(prompt).toContain("## Evidence / Expected output");
   }
+});
+
+it("builds a no-checkout completion prompt without SHA or checkout language", () => {
+  const prompt = buildDeliveryPhasePrompt({
+    ticketId: "ob-none",
+    title: "Research",
+    assignee: "programador",
+    phase: "completion",
+    integrationMode: "none",
+    targetBranch: "main",
+    reviewRequired: false,
+    actor: "openclaw-primary:programador:agent:programador:factory:none",
+  });
+  expect(prompt).toContain("PROGRESS: CHECK: task: OK:");
+  expect(prompt).toContain("PROGRESS: COMPLETION:");
+  expect(prompt).toContain("never enter `in_review` or `ready_to_integrate`");
+  expect(prompt).toContain("file a code ticket");
+  expect(prompt).not.toContain("exact source SHA");
 });
 
 it("builds no-integration prompts without authorizing a merge", () => {

@@ -339,6 +339,31 @@ describe("delivery transitions", () => {
     expect(deliveryWorkKind(false, evidence({ nonCode: nonCode.nonCode! }))).toBe("code");
   });
 
+  it("closes no-checkout work with task CHECK evidence and refuses unverified closure", () => {
+    const requirements = {
+      integration: false,
+      verification: true,
+      review: false,
+      mode: "none" as const,
+    };
+    const close = {
+      ...base,
+      policyState: state(policy(false)),
+      evidenceState: { status: "absent" } as const,
+      from: "in_progress",
+      to: "closed",
+      requirements,
+      integrationChoice: "none" as const,
+    };
+    expect(decideDeliveryTransition({ ...close, taskVerification: true })).toMatchObject({ allowed: true });
+    expect(decideDeliveryTransition(close)).toMatchObject({
+      allowed: false,
+      blockers: ["task_verification_missing"],
+    });
+    expect(decideDeliveryTransition({ ...close, from: "in_progress", to: "in_review", taskVerification: true }))
+      .toMatchObject({ allowed: false, blockers: ["review_not_required"] });
+  });
+
   it("treats a none override as non-code and refuses lost work", () => {
     const nonCode = evidence({
       implementation: undefined,
@@ -514,7 +539,7 @@ describe("ticket delivery requirements", () => {
     expect(decideDeliveryTransition({ ...completed, noneLostItems: ["unintegrated commit"] }).allowed).toBe(false);
 
     const verifyOnly = {
-      ...completed, requirements: { ...input.requirements, verification: true },
+      ...input, requirements: { ...input.requirements, verification: true },
     };
     expect(decideDeliveryTransition(verifyOnly)).toMatchObject({ blockers: ["task_verification_missing"] });
     expect(decideDeliveryTransition({ ...verifyOnly, taskVerification: true }).allowed).toBe(true);

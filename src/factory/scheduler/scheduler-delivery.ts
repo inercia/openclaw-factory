@@ -14,6 +14,7 @@ import { buildDeliveryPhasePrompt, effectiveIntegrationHandoff, effectiveIntegra
 import { deliveryActor } from "../../shared/delivery-actors.ts";
 import type { PullRequestCorrectionFinding, PullRequestFailedCheck } from "../../shared/nudge-policy.ts";
 import { lifecyclePolicyPromptFacts } from "../../shared/lifecycle-policy-prompt.ts";
+import { classifyTicketExecution, hasTicketCodeEvidence } from "../../shared/ticket-execution-mode.ts";
 
 export const DELIVERY_WIP_STATUSES = ["in_progress", "in_review", "ready_to_integrate"] as const;
 
@@ -54,18 +55,20 @@ export interface DeliverySchedulerCard {
   readonly agentId?: string;
   readonly delivery?: FactoryDeliverySummary;
   readonly worktree?: string;
+  readonly worktreeBranch?: string;
+  readonly worktreeMode?: "managed" | "none";
   readonly repository?: string;
   readonly workdir?: string;
   readonly integrationOverride?: "merge" | "pull_request" | "none";
+  readonly integrationChoiceError?: string;
+  readonly requirementError?: string;
   readonly deliveryReadError?: string;
   readonly requirements?: DeliveryRequirements;
 }
 
-export interface DeliveryPhasePlan {
+interface DeliveryPhasePlanBase {
   readonly ticketId: string;
-  readonly phase: "review" | "publication" | "pr_changes" | "pr_checks_failed" | "integration";
   readonly episode: string;
-  readonly action: "dispatch" | "pending";
   readonly reconcileOnly?: boolean;
   readonly attempt?: number;
   readonly role: DeliveryPhaseRole;
@@ -84,6 +87,17 @@ export interface DeliveryPhasePlan {
     readonly failedChecks?: readonly PullRequestFailedCheck[];
   };
 }
+
+export type DeliveryPhasePlan = DeliveryPhasePlanBase & (
+  | {
+      readonly phase: "completion";
+      readonly action: "pending";
+    }
+  | {
+      readonly phase: DeliveryPhaseReceipt["phase"];
+      readonly action: "dispatch" | "pending";
+    }
+);
 
 export interface PlanDeliveryPhasesInput {
   readonly workspaceId: string;
@@ -105,7 +119,7 @@ export interface PlanDeliveryPhasesInput {
 
 function pending(
   card: DeliverySchedulerCard,
-  phase: DeliveryPhaseReceipt["phase"],
+  phase: DeliveryPhasePlan["phase"],
   episode: string,
   role: DeliveryPhaseRole,
   reason: string,
@@ -350,6 +364,39 @@ export function planDeliveryPhases(input: PlanDeliveryPhasesInput): DeliveryPhas
   for (const card of input.cards) {
     const statusIsDeliveryWip = DELIVERY_WIP_STATUSES.includes(card.status as (typeof DELIVERY_WIP_STATUSES)[number]);
     if (!statusIsDeliveryWip) continue;
+    const execution = classifyTicketExecution({
+      repository: card.repository,
+      integrationOverride: card.integrationOverride,
+      integrationChoiceError: card.integrationChoiceError,
+      requirementError: card.requirementError,
+      hasCodeEvidence: hasTicketCodeEvidence(card.delivery),
+      workdir: card.workdir,
+      worktree: card.worktree,
+      worktreeBranch: card.worktreeBranch,
+      worktreeMode: card.worktreeMode,
+    }, { worktreePolicy: "off" });
+    if (execution.ok && execution.mode === "no-checkout") {
+      plans.push(pending(
+        card,
+        "completion",
+        `${card.status}@no-checkout@completion`,
+        "primary",
+        card.status === "in_progress"
+          ? "Non-code no-checkout work remains in the primary session; record task verification or completion evidence, then close from in_progress."
+          : "No-checkout tickets never enter review or integration; return to in_progress and close with task verification or a completion rationale.",
+      ));
+      continue;
+    }
+    if (!execution.ok && card.integrationOverride === "none" && !card.repository) {
+      plans.push(pending(
+        card,
+        "completion",
+        `${card.status}@no-checkout@invalid`,
+        "primary",
+        `The repository-less non-code ticket is invalid: ${execution.detail}`,
+      ));
+      continue;
+    }
     if (input.policyState.status !== "initialized") {
       if (card.status === "in_progress") continue;
       const diagnostic = "diagnostics" in input.policyState

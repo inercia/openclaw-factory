@@ -46,6 +46,7 @@ function session(overrides: Partial<LinkedSession> = {}): LinkedSession {
 }
 
 function plan(input: {
+  readonly ticket?: PassCard;
   readonly row?: LinkedSession;
   readonly records?: ReadonlyMap<string, ProviderRecoveryRecord>;
   readonly authority?: boolean;
@@ -54,7 +55,7 @@ function plan(input: {
   const row = input.row ?? session();
   return planProviderRecovery({
     workspaceId: "alpha",
-    cards: [card],
+    cards: [input.ticket ?? card],
     links: new Map([[linkKey("alpha", "ob-1"), row]]),
     records: input.records ?? new Map(),
     authority: input.authority ?? true,
@@ -105,6 +106,18 @@ describe("provider failure classification", () => {
 });
 
 describe("provider recovery planning", () => {
+  it("keeps provider recovery on no-checkout guidance", () => {
+    const result = plan({
+      ticket: { ...card, repository: undefined, integrationOverride: "none" },
+    })[0];
+    expect(result).toMatchObject({ action: "provider_retry" });
+    if (result?.action === "provider_retry") {
+      expect(result.message).toContain("no-checkout non-code work");
+      expect(result.message).toContain("PROGRESS: BLOCKED:");
+      expect(result.message).toContain("file a code ticket");
+    }
+  });
+
   it("does not wait for ordinary idle or in-progress nudge thresholds", () => {
     const result = plan({})[0];
     expect(result).toMatchObject({

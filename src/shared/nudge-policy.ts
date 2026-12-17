@@ -203,6 +203,7 @@ export function buildWakeUpNudgePrompt(input: {
 }
 
 export type DeliveryPhase =
+  | "completion"
   | "evidence"
   | "implementation"
   | "requested_changes"
@@ -408,7 +409,9 @@ export function buildDeliveryPhasePrompt(input: DeliveryPromptInput): string {
     `   bd show ${input.ticketId} --json`,
     "   bd config list --json",
     "   ```",
-    "2. Re-read all `CHECK`/`REVIEW` records and revalidate the assignee, phase, policy revision, session role, and exact source/target SHA immediately before any effect.",
+    input.phase === "completion"
+      ? "2. Re-read task verification or completion evidence and revalidate the assignee, phase, policy revision, and session role before any effect."
+      : "2. Re-read all `CHECK`/`REVIEW` records and revalidate the assignee, phase, policy revision, session role, and exact source/target SHA immediately before any effect.",
   ];
   const commonConstraints = [
     "- If the captured episode, source, target, policy, or evidence is stale, stop without effect and request a freshly re-verified episode.",
@@ -444,6 +447,29 @@ export function buildDeliveryPhasePrompt(input: DeliveryPromptInput): string {
       assignee: input.assignee,
     });
   };
+
+  if (input.phase === "completion") {
+    return phasePrompt("no-checkout task completion recovery", {
+      objective: "Complete the repository-less non-code task in the retained no-checkout session.",
+      steps: [
+        "3. Continue the task without creating a commit, branch, pull request, repository change, or worktree.",
+        "4. Produce task verification with `PROGRESS: CHECK: task: OK:` and a concrete rationale, or a `PROGRESS: COMPLETION:` record when verification is not required by the live policy.",
+        "5. Close only from the observed `in_progress` state after the required evidence exists; never enter `in_review` or `ready_to_integrate`.",
+      ],
+      constraints: [
+        "- This is no-checkout work: never edit a repository, create a checkout, or manufacture a source SHA.",
+        "- If repository changes become necessary, keep the ticket active or move it to `blocked` and ask to close this non-code ticket and file a code ticket.",
+      ],
+      evidence: [
+        "Record one applicable completion marker:",
+        "```sh",
+        `bd --actor '${input.actor}' comment ${input.ticketId} "PROGRESS: CHECK: task: OK: <verified task result; limitations>"`,
+        `bd --actor '${input.actor}' comment ${input.ticketId} "PROGRESS: COMPLETION: <completed task and rationale>"`,
+        "```",
+        "If blocked by a newly required code change, guard to `blocked` and post both `PROGRESS: BLOCKED:` and `QUESTION:` without changing files.",
+      ],
+    }, "implementation");
+  }
 
   if (input.phase === "review") {
     return phasePrompt("assigned review recovery", {

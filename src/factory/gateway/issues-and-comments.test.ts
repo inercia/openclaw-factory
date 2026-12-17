@@ -270,6 +270,85 @@ it("accepts worktree metadata in the authorized update patch", async () => {
   });
 });
 
+it("refuses active or linked no-checkout reclassification without writing", async () => {
+  let writes = 0;
+  const row = structuredClone(DETAIL) as Record<string, unknown>[];
+  row[0] = {
+    ...row[0],
+    status: "open",
+    issue_type: "task",
+    metadata: { "factory.integration": "none" },
+  };
+  dependencies.reader.showImpl = () => row;
+  const { registered } = setup({
+    writes: { enabled: true, allowDelete: false, workspaces: ["alpha"] },
+    validateRepositoryPath: async () => {},
+    resolvePrimarySession: async () => ({
+      session: { sessionKey: "agent:programador:factory:no-checkout" },
+      linkedAt: "2026-12-17T18:00:00Z",
+    }),
+    writer: { write: async () => {
+      writes += 1;
+      return { ok: true, value: null, durationMs: 1 };
+    } },
+  });
+  const linked = await call(registered, "factory.write.issue.update", {
+    workspaceId: "alpha",
+    issueId: "fx-b1.1",
+    expectedStatus: "open",
+    patch: { repository: "/repo" },
+  }, ["operator.write", "ws:alpha"]);
+  expect(linked).toMatchObject({
+    ok: false,
+    error: {
+      code: "DELIVERY_BLOCKED",
+      message: expect.stringMatching(/close this non-code ticket and file a code ticket/i),
+    },
+  });
+  row[0] = { ...row[0], status: "in_progress" };
+  const active = await call(registered, "factory.write.issue.update", {
+    workspaceId: "alpha",
+    issueId: "fx-b1.1",
+    expectedStatus: "in_progress",
+    patch: { integrationChoice: "merge" },
+  }, ["operator.write", "ws:alpha"]);
+  expect(active).toMatchObject({ ok: false, error: { code: "DELIVERY_BLOCKED" } });
+  expect(writes).toBe(0);
+});
+
+it("allows an open unlinked no-checkout ticket to become code work", async () => {
+  const writes: unknown[] = [];
+  const row = structuredClone(DETAIL) as Record<string, unknown>[];
+  row[0] = {
+    ...row[0],
+    status: "open",
+    issue_type: "task",
+    metadata: { "factory.integration": "none" },
+  };
+  dependencies.reader.showImpl = () => row;
+  const { registered } = setup({
+    writes: { enabled: true, allowDelete: false, workspaces: ["alpha"] },
+    validateRepositoryPath: async () => {},
+    resolvePrimarySession: async () => undefined,
+    writer: { write: async (_workspace, request) => {
+      writes.push(request);
+      return { ok: true, value: null, durationMs: 1 };
+    } },
+  });
+  const response = await call(registered, "factory.write.issue.update", {
+    workspaceId: "alpha",
+    issueId: "fx-b1.1",
+    expectedStatus: "open",
+    patch: { repository: "/repo", worktreeMode: "managed", integrationChoice: "merge" },
+  }, ["operator.write", "ws:alpha"]);
+  expect(response.ok).toBe(true);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    patch: { repository: "/repo", worktreeMode: "managed", integrationChoice: "merge" },
+    noCheckoutGuard: { noCheckout: true, status: "open", hasPrimaryLink: false },
+  });
+});
+
 it("resolves a board parent only inside the selected create store", async () => {
   const writes: { workspaceId: string; request: Record<string, unknown> }[] = [];
   const { registered } = setup({

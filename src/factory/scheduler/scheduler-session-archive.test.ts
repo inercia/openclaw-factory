@@ -190,6 +190,29 @@ describe("archiveClosedTicketSessions", () => {
     expect(request.mock.calls.some(([method]) => method === "sessions.patch")).toBe(false);
   });
 
+  it("archives a no-checkout session only after authoritative closure", async () => {
+    const session = linked("no-checkout", {
+      link: {
+        schemaVersion: 1,
+        workspaceId: "workspace",
+        ticketId: "no-checkout",
+        launchSource: "scheduler",
+        schedulerMode: "no-checkout",
+        startedAt: "2026-12-01T00:00:00.000Z",
+      },
+    });
+    const activeRead = clientFor({ issueStatus: () => "in_progress" });
+    expect((await run(activeRead, {
+      cards: [card("no-checkout", "in_progress")], links: [session],
+    })).archived).toBe(0);
+
+    const closedRead = clientFor({ issueStatus: () => "closed" });
+    expect((await run(closedRead, {
+      cards: [card("no-checkout", "closed")], links: [session],
+    })).archived).toBe(1);
+    expect(closedRead.mock.calls.some(([method]) => method === "sessions.patch")).toBe(true);
+  });
+
   it("archives at the configured idle threshold", async () => {
     const session = linked("a");
     const request = clientFor({
