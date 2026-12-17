@@ -19,9 +19,18 @@ hints; what you actually did decides.
 
 A ticket that names a repository or component can still be non-code ("verify that
 Deployment X is live", "confirm the migration ran"). What matters is whether the
-deliverable is a repository change. If the work unexpectedly changes repository
-files, switch to the code path; never discard that change. `worktreeMode=none`
-alone does not make a ticket non-code.
+deliverable is a repository change. `worktreeMode=none` alone does not make a
+ticket non-code. If work not filed as no-checkout unexpectedly changes files,
+preserve that work and switch to the code path. If the ticket is already a valid
+no-checkout ticket, never edit files: block it with a concrete question, retain
+the non-code evidence, and file or await a separate code ticket.
+
+A valid no-checkout ticket has `factory.integration=none`, no `factory.repo`, no
+managed intent or legacy checkout fields, no requirement conflict and no code
+delivery evidence. It may use optional `factory.workdir` as a plain `cwd`.
+Global `sessions.worktree=auto|required` is ignored for this mode. Active or
+non-open no-checkout tickets reject repository/checkout reclassification; only
+an open unlinked ticket can be deliberately converted to code work.
 
 For code work, run the project's own checks before handoff. Claim only checks
 that actually ran and passed.
@@ -150,7 +159,8 @@ deployment revision, endpoint response, record counts or the inspected evidence.
    bd -C <root> show <ticket-id> --json
    ```
 
-   No merge is expected and none may be fabricated. If the ticket still demands
+   No merge is expected and none may be fabricated. Do not enter `in_review` or
+   `ready_to_integrate` for no-checkout work. If the ticket still demands
    integration (`factory.requireIntegration=true`, or no `factory.integration=none`
    while the policy requires integration), correct the classification or report
    the configuration blocker. Use `factory.integration=none` only after proving

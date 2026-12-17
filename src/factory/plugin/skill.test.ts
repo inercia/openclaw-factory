@@ -83,6 +83,25 @@ describe("shipped Factory skill", () => {
     expect(prose).toContain("ownership or the repository is ambiguous, stop and ask before creation");
   });
 
+  it("files non-code work for no-checkout scheduling", () => {
+    expect(prose).toContain("factory.integration=none");
+    expect(prose).toContain("omit `factory.repo`");
+    expect(prose).toContain("do not set `worktreemode=managed`");
+    expect(prose).toContain("no-checkout");
+    expect(prose).toContain("agent default");
+    expect(prose).toContain("plain `factory.workdir`");
+    expect(prose).toContain("sessions.worktree=auto|required");
+    expect(prose).not.toContain("legacy metadata `factory.workdir`");
+  });
+
+  it("keeps active no-checkout work out of repository edits and reclassification", () => {
+    expect(prose).toContain("never edit files from the no-checkout session");
+    expect(prose).toContain("progress: blocked:");
+    expect(prose).toContain("separate code ticket");
+    expect(prose).toContain("open unlinked ticket");
+    expect(prose).toContain("do not enter `in_review` or `ready_to_integrate`");
+  });
+
   it("keeps legacy worktree paths compatibility-only", () => {
     expect(prose).toContain("recording a path never provisions one");
     expect(prose).toContain("compatibility-only migration data");

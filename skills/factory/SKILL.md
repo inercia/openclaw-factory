@@ -54,8 +54,9 @@ This file carries the mandatory flow and rules; stage mechanics live in
   run `git worktree add` and never create a checkout yourself.
 - File every code ticket with `factory.repo` and `worktreeMode` in the same
   `bd create`; never backfill them.
-- Never close a ticket on a plan alone, with unclosed children, or without
-  verified integration.
+- No-file, non-code tickets use no-checkout metadata; never infer a repository.
+- Never close on a plan alone or with unclosed children. Code requires verified
+  integration; non-code requires its task evidence.
 - Never paste secrets into a ticket, close reason or progress comment.
 - Never claim a state change without a `bd` read showing it.
 - Prefer `--json` when parsing command output.
@@ -132,10 +133,10 @@ Create durable work when scope extends beyond the current turn. Read
 `{baseDir}/references/repositories.md` and
 `{baseDir}/references/work-location.md` before creation.
 
-Create it with `--assignee <agent-id>` and, for code, `factory.repo` plus
-`worktreeMode` in the same `bd create` (default `managed`). A no-file ticket
-records `factory.integration=none`. Never set `worktree`/`worktreeBranch`. Verify
-the stored assignee and metadata with `bd show <ticket-id> --json`.
+Create it with `--assignee <agent-id>`. Code requires `factory.repo` plus
+`worktreeMode` in that `bd create` (default `managed`); non-code metadata is
+defined in `work-location.md`. Never set `worktree`/`worktreeBranch`. Verify the
+stored assignee and metadata with `bd show <ticket-id> --json`.
 
 Record real dependencies only:
 
@@ -148,24 +149,22 @@ interactive editor.
 
 ## 6. Record where the work happens
 
-Creation already records the repository, `worktreeMode` and integration intent;
-this step covers a ticket filed without them and any `factory.workdir`. Read
+Creation records the applicable repository, mode and integration intent; this
+step covers missing fields and any `factory.workdir`. Read
 `{baseDir}/references/work-location.md` before touching location metadata:
 recording a path never provisions one, and session creation provisions a managed
 checkout.
 
 ## 7. Report progress
 
-Report meaningful milestones — started, blocked, root cause found, verified —
-with one terse comment per report:
+Report meaningful milestones with one terse comment:
 
 ```bash
 bd -C <root> comment <ticket-id> "PROGRESS: TEXT: <what changed>"
 ```
 
-The viewer shows the report with the marker stripped; a final evidence summary
-belongs in `bd note` or the close reason. When blocked, explain the missing input
-and add a concrete question in the same report, then leave the ticket blocked:
+When blocked, explain the missing input, add a concrete question and leave the
+ticket blocked:
 
 ```bash
 bd -C <root> comment <ticket-id> "PROGRESS: BLOCKED: TEXT: <why>
@@ -174,11 +173,10 @@ PROGRESS: BLOCKED: QUESTION: <what is needed?>"
 
 ## 8. Verify, deliver and close
 
-First decide whether the ticket changes repository files
-(`{baseDir}/references/delivery-close.md` classifies the work). Only code work
-needs validation, review, handoff and integration; non-code work closes from
-`in_progress` with recorded evidence. Never discard an unexpected repository
-change: treat it as code.
+Read `{baseDir}/references/delivery-close.md` to classify the work. Only code
+needs validation, review and integration; non-code closes from `in_progress`
+with evidence. No-checkout never edits files; use its blocked/question path and
+file separate code work if required.
 
 For code work, run the project's own checks before handoff and claim only checks
 that actually ran and passed. Read `{baseDir}/references/delivery-close.md` before
