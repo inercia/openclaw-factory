@@ -1,0 +1,33 @@
+name: Install pinned Beads CLI
+description: Install and verify the Beads bd release used by Factory tests.
+
+runs:
+  using: composite
+  steps:
+    - name: Download pinned Beads release
+      shell: bash
+      env:
+        BD_VERSION: 1.3.4
+        BD_SHA256: 175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a
+      run: |
+        set -euo pipefail
+        archive="beads_${BD_VERSION}_linux_amd64.tar.gz"
+        base_url="https://github.com/steveyegge/beads/releases/download/v${BD_VERSION}"
+        destination="$RUNNER_TEMP/beads-$BD_VERSION"
+
+        mkdir -p "$destination"
+        curl --fail --location --silent --show-error \
+          --output "$destination/$archive" \
+          "$base_url/$archive"
+        echo "$BD_SHA256  $destination/$archive" | sha256sum --check
+        tar -xzf "$destination/$archive" -C "$destination" bd
+        mkdir -p "$RUNNER_TEMP/bin"
+        install -m 0755 "$destination/bd" "$RUNNER_TEMP/bin/bd"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+    - name: Verify Beads CLI version
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$(bd version --json | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>process.stdout.write(JSON.parse(s).version))")" = "1.3.4"
+        bd version --json

@@ -55,6 +55,8 @@ jobs:
           persist-credentials: false
       - name: Install dependencies
         uses: ./.github/actions/npm-install
+      - name: Install pinned Beads CLI
+        uses: ./.github/actions/bd-install
       - name: Build generated plugin fixtures
         run: npm run plugin:build
       - name: Run backend tests
@@ -89,6 +91,8 @@ jobs:
           persist-credentials: false
       - name: Install dependencies
         uses: ./.github/actions/npm-install
+      - name: Install pinned Beads CLI
+        uses: ./.github/actions/bd-install
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
       - name: Run isolated integration scenarios

@@ -45,6 +45,9 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/npm-install
 
+      - name: Install pinned Beads CLI
+        uses: ./.github/actions/bd-install
+
       - name: Run source checks
         run: npm run check
 
