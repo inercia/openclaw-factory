@@ -57,6 +57,8 @@ jobs:
         uses: ./.github/actions/npm-install
       - name: Install pinned Beads CLI
         uses: ./.github/actions/bd-install
+      - name: Install pinned Dolt
+        uses: ./.github/actions/dolt-install
       - name: Build generated plugin fixtures
         run: npm run plugin:build
       - name: Run backend tests
@@ -93,6 +95,8 @@ jobs:
         uses: ./.github/actions/npm-install
       - name: Install pinned Beads CLI
         uses: ./.github/actions/bd-install
+      - name: Install pinned Dolt
+        uses: ./.github/actions/dolt-install
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
       - name: Run isolated integration scenarios

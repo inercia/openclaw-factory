@@ -1,0 +1,33 @@
+name: Install pinned Dolt
+description: Install and verify the Dolt release required by Factory's server-mode Beads fixtures.
+
+runs:
+  using: composite
+  steps:
+    - name: Download pinned Dolt release
+      shell: bash
+      env:
+        DOLT_VERSION: 2.6.0
+        DOLT_SHA256: a8d4c2e2e94b85fd3592cb80748044f846ccfd03d25a536ed1f754baf7da6401
+      run: |
+        set -euo pipefail
+        archive="dolt-linux-amd64.tar.gz"
+        base_url="https://github.com/dolthub/dolt/releases/download/v${DOLT_VERSION}"
+        destination="$RUNNER_TEMP/dolt-$DOLT_VERSION"
+
+        mkdir -p "$destination"
+        curl --fail --location --silent --show-error \
+          --output "$destination/$archive" \
+          "$base_url/$archive"
+        echo "$DOLT_SHA256  $destination/$archive" | sha256sum --check
+        tar -xzf "$destination/$archive" -C "$destination"
+        mkdir -p "$RUNNER_TEMP/bin"
+        install -m 0755 "$destination/dolt-linux-amd64/bin/dolt" "$RUNNER_TEMP/bin/dolt"
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+    - name: Verify Dolt version
+      shell: bash
+      run: |
+        set -euo pipefail
+        dolt version
+        dolt version | grep -F 'dolt version 2.6.0'
