@@ -70,6 +70,7 @@
     "dist/scheduler/dispatch.mjs",
     "assets/icon.png",
     "assets/activity.svg",
+    "assets/factory-board.png",
     "openclaw.plugin.json",
     "skills/factory/SKILL.md",
     "skills/factory/references",

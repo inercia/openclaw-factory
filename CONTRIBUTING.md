@@ -125,6 +125,12 @@ files or another guide.
 - `package.json` and `scripts/package-files.mjs` own the reviewed public package
   allowlist. Source owns generated `dist/` files, artifact revision metadata and
   archives; regenerate them with project scripts and never edit them by hand.
+- `assets/factory-board.png` is a cropped, sanitized view from the deterministic
+  Chromium convergence fixture, not an operator board capture. Regenerate it by
+  running `npm run test:integration -- --scenario chromium --debug`, then crop the
+  `factory-chromium-convergence-*` screenshot to the Factory content. Keep
+  ticket text synthetic, remove surrounding browser or host UI, and review the
+  image for private data before updating the package allowlist.
 - `UPSTREAM.json` is the vendored-source ledger. Keep each path's disposition
   and the embedded transform rules current. Run `npm run upstream:check` after
   provenance changes; `npm run upstream:sync` is the opt-in network comparison
