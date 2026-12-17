@@ -17,6 +17,29 @@ Read [the architecture map](docs/architecture.md) before changing ownership,
 entry points or dependency direction. Start with the
 [documentation index](docs/README.md) when a change needs an existing reference.
 
+## Build and install a local archive
+
+The supported end-user installation path is the reviewed ClawHub package
+described in the [README quick start](README.md#quick-start). Build a local
+archive only for development, testing or recovery, and never install an archive
+without first verifying its checksum.
+
+```sh
+npm ci --include=dev --ignore-scripts
+npm run plugin:pack
+version="$(node -p "require('./package.json').version")"
+archive="openclaw-factory-$version.tgz"
+(cd artifacts && sha256sum -c "$archive.sha256")
+openclaw plugins install "$PWD/artifacts/$archive"
+openclaw config set plugins.allow '["factory"]' --strict-json
+```
+
+The package remains private and is not published to npm. `npm run plugin:pack`
+builds the backend and Control UI, writes artifact revision metadata, validates
+the reviewed package surface and creates the checksum. A locally built archive
+may report `provenance-invalid`; the explicit `plugins.allow` entry is the
+local-install gate, not a substitute for checksum verification.
+
 ## Making a change
 
 1. Reproduce the behavior or describe the metadata/documentation gap.
@@ -157,7 +180,8 @@ npm run check
 npm test
 npm run test:browser
 npm run plugin:pack
-sha256sum -c artifacts/openclaw-factory-<version>.tgz.sha256
+package_version="$(node -p "require('./package.json').version")"
+(cd artifacts && sha256sum -c "openclaw-factory-$package_version.tgz.sha256")
 ```
 
 `npm run plugin:pack` builds the backend and Control UI, writes artifact
