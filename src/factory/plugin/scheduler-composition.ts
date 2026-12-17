@@ -25,6 +25,7 @@ import { observePullRequest } from "../delivery/pull-request-observation.ts";
 import { appendRepositoryAutoMergeBlockers } from "../delivery/repository-auto-merge.ts";
 import { runDeliveryCommand } from "../delivery/delivery-integration-host.ts";
 import type { GatewayDeliveryState } from "../gateway/contracts.ts";
+import { attachNativePrAutomations } from "./native-pr-automation-composition.ts";
 import { closeCompletedEpics } from "../scheduler/scheduler-epic-close.ts";
 import {
   inspectFactorySchedulerAutomation,
@@ -188,6 +189,7 @@ export function createSchedulerControl(
   startService(ctx: any): Promise<boolean>;
   stopService(): Promise<void>;
   reconcilerConfirmations: ReturnType<typeof createReconcilerConfirmations>;
+  nativePrAutomations?: import("../delivery/native-pr-automations.ts").NativePrAutomationCoordinator;
 }) | undefined {
   const config = input.config;
   if (!config?.enabled) return undefined;
@@ -513,7 +515,10 @@ export function createSchedulerControl(
       }),
     }),
   });
-  return Object.assign(service, { reconcilerConfirmations });
+  return attachNativePrAutomations(service, {
+    workspaceIds: () => typeof input.workspaceIds === "function" ? input.workspaceIds() : input.workspaceIds, readCards: (workspaceId) => readSchedulerCards(input.snapshots, workspaceId), ...(prObservations ? { prObservations } : {}), isCurrent: input.isCurrent,
+    resolveCron: resolveServiceCron, reconcilerConfirmations,
+  });
 }
 /**
  * The departure-archive switch as the settings report it right now (ob-3i5.95).

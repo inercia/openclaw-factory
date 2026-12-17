@@ -24,10 +24,12 @@ import {
   type createSchedulerControl,
 } from "./scheduler-composition.ts";
 import { resolveFactoryPluginRoot } from "./artifact-revision.ts";
+import type { NativePrAutomationCoordinator } from "../delivery/native-pr-automations.ts";
 
 export interface FactoryPluginLifecycle {
   readonly start: () => Promise<void>;
   readonly stop: () => Promise<void>;
+  readonly nativePrAutomations?: NativePrAutomationCoordinator;
 }
 
 export function registerFactoryLifecycle(input: {
@@ -199,6 +201,12 @@ export function registerFactoryLifecycle(input: {
     })).then(() => undefined);
     return transportStart;
   };
-  return { start: startManagedTransport, stop };
+  return {
+    start: startManagedTransport,
+    stop,
+    ...(schedulerControl?.nativePrAutomations
+      ? { nativePrAutomations: schedulerControl.nativePrAutomations }
+      : {}),
+  };
 
 }

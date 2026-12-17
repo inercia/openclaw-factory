@@ -25,7 +25,6 @@ import {
   configureNativePrAutomations,
   refreshNativePrAutomationsOnCronChange,
   resetNativePrAutomations,
-  type NativePrAutomationCronChangedEvent,
 } from "../delivery/native-pr-automations.ts";
 import { resolveServiceCron } from "./scheduler-composition.ts";
 
@@ -206,27 +205,6 @@ export function registerFactoryPlugin(
       `factory: plugin artifact revision is current (${artifact.revision})`,
     );
   }
-  if (
-    registerFactoryWorkflowGuidance(
-      api,
-      [...registry.roots().values()],
-      () => artifact.status === "current" ? undefined : formatFactoryArtifactWarning(artifact),
-      gatewayBinding.viable,
-    )
-  ) {
-    api.logger.info("factory: workflow guidance is active for configured workspaces");
-  }
-  const on = api.on as unknown as ((
-    hook: "cron_changed",
-    handler: (event: NativePrAutomationCronChangedEvent, ctx: unknown) => Promise<void>,
-  ) => unknown) | undefined;
-  on?.call(api, "cron_changed", async (event, ctx) => {
-    if (!gatewayBinding.viable()) return;
-    if (event.action !== "added" && event.action !== "updated" && event.action !== "removed") return;
-    configureNativePrAutomations(() => resolveServiceCron(ctx));
-    await refreshNativePrAutomationsOnCronChange(event);
-  });
-
   let lifecycle: ReturnType<typeof composeFactoryServices>;
   try {
     const transport = composeFactoryTransport({
@@ -250,6 +228,29 @@ export function registerFactoryPlugin(
     if (typeof api.registerService !== "function" || config.scheduler?.enabled !== true) {
       gatewayBinding.activate();
       void lifecycle.start();
+    }
+    const nativePrAutomations = lifecycle.nativePrAutomations;
+    if (
+      registerFactoryWorkflowGuidance(
+        api,
+        [...registry.roots().values()],
+        () => artifact.status === "current" ? undefined : formatFactoryArtifactWarning(artifact),
+        gatewayBinding.viable,
+        nativePrAutomations
+          ? (ctx) => nativePrAutomations.autoFixGuidanceFor(ctx)
+          : undefined,
+      )
+    ) {
+      api.logger.info("factory: workflow guidance is active for configured workspaces");
+    }
+    if (typeof api.on === "function") {
+      api.on("cron_changed", async (event, ctx) => {
+        const cron = resolveServiceCron(ctx);
+        configureNativePrAutomations(() => cron);
+        await refreshNativePrAutomationsOnCronChange(event);
+        nativePrAutomations?.setCron(cron);
+        await nativePrAutomations?.handleCronChanged(event);
+      });
     }
   } catch (error) {
     gatewayBinding.retire();

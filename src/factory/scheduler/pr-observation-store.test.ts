@@ -47,6 +47,28 @@ it("uses the retained PR-observation namespace", () => {
 });
 
 describe("PrObservationStore", () => {
+  it("marks retained observations due without discarding their provider state", async () => {
+    const keyed = memoryStore();
+    const store = createPrObservationStore(keyed);
+    await store.recordSuccess({
+      ...identity,
+      pullRequestUrl: observation().url,
+      observation: observation(),
+      revision: "pr-1",
+      now,
+    });
+
+    const due = await store.markDue({
+      ...identity,
+      pullRequestUrl: observation().url,
+      now: "2026-12-09T12:01:00.000Z",
+    });
+
+    expect(due.nextPollAt).toBe("2026-12-09T12:01:00.000Z");
+    expect(due.observation?.headSha).toBe("a".repeat(40));
+    expect(due.revision).toBe("pr-1");
+  });
+
   it("maps retained automatic-merge prerequisites to both stable blockers", () => {
     const policy: DeliveryPolicy = {
       schemaVersion: 2,

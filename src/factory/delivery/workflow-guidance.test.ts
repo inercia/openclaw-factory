@@ -101,6 +101,29 @@ describe("workflow guidance registration", () => {
     expect(result?.appendSystemContext).toContain(FACTORY_WORKFLOW_GUIDANCE);
   });
 
+  it("adds native auto-fix guidance even outside a generic Factory workspace", async () => {
+    const handlers: FactoryPromptHookHandler[] = [];
+    registerFactoryWorkflowGuidance(
+      { on: (_hook, handler) => handlers.push(handler) },
+      [ROOT],
+      undefined,
+      () => true,
+      async (ctx) => ctx.trigger === "cron" ? "NATIVE AUTO-FIX GUIDANCE" : undefined,
+    );
+
+    await expect(handlers[0]!({ prompt: "native" }, {
+      workspaceDir: "/worktrees/published",
+      trigger: "cron",
+      jobId: "job-1",
+      sessionKey: "agent:primary",
+    })).resolves.toEqual({ appendSystemContext: "NATIVE AUTO-FIX GUIDANCE" });
+    await expect(handlers[0]!({ prompt: "user" }, {
+      workspaceDir: "/worktrees/published",
+      trigger: "user",
+      sessionKey: "agent:primary",
+    })).resolves.toBeUndefined();
+  });
+
   it("degrades quietly without hook support or roots", () => {
     expect(registerFactoryWorkflowGuidance({}, [ROOT])).toBe(false);
     const calls: unknown[] = [];

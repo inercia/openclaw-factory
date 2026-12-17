@@ -4,6 +4,15 @@ import type {
   FactoryViewerRequest,
 } from "../gateway/register.ts";
 import type { SchedulerRuntimeLike } from "../scheduler/scheduler-host.ts";
+import type { NativePrCronChangedEvent } from "../delivery/native-pr-automations.ts";
+
+export type FactoryCronHookRegistrar = (
+  hook: "cron_changed",
+  handler: (
+    event: NativePrCronChangedEvent,
+    ctx: { readonly getCron?: () => unknown },
+  ) => void | Promise<void>,
+) => unknown;
 
 /** The subset of the plugin API used by the read-only runtime. */
 export interface FactoryPluginHost extends FactoryViewerGatewayHost {
@@ -40,7 +49,7 @@ export interface FactoryPluginHost extends FactoryViewerGatewayHost {
       };
     };
   };
-  readonly on?: FactoryPromptHookRegistrar;
+  readonly on?: FactoryPromptHookRegistrar & FactoryCronHookRegistrar;
   readonly registerService?: (service: {
     readonly id: string;
     readonly apiVersion: 2;
