@@ -248,6 +248,35 @@ function pullRequestFacts(input: Partial<ReconcilerFacts> = {}): ReconcilerFacts
 }
 
 describe("decideDeliveryReconciler pull-request observations", () => {
+  it("accepts a republished head when the primary CHECK covers it", () => {
+    expect(decideDeliveryReconciler(pullRequestFacts({
+      publicationHeadSha: SHA,
+      publicationHeadCovered: true,
+      readinessBlockers: ["nothing_to_integrate"],
+      pullRequestObservation: {
+        ok: true,
+        revision: "pr-republished",
+        observation: observation({ headSha: SHA }),
+      },
+    }))).not.toMatchObject({ action: "wait", code: "publication_head_changed" });
+  });
+
+  it("waits with a clear publication reason when a new head lacks CHECK coverage", () => {
+    expect(decideDeliveryReconciler(pullRequestFacts({
+      publicationHeadSha: SHA,
+      publicationHeadCovered: false,
+      pullRequestObservation: {
+        ok: true,
+        revision: "pr-republished",
+        observation: observation({ headSha: OLD_SHA }),
+      },
+    }))).toMatchObject({
+      action: "wait",
+      code: "publication_head_changed",
+      reason: "published head changed; reconcile publication",
+    });
+  });
+
   it.each([
     ["provider unavailable", { pullRequestObservation: { ok: false, kind: "unavailable" as const } }, { action: "wait", code: "provider_unavailable" }],
     ["provider rate limited", { pullRequestObservation: { ok: false, kind: "rate_limited" as const, retryAfterSeconds: 60 } }, { action: "wait", code: "provider_unavailable" }],

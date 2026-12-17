@@ -58,6 +58,11 @@ export interface MarkPrObservationHandledInput extends PrObservationIdentity {
   readonly threadIds?: readonly string[];
 }
 
+export interface MarkPrObservationDueInput extends PrObservationIdentity {
+  readonly pullRequestUrl: string;
+  readonly now?: Date | string | number;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -274,6 +279,25 @@ export class PrObservationStore {
       await this.store.register(key, recorded);
     });
     return recorded;
+  }
+
+  /** Make an exact retained PR observation eligible for the next scheduler pass. */
+  async markDue(input: MarkPrObservationDueInput): Promise<PrObservationEntry> {
+    const key = entryKey(input.workspaceId, input.ticketId);
+    const nowMs = timeMs(input.now);
+    let recorded: PrObservationEntry;
+    await this.serialized(key, async () => {
+      const existing = readEntry(await this.store.lookup(key));
+      const current = existing?.pullRequestUrl === input.pullRequestUrl
+        ? existing
+        : resetEntry(input.pullRequestUrl, nowMs);
+      recorded = {
+        ...current,
+        nextPollAt: new Date(nowMs).toISOString(),
+      };
+      await this.store.register(key, recorded);
+    });
+    return recorded!;
   }
 
   private async serialized(key: string, operation: () => Promise<void>): Promise<void> {

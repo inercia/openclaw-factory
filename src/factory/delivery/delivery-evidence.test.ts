@@ -550,6 +550,39 @@ describe("primary implementation session lifecycle", () => {
     expect(parseDeliveryEvidence(serializeDeliveryEvidence(binding.evidence)).status).toBe("valid");
   });
 
+  it("keeps the same PR binding valid when its primary republishes a new head", () => {
+    const first = bindPublicationWorkspace(codeEvidence(), {
+      publishingSession: { sessionKey: "agent:programador:dashboard:primary", agentId: "programador" },
+      requestId: "publish-1",
+      pullRequestUrl: "https://github.com/inercia/openclaw-factory/pull/3",
+      repositoryId: "git:github.com/inercia/openclaw-factory",
+      workspace: { path: "/work/published", branch: "openclaw/published" },
+      sourceSha: "c".repeat(40),
+      boundAt: "2026-11-22T00:45:00Z",
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+
+    const republished = bindPublicationWorkspace(first.evidence, {
+      publishingSession: { sessionKey: "agent:programador:dashboard:primary", agentId: "programador" },
+      requestId: "publish-2",
+      pullRequestUrl: "https://github.com/inercia/openclaw-factory/pull/3",
+      repositoryId: "git:github.com/inercia/openclaw-factory",
+      workspace: { path: "/work/published", branch: "openclaw/published" },
+      sourceSha: "d".repeat(40),
+      boundAt: "2026-11-22T01:00:00Z",
+    });
+
+    expect(republished).toMatchObject({ ok: true, duplicate: false });
+    if (!republished.ok) return;
+    expect(republished.evidence.publication).toMatchObject({
+      publishingSession: { sessionKey: "agent:programador:dashboard:primary" },
+      requestId: "publish-2",
+      pullRequestUrl: "https://github.com/inercia/openclaw-factory/pull/3",
+      sourceSha: "d".repeat(40),
+    });
+  });
+
   it("refuses publication adoption from another session or repository", () => {
     const wrongSession = bindPublicationWorkspace(codeEvidence(), {
       publishingSession: { sessionKey: "agent:other" },

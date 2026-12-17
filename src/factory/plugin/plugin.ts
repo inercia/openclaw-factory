@@ -21,6 +21,7 @@ import type { FactoryStoreClient } from "../store/store-client.ts";
 import type { DoltServerSupervisor } from "../store/dolt-server.ts";
 import { WorkspaceRegistry, type FactoryStoreReader } from "../store/workspaces.ts";
 import { inspectFactoryArtifact, type FactoryArtifactDiagnostic } from "./artifact-revision.ts";
+import { resolveServiceCron } from "./scheduler-composition.ts";
 
 export { readLiveArchivePolicy, readSchedulerCards } from "./scheduler-composition.ts";
 
@@ -197,17 +198,6 @@ export function registerFactoryPlugin(
       `factory: plugin artifact revision is current (${artifact.revision})`,
     );
   }
-  if (
-    registerFactoryWorkflowGuidance(
-      api,
-      [...registry.roots().values()],
-      () => artifact.status === "current" ? undefined : formatFactoryArtifactWarning(artifact),
-      gatewayBinding.viable,
-    )
-  ) {
-    api.logger.info("factory: workflow guidance is active for configured workspaces");
-  }
-
   let lifecycle: ReturnType<typeof composeFactoryServices>;
   try {
     const transport = composeFactoryTransport({
@@ -231,6 +221,26 @@ export function registerFactoryPlugin(
     if (typeof api.registerService !== "function" || config.scheduler?.enabled !== true) {
       gatewayBinding.activate();
       void lifecycle.start();
+    }
+    const nativePrAutomations = lifecycle.nativePrAutomations;
+    if (
+      registerFactoryWorkflowGuidance(
+        api,
+        [...registry.roots().values()],
+        () => artifact.status === "current" ? undefined : formatFactoryArtifactWarning(artifact),
+        gatewayBinding.viable,
+        nativePrAutomations
+          ? (ctx) => nativePrAutomations.autoFixGuidanceFor(ctx)
+          : undefined,
+      )
+    ) {
+      api.logger.info("factory: workflow guidance is active for configured workspaces");
+    }
+    if (nativePrAutomations && typeof api.on === "function") {
+      api.on("cron_changed", async (event, ctx) => {
+        nativePrAutomations.setCron(resolveServiceCron(ctx));
+        await nativePrAutomations.handleCronChanged(event);
+      });
     }
   } catch (error) {
     gatewayBinding.retire();

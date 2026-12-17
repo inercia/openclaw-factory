@@ -280,8 +280,9 @@ export type PublicationBindingResult =
 
 /**
  * Records a broker adoption receipt without replacing the primary role or
- * discarding the implementation checkout. A later publication may update only
- * the exact session/PR/request binding; unrelated adoption is explicit recovery.
+ * discarding the implementation checkout. A later publication may update the
+ * head and broker request while retaining the exact primary/PR identity;
+ * unrelated adoption is explicit recovery.
  */
 export function bindPublicationWorkspace(
   evidence: DeliveryEvidence,
@@ -325,7 +326,6 @@ export function bindPublicationWorkspace(
   const current = evidence.publication;
   if (current && (
     current.publishingSession.sessionKey !== input.publishingSession.sessionKey ||
-    current.requestId !== input.requestId ||
     current.pullRequestUrl !== input.pullRequestUrl ||
     current.repositoryId !== input.repositoryId
   )) {

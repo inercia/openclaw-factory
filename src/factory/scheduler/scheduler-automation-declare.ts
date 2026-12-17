@@ -59,6 +59,8 @@ export interface FactorySchedulerCronJob {
   readonly name?: string;
   readonly description?: string;
   readonly agentId?: string;
+  readonly sessionKey?: string;
+  readonly owner?: { readonly agentId?: string; readonly sessionKey?: string };
   readonly enabled?: boolean;
   readonly schedule?: {
     readonly kind?: string;
@@ -85,6 +87,7 @@ export interface FactorySchedulerCronJob {
   };
   readonly lastRunStatus?: string;
   readonly lastRunAtMs?: number;
+  readonly updatedAtMs?: number;
 }
 
 export interface FactorySchedulerCronCreate {

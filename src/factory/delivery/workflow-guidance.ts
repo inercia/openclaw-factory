@@ -36,6 +36,8 @@ export interface FactoryWorkflowGuidanceContext {
   readonly workspaceDir?: string;
   readonly sessionKey?: string;
   readonly agentId?: string;
+  readonly trigger?: string;
+  readonly jobId?: string;
 }
 
 export interface FactoryWorkflowGuidanceResult {
@@ -45,7 +47,7 @@ export interface FactoryWorkflowGuidanceResult {
 export type FactoryPromptHookHandler = (
   event: unknown,
   ctx: FactoryWorkflowGuidanceContext,
-) => FactoryWorkflowGuidanceResult | undefined;
+) => FactoryWorkflowGuidanceResult | undefined | Promise<FactoryWorkflowGuidanceResult | undefined>;
 
 export type FactoryPromptHookRegistrar = (
   hook: "before_prompt_build",
@@ -94,6 +96,9 @@ export function registerFactoryWorkflowGuidance(
   roots: readonly string[],
   artifactWarning?: () => string | undefined,
   isCurrent: () => boolean = () => true,
+  nativeAutoFixGuidance?: (
+    ctx: FactoryWorkflowGuidanceContext,
+  ) => Promise<string | undefined>,
 ): boolean {
   if (typeof api.on !== "function") return false;
   const usable = roots.map((root) => root.trim()).filter(Boolean);
@@ -102,10 +107,16 @@ export function registerFactoryWorkflowGuidance(
     if (!isCurrent()) return undefined;
     const guidance = workflowGuidanceFor(ctx, usable);
     const warning = guidance ? artifactWarning?.() : undefined;
-    if (!guidance || !warning) return guidance;
-    return {
-      appendSystemContext: `${warning}\n\n${guidance.appendSystemContext}`,
-    };
+    const base = !guidance || !warning
+      ? guidance
+      : { appendSystemContext: `${warning}\n\n${guidance.appendSystemContext}` };
+    if (!nativeAutoFixGuidance) return base;
+    return nativeAutoFixGuidance(ctx).then((native) => {
+      if (!native) return base;
+      return {
+        appendSystemContext: [base?.appendSystemContext, native].filter(Boolean).join("\n\n"),
+      };
+    }).catch(() => base);
   });
   return true;
 }
