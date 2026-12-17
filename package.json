@@ -1,0 +1,120 @@
+{
+  "name": "openclaw-factory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Guarded Factory work board with sessions, delivery tracking and optional writes for OpenClaw and the native bd CLI.",
+  "keywords": [
+    "openclaw",
+    "plugin",
+    "factory",
+    "beads",
+    "workflow"
+  ],
+  "homepage": "https://github.com/inercia/openclaw-factory#readme",
+  "bugs": "https://github.com/inercia/openclaw-factory/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/inercia/openclaw-factory.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0",
+    "npm": ">=12.2.0"
+  },
+  "packageManager": "npm@12.2.3",
+  "devDependencies": {
+    "@openclaw/factory-contract": "file:./vendor/workboard-contract",
+    "@openclaw/gateway-client": "2026.11.3",
+    "@openclaw/gateway-protocol": "2026.11.3",
+    "@openclaw/normalization-core": "file:./vendor/normalization-core",
+    "@solidjs/compiler": "2.0.0-rc.18",
+    "@solidjs/web": "2.0.0-rc.18",
+    "@types/node": "^24.0.0",
+    "cytoscape": "3.35.1",
+    "cytoscape-dagre": "4.1.0",
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
+    "jsdom": "^27.0.0",
+    "kysely": "0.29.7",
+    "marked": "18.0.11",
+    "openclaw": "2026.12.1",
+    "playwright-core": "1.64.1",
+    "solid-js": "2.0.0-rc.18",
+    "tsx": "^4.20.0",
+    "typebox": "1.4.3",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.1"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "controlUi": "./browser/index.ts",
+    "compat": {
+      "pluginApi": ">=2026.12.1",
+      "minGatewayVersion": "2026.12.1"
+    },
+    "build": {
+      "openclawVersion": "2026.12.1"
+    }
+  },
+  "license": "MIT",
+  "files": [
+    "dist/index.js",
+    "dist/factory-artifact.json",
+    "dist/control-ui",
+    "dist/scheduler/dispatch.mjs",
+    "assets/icon.png",
+    "assets/activity.svg",
+    "openclaw.plugin.json",
+    "skills/factory/SKILL.md",
+    "skills/factory/references",
+    "docs/README.md",
+    "docs/architecture.md",
+    "docs/reference/delivery-sessions.md",
+    "docs/reference/store-runtime.md",
+    "docs/reference/security.md",
+    "docs/reference/integration-testing.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "README.md",
+    "LICENSE",
+    "UPSTREAM.json",
+    "scripts/diagnose-artifact.mjs"
+  ],
+  "scripts": {
+    "benchmark": "tsx scripts/benchmark-factory.ts",
+    "build": "node scripts/build.mjs",
+    "check": "tsc -p tsconfig.json --noEmit && npm run docs:check && node scripts/upstream-check.mjs && node scripts/reachability.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
+    "plugin:build": "npm run build && node scripts/build-ui.mjs && node scripts/write-artifact-revision.mjs && node scripts/validate.mjs",
+    "plugin:diagnose": "node scripts/diagnose-artifact.mjs",
+    "plugin:validate": "node scripts/validate.mjs",
+    "test": "vitest run --config ./vitest.config.ts",
+    "test:browser": "vitest run --config ./vitest.browser.config.ts",
+    "pretest": "npm run plugin:build",
+    "plugin:pack": "npm run plugin:build && node scripts/pack.mjs",
+    "test:integration": "node scripts/run-integration.mjs",
+    "test:integration:smoke": "node scripts/run-integration.mjs --scenario smoke",
+    "test:integration:debug": "node scripts/run-integration.mjs --debug",
+    "upstream:check": "node scripts/upstream-check.mjs",
+    "upstream:sync": "node scripts/upstream-sync.mjs",
+    "reachability": "node scripts/reachability.mjs",
+    "ready:parity": "tsx scripts/ready-parity.ts"
+  },
+  "dependencies": {
+    "handlebars": "^4.7.10"
+  },
+  "overrides": {
+    "glob": "15.0.3",
+    "minimatch": "11.0.12",
+    "tar": "8.1.7",
+    "undici": "6.29.2",
+    "ws": "8.23.2",
+    "ip-address": "10.7.7"
+  }
+}

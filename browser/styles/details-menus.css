@@ -1,0 +1,88 @@
+.factory-detail__menu:not(:popover-open) {
+  display: none;
+}
+
+.factory-detail__menu .factory-card__menu-group,
+.factory-detail__menu .factory-card__menu-status,
+.factory-detail__menu .factory-card__menu-agent {
+  display: grid;
+  gap: 2px;
+}
+
+.factory-detail__menu
+  > :not(:first-child):is(
+    .factory-card__menu-group,
+    .factory-card__menu-status,
+    .factory-card__menu-agent
+  ) {
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+}
+
+.factory-detail__menu .factory-card__menu-status > span,
+.factory-detail__menu .factory-card__menu-label {
+  padding: 2px 10px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.factory-detail__menu .factory-card__move,
+.factory-detail__menu .factory-card__move-select {
+  width: 100%;
+  max-width: none;
+}
+
+.factory-detail__menu .factory-card__menu-actions > summary {
+  list-style: none;
+}
+
+.factory-detail__menu .factory-card__menu-actions > summary::-webkit-details-marker {
+  display: none;
+}
+
+.factory-detail__menu .factory-detail__list {
+  margin: 2px 0 0;
+  padding: 0 0 0 6px;
+}
+
+.factory-detail__menu .btn {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.factory-detail__menu .btn > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+.factory-detail__menu .btn:hover {
+  background: var(--bg-hover);
+}
+
+.factory-detail__dependencies li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.factory-detail__dependencies svg {
+  width: 14px;
+  height: 14px;
+  color: var(--warn);
+}
+
+.factory-detail__dependencies span:last-child {
+  color: var(--muted);
+  font-size: 0.73rem;
+}

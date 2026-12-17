@@ -1,0 +1,25 @@
+.factory-detail__header-execution {
+  flex: none;
+  margin-bottom: 24px;
+}
+.factory-status-session--secondary {
+  order: 1;
+}
+
+/* Initial dialog focus announces the title without styling it as a control. */
+.factory-detail__header h2:focus {
+  outline: none;
+}
+
+.factory-detail__tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.factory-detail__actions button:is(:disabled, [aria-disabled="true"]) { opacity: .45; cursor: not-allowed; }
+
+.factory-description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.factory-description--markdown { white-space: normal; }
+.factory-description--markdown pre { white-space: pre; overflow-x: auto; padding: 12px; background: var(--bg-secondary); border-radius: 6px; }
+.factory-description--markdown code { font-family: var(--font-mono, monospace); }
+.factory-description--markdown :first-child { margin-top: 0; }
+.factory-description--markdown :last-child { margin-bottom: 0; }

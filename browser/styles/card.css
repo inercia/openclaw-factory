@@ -1,0 +1,602 @@
+.factory-card {
+  --factory-card-inner-gap: 8px;
+  --factory-card-block-gap: 12px;
+  --factory-card-footer-gap: 16px;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-elevated) 86%, var(--bg) 14%);
+  padding: 16px;
+  display: grid;
+  gap: var(--factory-card-block-gap);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.factory-card:hover,
+.factory-card:focus-within {
+  z-index: 2;
+}
+
+.factory-card--openable:hover {
+  background: color-mix(in srgb, var(--text) 6%, var(--bg-elevated));
+}
+
+.factory-card--openable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-color: var(--accent);
+}
+
+.factory-card--busy {
+  opacity: 0.62;
+}
+
+.factory-card--archived {
+  opacity: 0.72;
+}
+
+.factory-card.factory-card--dragging {
+  opacity: 0.45;
+  outline: none;
+  border-color: transparent;
+  box-shadow: none;
+  cursor: grabbing;
+}
+
+.factory-truncate-two {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.factory-chip {
+  display: block;
+  flex: 0 0 auto;
+  max-width: 140px;
+  border-radius: 999px;
+  padding: 3px 7px;
+  background: color-mix(in srgb, var(--bg-hover) 72%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* Card title. */
+/* ticket: an epic is the native issue type, so it gets one accent plus a word.
+   Colour never carries the meaning alone (ob-tj6.34). */
+.factory-epic-chip {
+  --factory-epic-accent: var(--session-color-cyan);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--factory-epic-accent) 42%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--factory-epic-accent) 14%, transparent);
+  color: color-mix(in srgb, var(--factory-epic-accent) 62%, var(--text));
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 16px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.factory-epic-chip__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.factory-epic-chip__icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* An epic is not a faint outline on a normal card: it has its own surface tint,
+   a thick accent edge and a badge with its own row (ob-3i5.37). */
+.factory-card--epic {
+  /* ticket: a subtree keeps the colour of its epic's id when the setting is on
+     (ob-3i5.83); cyan stays the fallback, so the plain look is unchanged. */
+  --factory-epic-accent: var(--factory-epic-color, var(--session-color-cyan));
+  border-color: color-mix(in srgb, var(--factory-epic-accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--factory-epic-accent) 12%, var(--bg-elevated));
+  box-shadow:
+    inset 4px 0 0 var(--factory-epic-accent),
+    var(--shadow-sm);
+}
+
+.factory-card--epic:hover {
+  background: color-mix(in srgb, var(--factory-epic-accent) 16%, var(--bg-elevated));
+}
+
+.factory-card--epic.factory-card--selected {
+  border-color: color-mix(in srgb, var(--factory-epic-accent) 70%, var(--accent));
+}
+
+/* The badge owns its row: the title starts below it and cannot collide. */
+.factory-card__epic-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: calc(var(--factory-card-block-gap) * -0.5);
+}
+
+/* A +/- control for the epic's descendants. The epic card stays in place and
+   keeps its accent, unlike a disclosure triangle that would imply a tree. */
+.factory-card__epic-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--factory-epic-accent) 48%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--factory-epic-accent) 16%, transparent);
+  color: color-mix(in srgb, var(--factory-epic-accent) 55%, var(--text));
+  cursor: var(--cursor-action);
+  touch-action: manipulation;
+}
+
+.factory-card__epic-toggle svg {
+  width: 12px;
+  height: 12px;
+}
+
+.factory-card__epic-toggle:hover {
+  background: color-mix(in srgb, var(--factory-epic-accent) 26%, transparent);
+  color: color-mix(in srgb, var(--factory-epic-accent) 40%, var(--text-strong, var(--text)));
+}
+
+.factory-card__epic-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.factory-card__epic-toggle--list {
+  width: var(--factory-list-action-size);
+  height: var(--factory-list-action-size);
+  margin-left: 0;
+}
+
+.factory-card--epic .factory-epic-chip,
+.factory-detail__header--epic-color .factory-epic-chip {
+  --factory-epic-accent: var(--factory-epic-color, var(--session-color-cyan));
+}
+
+/* ticket: descendants get a thin rail, never a fill that fights the status and
+   priority colours (ob-3i5.83). The rail is absolutely positioned, so row
+   height and the virtualised measurements do not change. */
+.factory-card--epic-color:not(.factory-card--epic)::after {
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--factory-epic-color);
+  content: "";
+  pointer-events: none;
+}
+
+.factory-board--list .factory-card--epic-color:not(.factory-card--epic)::after {
+  inset-block: 8px;
+}
+
+.factory-card--epic .factory-epic-chip {
+  font-size: 11px;
+  line-height: 18px;
+  padding: 2px 9px 2px 6px;
+  border-width: 1px;
+  background: color-mix(in srgb, var(--factory-epic-accent) 26%, transparent);
+  color: color-mix(in srgb, var(--factory-epic-accent) 45%, var(--text-strong, var(--text)));
+}
+
+/* A child ticket stays in its own status column and is indented under the parent
+   visible in that column; the offset is capped so narrow columns stay usable
+   (ob-3i5.73). */
+.factory-card--nested {
+  --factory-nest-step: 12px;
+  margin-inline-start: calc(var(--factory-nest-depth, 1) * var(--factory-nest-step));
+}
+
+.factory-card--nested::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--factory-nest-step));
+  top: 50%;
+  width: calc(var(--factory-nest-step) - 3px);
+  height: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.factory-card--nested[data-nest-depth="1"] {
+  --factory-nest-depth: 1;
+}
+
+.factory-card--nested[data-nest-depth="2"] {
+  --factory-nest-depth: 2;
+}
+
+.factory-card--nested[data-nest-depth="3"] {
+  --factory-nest-depth: 3;
+}
+
+.factory-card--nested[data-nest-depth="4"] {
+  --factory-nest-depth: 4;
+}
+
+.factory-board--compact .factory-card--nested {
+  --factory-nest-step: 8px;
+}
+
+/* A child in another column keeps its status but still names its parent. */
+.factory-card__reference-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--factory-card-inner-gap);
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+
+.factory-card__parent-marker {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  padding: 1px 6px;
+  background: color-mix(in srgb, var(--bg-hover) 72%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.factory-card__title--epic {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.factory-card__title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--factory-card-inner-gap);
+  min-width: 0;
+}
+
+.factory-card__title h3 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.factory-card__id {
+  display: block;
+  min-width: 0;
+  color: var(--muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  line-height: 1.35;
+  user-select: text;
+}
+
+.factory-card__reference-row > .factory-card__id {
+  flex: 0 1 auto;
+}
+
+.factory-card > .factory-card__reference-row {
+  margin-top: calc(2px - var(--factory-card-block-gap));
+}
+
+.factory-card__header-actions {
+  display: flex;
+  align-items: center;
+}
+
+/* Card labels and archive state. */
+.factory-card__meta,
+.factory-card__labels {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--factory-card-inner-gap);
+}
+
+.factory-card__meta > :not(.factory-card__labels) {
+  flex: 0 0 auto;
+}
+
+.factory-card__labels {
+  flex: 1;
+  overflow: hidden;
+}
+
+.factory-card__labels [hidden] {
+  display: none;
+}
+
+/* A recorded worktree is visible on the card without opening the drawer. */
+.factory-worktree-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 120px;
+  min-width: 0;
+  color: color-mix(in srgb, var(--accent) 55%, var(--muted));
+}
+
+.factory-worktree-chip__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.factory-worktree-chip__icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Card session. The status always keeps its own space. */
+.factory-card__session {
+  min-height: 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--factory-card-inner-gap);
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.factory-card__session-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.factory-card__session-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Keep the shared Control UI spinner artwork available when the host's lazy
+   stylesheet does not publish its global masked pseudo-element. These rules
+   are scoped to Factory-owned session activity controls: the host still owns
+   the btn-spinner-spin keyframes and every other spinner keeps its own styling. */
+.factory-card__session-marker > .session-run-spinner,
+.factory-heading__actions .factory-cleanup > .session-run-spinner,
+.factory-detail__session-link > .session-run-spinner,
+.factory-card .btn[aria-busy="true"] > .session-run-spinner,
+.factory-detail .btn[aria-busy="true"] > .session-run-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  color: var(--accent);
+  border-radius: var(--radius-full, 9999px);
+  animation: btn-spinner-spin 1.6s linear infinite;
+  animation-name: btn-spinner-spin;
+  animation-duration: 1.6s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: running;
+}
+
+.factory-card__session-marker > .session-run-spinner::before,
+.factory-heading__actions .factory-cleanup > .session-run-spinner::before,
+.factory-detail__session-link > .session-run-spinner::before,
+.factory-card .btn[aria-busy="true"] > .session-run-spinner::before,
+.factory-detail .btn[aria-busy="true"] > .session-run-spinner::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+  mask: var(
+    --spinner-art,
+    var(
+      --spinner-mask,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='none' stroke='%23000' stroke-width='2'%3E%3Cstyle%3Ecircle%7Bcx:50%25;cy:50%25;r:calc(50%25 - 1.0px)%7D%3C/style%3E%3Ccircle opacity='.2'/%3E%3Ccircle pathLength='100' stroke-dasharray='26 74' stroke-linecap='round'/%3E%3C/svg%3E")
+    )
+  );
+}
+
+/* The background Delete completed run keeps the toolbar height and label
+   while the archive icon is replaced by the same spinner. */
+.factory-heading__actions .factory-cleanup > .session-run-spinner {
+  width: 16px;
+  height: 16px;
+}
+
+.factory-card__session--blocked .factory-card__session-marker {
+  color: var(--danger);
+}
+
+.factory-card__session--warning .factory-card__session-marker {
+  color: var(--warn);
+}
+
+.factory-card__session--done .factory-card__session-marker {
+  color: var(--ok);
+}
+
+/* Card alert. Only the icon carries severity color. */
+.factory-card__alert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: var(--factory-card-inner-gap);
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.factory-card__alert-marker {
+  display: inline-flex;
+}
+
+.factory-card__alert--warning .factory-card__alert-marker,
+.factory-card__alert-marker--warning {
+  color: var(--warn);
+}
+
+.factory-card__alert--error .factory-card__alert-marker,
+.factory-card__alert--critical .factory-card__alert-marker,
+.factory-card__alert-marker--error,
+.factory-card__alert-marker--critical {
+  color: var(--danger);
+}
+
+.factory-card__alert-marker--info {
+  color: var(--muted);
+}
+
+/* Card footer. */
+.factory-card__footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--factory-card-inner-gap);
+  min-width: 0;
+  margin-top: calc(var(--factory-card-footer-gap) - var(--factory-card-block-gap));
+  border-top: 1px solid var(--border);
+  padding-top: var(--factory-card-inner-gap);
+}
+
+.factory-card__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--factory-card-inner-gap);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.factory-card__counts span,
+.factory-card__counts i {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.factory-card__counts .factory-card__recovery-exhausted {
+  color: var(--danger);
+}
+
+.factory-card__counts .factory-card__recovery-waiting {
+  color: var(--muted);
+}
+
+.factory-card__counts .factory-card__scheduler-block {
+  color: var(--warn);
+}
+
+.factory-card__updated {
+  justify-self: start;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.factory-card__session .factory-agent-avatar {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.factory-card__footer .factory-card__priority {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.factory-card__footer .factory-card__updated {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* ticket: a board whose closed column exceeds ten tickets renders that history
+   as one row per ticket: title, closed time and the card actions, so closed
+   work stops paying full card height (ob-3i5.225). The board surface opts in;
+   list and widget rows keep their layout. */
+.factory-card--reduced {
+  padding: 8px 12px;
+  gap: 0;
+}
+
+.factory-card__reduced {
+  display: flex;
+  align-items: center;
+  gap: var(--factory-card-inner-gap);
+  min-width: 0;
+}
+
+.factory-card__reduced-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.factory-card__reduced-meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.factory-card__reduced-meta > * {
+  flex: none;
+}
+
+.factory-card--reduced .factory-card__updated {
+  justify-self: auto;
+}
+
+.factory-agent-avatar > span,
+.factory-agent-avatar openclaw-agent-avatar {
+  display: inline-flex;
+}
+
+.factory-agent-avatar .agent-select__avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.factory-card__actions {
+  justify-content: flex-end;
+  gap: var(--factory-card-inner-gap);
+  min-width: 0;
+}

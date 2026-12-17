@@ -1,0 +1,23 @@
+name: Install npm dependencies
+description: Install the Node and npm versions used by CI with lockfile enforcement.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: 24.16.0
+        cache: npm
+        cache-dependency-path: package-lock.json
+
+    - name: Install the declared npm version
+      shell: bash
+      run: |
+        npm_version="$(node -p "require('./package.json').packageManager.split('@').at(-1)")"
+        npm install --global --ignore-scripts "npm@$npm_version"
+        test "$(npm --version)" = "$npm_version"
+
+    - name: Install dependencies from the lockfile
+      shell: bash
+      run: npm ci --include=dev --ignore-scripts

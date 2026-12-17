@@ -1,0 +1,153 @@
+.factory-session-tile {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+
+.factory-session-tile:hover,
+.factory-session-tile:focus-within {
+  border-color: var(--factory-column-accent);
+}
+
+.factory-session-tile--dragging {
+  opacity: 0.45;
+}
+
+.factory-session-tile__title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.factory-session-tile__headline {
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.factory-session-tile__meta,
+.factory-session-tile__agent,
+.factory-session-tile__prs,
+.factory-session-pr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+}
+
+.factory-session-tile__meta {
+  justify-content: space-between;
+}
+
+.factory-session-tile__agent > span {
+  width: 22px;
+  height: 22px;
+}
+
+.factory-session-pr {
+  color: var(--muted);
+}
+
+a.factory-session-pr {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+a.factory-session-pr:hover {
+  text-decoration: underline;
+}
+
+.factory-session-pr[data-state="merged"] {
+  color: var(--accent);
+}
+
+.factory-session-pr svg {
+  width: 14px;
+  height: 14px;
+}
+
+.factory-session-tile__time,
+.factory-sessions__empty,
+.factory-sessions-editor__help {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.factory-sessions__empty {
+  padding: 16px 0;
+}
+
+.factory-sessions__warning {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+.factory-board-kind {
+  display: flex;
+  gap: 20px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.factory-board-kind legend,
+.factory-sessions-editor legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.factory-sessions-editor {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.factory-sessions-editor__column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 0.5fr);
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.factory-sessions-editor label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.factory-sessions-editor .settings-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.factory-sessions-editor__description,
+.factory-sessions-editor__actions {
+  grid-column: 1 / -1;
+}
+
+.factory-sessions-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

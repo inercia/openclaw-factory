@@ -1,0 +1,11 @@
+{
+  "name": "@openclaw/normalization-core",
+  "version": "0.0.0-private",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./expect.ts",
+    "./expect": "./expect.ts"
+  },
+  "license": "MIT"
+}

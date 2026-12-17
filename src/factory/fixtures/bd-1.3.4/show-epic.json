@@ -1,0 +1,32 @@
+[
+  {
+    "acceptance_criteria": "Sanitized fixture text.",
+    "comment_count": 0,
+    "created_at": "2026-01-01T00:00:00Z",
+    "created_by": "fixture-user",
+    "dependency_count": 0,
+    "dependent_count": 2,
+    "description": "Sanitized fixture text.",
+    "id": "fx-b1",
+    "issue_type": "epic",
+    "labels": [
+      "example:label"
+    ],
+    "metadata": {
+      "openclawFactory": {
+        "kind": "board",
+        "board": {
+          "key": "example-board",
+          "icon": "kanban"
+        },
+        "schemaVersion": 1
+      }
+    },
+    "owner": "fixture-user",
+    "priority": 0,
+    "revision": "-9000000000000000000",
+    "status": "open",
+    "title": "Example board epic",
+    "updated_at": "2026-01-01T00:00:00Z"
+  }
+]

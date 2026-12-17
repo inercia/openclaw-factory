@@ -1,0 +1,9 @@
+{
+  "$comment": "Modules that are intentionally present but not reachable from a production entry or a test. Every entry needs a reason and an owner ticket.",
+  "files": {
+    "src/factory/test-support/fake-bd.mjs": "spawned as a bd executable by tests, never imported",
+    "src/factory/test-support/fake-dolt.mjs": "spawned as the dolt executable by dolt-server tests, never imported",
+    "src/factory/test-support/fake-dolt-bd.mjs": "spawned as the bd executable for delegated lifecycle tests, never imported",
+    "src/factory/test-support/fake-dolt-listener.mjs": "spawned as an adoptable server process by dolt-server tests, never imported"
+  }
+}

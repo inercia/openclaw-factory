@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dependencies:
+    name: Dependency install
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+
+  check:
+    name: Source, documentation and reachability checks
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Run checks
+        run: npm run check
+
+  backend-tests:
+    name: Backend Vitest suite
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Build generated plugin fixtures
+        run: npm run plugin:build
+      - name: Run backend tests
+        run: npx vitest run --config ./vitest.config.ts
+
+  browser-tests:
+    name: Browser Vitest suite
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: development
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Run browser tests
+        run: npm run test:browser
+
+  integration-tests:
+    name: Real Chromium integration
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Run isolated integration scenarios
+        run: npm run test:integration:smoke
+      - name: Upload sanitized integration diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: integration-diagnostics
+          path: .factory-integration-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  package:
+    name: Plugin and package verification
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Build, validate and pack the plugin
+        run: npm run plugin:pack
+      - name: Check generated build drift
+        run: git diff --exit-code
+      - name: Verify package checksum
+        run: |
+          package_name="$(node -p "require('./package.json').name")"
+          package_version="$(node -p "require('./package.json').version")"
+          cd artifacts
+          sha256sum --check "$package_name-$package_version.tgz.sha256"
+      - name: Preview the package without publishing
+        run: npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/package-dry-run.json"
+
+  audit:
+    name: Dependency audit
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    needs: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out complete source history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install dependencies
+        uses: ./.github/actions/npm-install
+      - name: Reject introduced dependency advisories
+        run: node scripts/dependency-review.mjs "origin/${{ github.base_ref }}"

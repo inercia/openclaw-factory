@@ -1,0 +1,167 @@
+.factory-cleanup {
+  order: 0;
+}
+
+/* ticket: the host dialog surface is transparent by design; each dialog content
+   root paints its own panel (ob-3i5.67). Without these rules the board shows
+   through the Delete completed confirmation. */
+/* ticket: the session recovery confirmation is the same surface as Delete
+   completed, so both dialog contents paint from one definition (ob-3i5.104). */
+.factory-cleanup-confirm,
+.factory-recovery-confirm {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-xl);
+}
+
+.factory-cleanup-confirm h2,
+.factory-recovery-confirm h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.factory-cleanup-confirm p,
+.factory-recovery-confirm p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.factory-cleanup-confirm__count {
+  color: var(--text) !important;
+  font-weight: 500;
+}
+
+/* ticket: the optional session cascade stays visible but clearly subordinate to
+   the ticket deletion (ob-3i5.97). */
+.factory-cleanup-confirm__option {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.factory-cleanup-confirm__option input {
+  margin: 2px 0 0;
+}
+
+.factory-cleanup-confirm__hint {
+  margin: -6px 0 0 !important;
+  font-size: 0.8rem !important;
+}
+
+.factory-cleanup-confirm__error {
+  color: var(--danger) !important;
+  font-weight: 500;
+}
+
+.factory-cleanup-confirm__rows {
+  display: grid;
+  gap: 4px;
+  max-height: 180px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.factory-cleanup-confirm__details summary {
+  color: var(--muted);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.factory-cleanup-confirm__actions,
+.factory-recovery-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* ticket: the creation menu (ob-3i5.23). The trigger takes the shared toolbar
+   box from .factory-action (ob-3i5.36); its entries stay labelled. */
+
+:is(.factory-create-menu, .factory-run-menu, .factory-settings-menu, .factory-view-menu) {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+}
+
+:is(.factory-create-menu, .factory-run-menu, .factory-settings-menu, .factory-view-menu):not(:popover-open) {
+  display: none;
+}
+
+:is(.factory-create-menu, .factory-run-menu, .factory-settings-menu, .factory-view-menu) .btn {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+:is(.factory-create-menu, .factory-run-menu, .factory-settings-menu, .factory-view-menu) .btn:hover {
+  background: var(--bg-hover);
+}
+
+:is(.factory-create-menu, .factory-run-menu, .factory-settings-menu, .factory-view-menu) .btn > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+.factory-view-menu .btn[aria-checked="true"] {
+  color: var(--text-strong);
+  background: var(--bg-hover);
+}
+
+.factory-view-menu__check {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: auto;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.factory-view-menu__check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.factory-view-menu .btn {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  align-items: center;
+}
+
+.factory-view-menu {
+  width: min(200px, var(--factory-popover-max-width, calc(100dvw - 24px)));
+  max-height: var(--factory-popover-max-height, calc(100dvh - 24px));
+  overflow-y: auto;
+}

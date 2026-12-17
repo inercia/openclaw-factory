@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": [
+      "node"
+    ],
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web"
+  },
+  "include": [
+    "*.ts",
+    "src/factory/**/*.ts",
+    "src/shared/**/*.ts",
+    "browser/**/*.ts",
+    "browser/**/*.tsx",
+    "scripts/**/*.ts"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.test-support.ts",
+    "browser/test/**",
+    "browser/**/test/**",
+    "vitest*.ts",
+    "node_modules",
+    "dist"
+  ]
+}

@@ -1,0 +1,24 @@
+/*
+ * Factory stylesheet entry.
+ *
+ * Keep these imports in cascade order. The fragments preserve the ordering of
+ * the former monolithic stylesheet; do not alphabetize them or move overrides
+ * without validating the affected UI.
+ */
+@import "./foundations.css";
+@import "./controls-dialogs.css";
+@import "./board.css";
+@import "./card.css";
+@import "./session.css";
+@import "./card-menus.css";
+@import "./details.css";
+@import "./dialogs.css";
+@import "./scheduler.css";
+@import "./details-menus.css";
+@import "./responsive-surfaces.css";
+@import "./board-list.css";
+@import "./board-responsive.css";
+@import "./graph.css";
+@import "./details-overrides.css";
+@import "./settings.css";
+@import "./delivery.css";

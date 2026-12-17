@@ -1,0 +1,13 @@
+{
+  "backend": "dolt",
+  "bd_version": "1.3.4",
+  "beads_dir": "/srv/example/.beads",
+  "cwd_repo_root": "/srv/example",
+  "database": "fx",
+  "dolt_mode": "server",
+  "is_redirected": false,
+  "is_worktree": false,
+  "project_id": "00000000-0000-4000-8000-000000000000",
+  "repo_root": "/srv/example",
+  "schema_version": 1
+}

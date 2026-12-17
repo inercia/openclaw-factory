@@ -1,0 +1,84 @@
+/* Shared session badge and its full-text hover card. */
+.factory-session-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.factory-session-badge {
+  --factory-session-color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--factory-session-color) 12%, transparent);
+  color: var(--factory-session-color);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.factory-session-badge--live {
+  --factory-session-color: var(--info);
+}
+.factory-session-badge--done {
+  --factory-session-color: var(--ok);
+}
+.factory-session-badge--blocked {
+  --factory-session-color: var(--danger);
+}
+.factory-session-badge--warning {
+  --factory-session-color: var(--warn);
+}
+
+.factory-session-status__trigger {
+  display: inline-flex;
+  border: 0;
+  padding: 0;
+  border-radius: 5px;
+  background: transparent;
+  font: inherit;
+  cursor: help;
+}
+
+.factory-session-status__trigger:hover .factory-session-badge {
+  background: color-mix(in srgb, var(--factory-session-color) 20%, transparent);
+}
+
+.factory-session-status__popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.factory-session-status__popover:popover-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.factory-session-status__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.factory-session-status__detail {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,28 @@
+node_modules/
+dist/
+coverage/
+artifacts/
+.factory-integration-artifacts/
+.openclaw/
+.tmp/
+memory/
+MEMORY.md
+*.tgz
+.env
+.env.*
+!.env.example
+
+# Generated Locale Refresh state; translations belong in browser/i18n/locales/.
+browser/i18n/.i18n/
+
+# Local Beads database (Dolt); use bd for backup/sync
+.beads/
+.beads.gate.lock
+*.tgz.sha256
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*

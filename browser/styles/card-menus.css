@@ -1,0 +1,429 @@
+.factory-card__action-menu {
+  position: relative;
+  z-index: 3;
+}
+
+.factory-card__menu-trigger {
+  opacity: 0;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.factory-card:hover .factory-card__menu-trigger,
+.factory-card:focus-within .factory-card__menu-trigger,
+.factory-card__menu-trigger[aria-expanded="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .factory-card__menu-trigger {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.factory-card__menu-trigger:hover,
+.factory-card__menu-trigger:focus-visible,
+.factory-card__menu-trigger[aria-expanded="true"] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.factory-card__menu-trigger:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 56%, transparent);
+  outline-offset: 2px;
+}
+
+.factory-card__action-menu-panel,
+.factory-detail__property-menu,
+.factory-detail__labels-popover,
+.factory-column__popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: var(--factory-popover-max-height, calc(100dvh - 24px));
+  border: 1px solid var(--overlay-border);
+  background: var(--popover);
+  box-shadow: var(--overlay-shadow);
+}
+
+.factory-card__action-menu-panel {
+  overflow-y: auto;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 4px;
+  width: 208px;
+  height: max-content;
+  padding: 5px;
+  border-radius: var(--menu-radius);
+}
+
+.factory-card__action-menu-panel:not(:popover-open) {
+  display: none;
+}
+
+.factory .factory-card__action-menu-panel .btn {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  justify-content: flex-start;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.factory-card__action-menu-panel .btn > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.factory-card__action-menu-panel .btn > span {
+  min-width: 0;
+  text-align: left;
+}
+
+/* ticket: submenus inside the card/viewer menu (ob-3i5.35), with one shared
+   style for their triggers and items so Move to and Assign agent cannot look
+   like two different controls (ob-3i5.38). */
+.factory-card__menu-submenu > summary {
+  list-style: none;
+}
+
+.factory-card__menu-submenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.factory-card__menu-submenu > summary > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.factory-card__menu-submenu[open] > summary {
+  background: var(--bg-hover);
+  color: var(--text-strong);
+}
+
+.factory-card__menu-submenu[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+/* The items of both lists share height, padding, radius and typography; the
+   left indent puts every label under the trigger's text. */
+.factory-card__menu-submenu > ul {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 0 0 0 18px;
+}
+
+.factory-card__menu-submenu > ul .btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--text);
+  text-align: left;
+}
+
+.factory-card__menu-submenu > ul .btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.factory-card__menu-submenu > ul .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.factory-card__menu-submenu > ul .btn:disabled {
+  opacity: 0.55;
+}
+
+.factory-card__menu-submenu > ul .btn[aria-checked="true"] {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+/* Avatars keep their own size; they never change the row height. */
+.factory-card__menu-submenu > ul .factory-agent-avatar,
+.factory-card__menu-submenu > ul .agent-select__avatar {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.factory-card__menu-group {
+  display: grid;
+  gap: 2px;
+}
+
+.factory-card__action-menu-panel > :not(:first-child) {
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+}
+
+.factory-card__action-menu-panel .btn:hover:not(:disabled):not(.factory-card__delete) {
+  background: var(--bg-hover);
+}
+
+/* ticket: Delete is destructive in every contextual menu, and the board card menu
+   and the detail drawer menu host the same action. One shared treatment keeps
+   them consistent: danger text at rest and the host's danger fill on hover or
+   keyboard focus (ob-3i5.109). */
+.factory-card__action-menu-panel .btn.factory-card__delete,
+.factory-detail__menu .btn.factory-card__delete {
+  color: var(--danger);
+}
+
+.factory-card__action-menu-panel .btn.factory-card__delete > svg,
+.factory-detail__menu .btn.factory-card__delete > svg {
+  color: inherit;
+}
+
+.factory-card__action-menu-panel .btn.factory-card__delete:is(:hover, :focus-visible):not(:disabled),
+.factory-detail__menu .btn.factory-card__delete:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--danger-subtle);
+  color: var(--danger);
+}
+
+.factory-card__action-menu-panel .btn.factory-card__delete:disabled,
+.factory-detail__menu .btn.factory-card__delete:disabled {
+  color: var(--danger);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.factory-card__menu-status {
+  display: grid;
+  gap: 6px;
+  padding: 5px 8px;
+}
+
+.factory-card__menu-status > span {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.factory-card__menu-status .factory-card__move,
+.factory-card__menu-status .factory-card__move-select {
+  width: 100%;
+  max-width: none;
+}
+
+.factory-card__menu-status .factory-card__move-select {
+  height: 32px;
+  padding-left: 8px;
+  font-size: 0.78rem;
+}
+
+.factory-card__move {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.factory-card__move--wide {
+  width: 100%;
+}
+
+.factory-card__move-chevron {
+  position: absolute;
+  right: 7px;
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.factory-card__move-chevron svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.factory-card__move-select {
+  height: 28px;
+  width: 100%;
+  max-width: 112px;
+  min-width: 0;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  appearance: none;
+  background-color: var(--bg-elevated);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.factory-card__move-select:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-hover);
+}
+
+.factory-card__move-select:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 56%, transparent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+.factory-card__move-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.factory-card__move--wide .factory-card__move-select {
+  max-width: none;
+  color: var(--text);
+}
+
+.factory-card__start {
+  min-height: 28px;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  justify-content: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.factory-card__start--manual {
+  color: var(--muted);
+}
+
+.factory-card__start--default {
+  grid-column: 1 / -1;
+}
+
+.factory-card__priority,
+.factory-agent-chip,
+.factory-card__archived {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: color-mix(in srgb, var(--bg-hover) 72%, transparent);
+  color: color-mix(in srgb, var(--muted) 82%, var(--text) 18%);
+  font-size: 0.72rem;
+  line-height: 1;
+  white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.factory-card__priority {
+  gap: 4px;
+  padding: 2px 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.factory-card__priority > span {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.factory-card__archived {
+  padding-inline: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.factory-board--compact .factory-column__cards {
+  gap: var(--space-3);
+  padding-block: 0;
+}
+
+.factory-board--compact .factory-card {
+  padding: 12px;
+}
+
+.factory-card__session-icon,
+.factory-segments--priority i,
+.factory-filter-option__copy i {
+  display: inline-flex;
+  flex: none;
+}
+
+.factory-card__session-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.factory-segments--priority span {
+  gap: 4px;
+}
+
+.priority-high .factory-card__priority {
+  color: var(--warn);
+}
+
+.priority-urgent .factory-card__priority {
+  color: var(--danger);
+}
+
+.priority-low .factory-card__priority {
+  color: var(--muted);
+}
+
+:root[data-theme-mode="light"] .factory-column:where(:not(.factory-column--drop-target)) {
+  background: var(--bg-hover);
+}
+
+:root[data-theme-mode="light"]
+  .factory-card:where(:not(.factory-card--dragging, .factory-card--list)) {
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+:root[data-theme-mode="light"]
+  .factory-card--openable:where(:not(.factory-card--list, .factory-card--selected)):hover {
+  background: color-mix(in srgb, var(--text) 6%, var(--card));
+}
+
+:root[data-theme-mode="light"] .factory-card__archived {
+  background: var(--bg-hover);
+  color: var(--muted-strong);
+}
+
+.factory-empty {
+  border: 1px dashed color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 8px;
+  padding: 18px 10px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.86rem;
+}

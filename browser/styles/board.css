@@ -1,0 +1,480 @@
+.factory-board-viewport {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.factory-board-viewport::before,
+.factory-board-viewport::after {
+  position: absolute;
+  inset-block: 0;
+  z-index: 4;
+  width: 28px;
+  pointer-events: none;
+  opacity: 0;
+  content: "";
+}
+
+.factory-board-viewport::before {
+  left: 0;
+  background: linear-gradient(to right, var(--bg-content, var(--bg)), transparent);
+}
+
+.factory-board-viewport::after {
+  right: 0;
+  background: linear-gradient(to left, var(--bg-content, var(--bg)), transparent);
+}
+
+.factory-board-viewport[data-scroll-left]::before,
+.factory-board-viewport[data-scroll-right]::after {
+  opacity: 1;
+}
+
+.factory-board {
+  display: grid;
+  align-items: stretch;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(292px, 1fr);
+  grid-template-columns: none;
+  gap: var(--space-4);
+  height: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0;
+  scroll-snap-type: x proximity;
+}
+
+.factory-board--compact {
+  grid-auto-columns: minmax(262px, 1fr);
+}
+
+.factory-board--page {
+  --factory-column-width: 340px;
+
+  display: flex;
+  grid-auto-flow: unset;
+  grid-auto-columns: unset;
+}
+
+.factory-board--page.factory-board--compact {
+  --factory-column-width: 280px;
+}
+
+/* Leave the next column in view on phones so the board reads as scrollable. */
+@media (max-width: 560px) {
+  .factory-board--page:not(.factory-board--compact) {
+    --factory-column-width: min(340px, calc(100vw - 72px));
+  }
+}
+
+.factory-board--page .factory-column {
+  flex: 0 0 var(--factory-column-width);
+  width: var(--factory-column-width);
+  min-width: var(--factory-column-width);
+  max-width: var(--factory-column-width);
+}
+
+.factory-column {
+  --factory-column-accent: var(--muted);
+
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  background: color-mix(in srgb, var(--panel-strong) 20%, var(--bg) 80%);
+  border: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 292px;
+  overflow: hidden;
+  scroll-snap-align: start;
+}
+
+.factory-board--page .factory-column.factory-column--collapsed {
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  padding: 0;
+}
+
+.factory-column--drop-target {
+  background: color-mix(in srgb, var(--text) 5%, var(--panel-strong));
+}
+
+.factory-column__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--space-8);
+  padding: 0 0 var(--space-2);
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.factory-column__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.factory-column__collapse {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+  color: var(--muted);
+  opacity: 0;
+  touch-action: manipulation;
+  transition:
+    color 120ms ease,
+    opacity 120ms ease;
+}
+
+.factory-column:hover .factory-column__collapse,
+.factory-column:focus-within .factory-column__collapse {
+  opacity: 1;
+}
+
+.factory-column__collapse:hover,
+.factory-column__collapse:focus-visible {
+  color: var(--text);
+}
+
+.factory-column__direction-icon {
+  display: inline-flex;
+}
+
+.factory-column__collapse:focus-visible,
+.factory-column__rail:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* ticket: one accent per native bd status (ob-tj6.16). The Workboard workflow
+   names this fork inherited are gone; the tokens are the host's own. */
+.factory-column--open {
+  --factory-column-accent: var(--warn);
+}
+
+.factory-column--in_progress {
+  --factory-column-accent: var(--info);
+}
+
+.factory-column--blocked {
+  --factory-column-accent: var(--danger);
+}
+
+.factory-column--deferred {
+  --factory-column-accent: var(--warn);
+}
+
+.factory-column--pinned {
+  --factory-column-accent: var(--session-color-purple);
+}
+
+.factory-column--hooked {
+  --factory-column-accent: var(--accent);
+}
+
+.factory-column--closed {
+  --factory-column-accent: var(--ok);
+}
+
+.factory-column__header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.factory-column__header h2::before,
+.factory-column__rail::before {
+  width: var(--space-2);
+  height: var(--space-2);
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--factory-column-accent);
+  content: "";
+}
+
+.factory-column__count {
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.factory-column__rail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 100%;
+  flex: 1;
+  border: 0;
+  border-radius: inherit;
+  padding: 16px 0;
+  background: transparent;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+  cursor: var(--cursor-action);
+  touch-action: manipulation;
+  writing-mode: vertical-rl;
+}
+
+.factory-column__rail:hover {
+  background: color-mix(in srgb, var(--bg-hover) 72%, transparent);
+  color: var(--text);
+}
+
+.factory-column__rail-title {
+  min-height: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.factory-column__rail .factory-column__count {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 24px;
+  padding: 7px 2px;
+}
+
+.factory-column__rail-icon {
+  display: inline-flex;
+  margin-top: auto;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.factory-column__rail:hover .factory-column__rail-icon,
+.factory-column__rail:focus-visible .factory-column__rail-icon {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .factory-column__collapse {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    opacity: 1;
+  }
+
+  .factory-column__rail-icon {
+    opacity: 1;
+  }
+}
+
+.factory-column__cards {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0 0 var(--space-3);
+  padding-inline-end: var(--space-1);
+  display: grid;
+  /* Pin implicit rows to content height so an overflowing column scrolls instead
+     of squeezing cards, which collapsed their line-clamped titles to 0px. */
+  grid-auto-rows: max-content;
+  gap: var(--space-3);
+  align-content: start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 24px;
+}
+
+.factory-column__window {
+  /* Keep an aggregate content box for the scroll viewport's resize observer. */
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: inherit;
+  align-content: start;
+}
+
+.factory-column__slot {
+  display: contents;
+}
+
+.factory-column__window--active {
+  display: block;
+  position: relative;
+  overflow-anchor: none;
+}
+
+.factory-column__cards[data-scrollable],
+.factory-detail__body[data-scrollable] {
+  /* Keep the native scrollbar opaque while fading only the content. */
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent,
+      black var(--factory-fade-top),
+      black calc(100% - var(--factory-fade-bottom)),
+      transparent
+    ),
+    linear-gradient(black, black);
+  mask-size:
+    calc(100% - var(--factory-scrollbar-width)) 100%,
+    var(--factory-scrollbar-width) 100%;
+  mask-position:
+    left top,
+    right top;
+  mask-repeat: no-repeat;
+}
+
+.factory-column__cards[data-scrollable]:dir(rtl),
+.factory-detail__body[data-scrollable]:dir(rtl) {
+  mask-position:
+    right top,
+    left top;
+}
+
+.factory-column__add {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  justify-self: start;
+  gap: 7px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: 0.76rem;
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.factory-column__add > span {
+  display: inline-flex;
+}
+
+.factory-column__add svg,
+.factory-card__session-marker svg,
+.factory-card__alert svg,
+.factory-segments--priority svg,
+.factory-filter-option__copy svg,
+.factory-detail__property-icon svg,
+.factory-detail__property-chevron svg,
+.factory-detail__property-check svg,
+.factory-detail__property-control .agent-select__chevron svg,
+.factory-column__direction-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.factory-column:hover .factory-column__add,
+.factory-column:focus-within .factory-column__add {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.factory-column__add:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.factory-column__add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.factory-column__add:disabled {
+  opacity: 0.4;
+}
+
+@media (hover: none) {
+  .factory-column__add {
+    opacity: 1;
+    pointer-events: auto;
+    min-height: 44px;
+  }
+}
+
+.factory-column__empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 104px;
+  padding: 16px 12px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+.factory-column__add--empty {
+  width: 100%;
+  min-height: 64px;
+  justify-self: stretch;
+  justify-content: center;
+  border-color: color-mix(in srgb, var(--border) 55%, transparent);
+  border-style: dashed;
+  border-radius: var(--radius-md);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.factory-board--list .factory-column__add--empty {
+  min-height: 40px;
+}
+
+.factory-board--list .factory-column__empty {
+  min-height: 60px;
+  padding: 8px 12px;
+}
+
+.factory-empty-state {
+  display: grid;
+  align-content: center;
+  place-items: center;
+  gap: var(--space-2);
+  min-height: 200px;
+  padding: var(--space-8) var(--space-4);
+  color: var(--muted);
+  text-align: center;
+}
+
+.factory-empty-state strong {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.factory-empty-state span {
+  max-width: 420px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.factory-empty-state .btn {
+  margin-top: var(--space-2);
+}

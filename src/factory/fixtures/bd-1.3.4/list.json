@@ -1,0 +1,100 @@
+[
+  {
+    "acceptance_criteria": "Sanitized fixture text.",
+    "comment_count": 0,
+    "created_at": "2026-01-01T00:00:00Z",
+    "created_by": "fixture-user",
+    "dependencies": [],
+    "dependency_count": 0,
+    "dependent_count": 0,
+    "description": "Sanitized fixture text.",
+    "id": "fx-b1",
+    "issue_type": "epic",
+    "labels": [
+      "example:label"
+    ],
+    "owner": "fixture-user",
+    "priority": 0,
+    "status": "open",
+    "title": "Example board epic",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "metadata": {
+      "openclawFactory": {
+        "kind": "board",
+        "board": {
+          "key": "example-board",
+          "icon": "kanban"
+        },
+        "schemaVersion": 1
+      }
+    }
+  },
+  {
+    "acceptance_criteria": "Sanitized fixture text.",
+    "comment_count": 0,
+    "created_at": "2026-01-01T00:00:00Z",
+    "created_by": "fixture-user",
+    "dependencies": [
+      {
+        "issue_id": "fx-b1.1",
+        "depends_on_id": "fx-b1",
+        "type": "parent-child",
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture-user",
+        "metadata": "{}"
+      }
+    ],
+    "dependency_count": 0,
+    "dependent_count": 0,
+    "description": "Sanitized fixture text.",
+    "id": "fx-b1.1",
+    "issue_type": "task",
+    "labels": [
+      "example:label"
+    ],
+    "owner": "fixture-user",
+    "priority": 0,
+    "status": "open",
+    "title": "Example task one",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "parent": "fx-b1"
+  },
+  {
+    "acceptance_criteria": "Sanitized fixture text.",
+    "comment_count": 0,
+    "created_at": "2026-01-01T00:00:00Z",
+    "created_by": "fixture-user",
+    "dependencies": [
+      {
+        "issue_id": "fx-b1.2",
+        "depends_on_id": "fx-b1.1",
+        "type": "blocks",
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture-user",
+        "metadata": "{}"
+      },
+      {
+        "issue_id": "fx-b1.2",
+        "depends_on_id": "fx-b1",
+        "type": "parent-child",
+        "created_at": "2026-01-01T00:00:00Z",
+        "created_by": "fixture-user",
+        "metadata": "{}"
+      }
+    ],
+    "dependency_count": 1,
+    "dependent_count": 0,
+    "description": "Sanitized fixture text.",
+    "id": "fx-b1.2",
+    "issue_type": "task",
+    "labels": [
+      "example:label"
+    ],
+    "owner": "fixture-user",
+    "priority": 0,
+    "status": "open",
+    "title": "Example task two",
+    "updated_at": "2026-01-01T00:00:00Z",
+    "parent": "fx-b1"
+  }
+]

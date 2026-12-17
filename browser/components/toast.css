@@ -1,0 +1,103 @@
+openclaw-factory-toast {
+  position: fixed;
+  right: calc(20px + var(--safe-area-right, 0px));
+  bottom: calc(20px + var(--safe-area-bottom, 0px));
+  z-index: var(--z-toast);
+  width: min(380px, calc(100vw - 40px));
+}
+
+openclaw-factory-toast[hidden] {
+  display: none;
+}
+
+/*
+ * Scheduler launch notifications (ob-3i5.86) share the toast presentation but
+ * stack in their own fixed layer, away from the write-feedback toast and out of
+ * the toolbar flow.
+ */
+.factory-scheduler-notifications {
+  position: fixed;
+  left: calc(20px + var(--safe-area-left, 0px));
+  bottom: calc(20px + var(--safe-area-bottom, 0px));
+  z-index: var(--z-toast);
+  display: grid;
+  gap: 8px;
+  width: min(380px, calc(100vw - 40px));
+  pointer-events: none;
+}
+
+.factory-scheduler-notifications .toast {
+  pointer-events: auto;
+}
+
+:is(openclaw-factory-toast, .factory-scheduler-notifications) .toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+openclaw-factory-toast .toast--error {
+  border-color: var(--danger);
+}
+
+:is(openclaw-factory-toast, .factory-scheduler-notifications) .message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.factory-scheduler-notification__reason {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+:is(openclaw-factory-toast, .factory-scheduler-notifications) button {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-full);
+  corner-shape: round;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+
+:is(openclaw-factory-toast, .factory-scheduler-notifications) button:hover {
+  background: var(--bg-muted);
+  color: var(--text-strong);
+}
+
+:is(openclaw-factory-toast, .factory-scheduler-notifications) button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:is(openclaw-factory-toast, .factory-scheduler-notifications) svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The session action is a word, so it keeps its own width and padding. */
+.factory-scheduler-notifications .toast__action {
+  flex: 0 0 auto;
+  width: auto;
+  padding-inline: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}

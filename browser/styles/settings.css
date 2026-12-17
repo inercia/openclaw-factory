@@ -1,0 +1,497 @@
+.factory-settings__card {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-3, 8px);
+  background: var(--card);
+}
+
+.factory-settings__card > legend { font-weight: 600; }
+
+.factory-settings__card > label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.factory-settings__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 38%);
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.factory-settings__row + .factory-settings__row {
+  border-top: 1px solid var(--border);
+}
+
+.factory-settings__label { display: grid; gap: var(--space-1); }
+.factory-settings__label > :is(label, span) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.factory-settings__control {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.factory-settings__control > div { width: 100%; }
+
+/* Native checkboxes render at the browser default (13px in Chromium) next to
+   16px settings controls. One control size for every checkbox in this editor. */
+.factory-dashboard-settings input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.factory-settings__card small,
+.factory-dashboard-settings__section-heading p { color: var(--muted); }
+
+/* A stored Delivery agent that left the roster stays selected; the control
+   column reports it instead of the muted help copy doing so. */
+.factory-settings__card small.factory-settings__invalid { color: var(--danger); }
+
+@container (max-width: 440px) {
+  .factory-settings__row { grid-template-columns: minmax(0, 1fr); }
+  .factory-settings__row:has(input[type="checkbox"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.factory-delivery-form__intro,
+.factory-delivery-form__error { margin: var(--space-3) 0; }
+.factory-delivery-form__error { color: var(--danger); }
+
+/* Full-page dashboard settings replace the board instead of covering it: a rail
+   with the way back and the section tabs, and a content column whose only
+   scroll container is the section area above the sticky action bar. */
+.factory-settings-page {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The host plugin page is a block container, so `flex: 1` alone leaves this
+   page at its content height. Only the prompts tab fills the page, because its
+   editor grows into the leftover height; every other tab keeps the natural
+   height of its section and the action bar right after it. */
+.factory-settings-page:has(#factory-dashboard-settings-prompts) {
+  height: 100%;
+}
+.factory-settings-page__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.factory-settings-page__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+.factory-settings-page__hint {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2, 6px);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.7rem;
+  padding: 0 5px;
+}
+.factory-settings-page__identity { display: grid; gap: var(--space-1); min-width: 0; }
+.factory-settings-page__title { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+.factory-settings-page__title:focus { outline: none; }
+.factory-settings-page__title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.factory-settings-page__store {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.factory-settings-page__intro { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.factory-settings-page__nav { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.factory-settings-page__nav button {
+  border: 0;
+  border-radius: var(--radius-2, 6px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+}
+.factory-settings-page__nav button[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The form is the content column: one shrinkable scroll row, then the error
+   and the action bar. It drops the draft card chrome it had inside a dialog. */
+.factory-draft.factory-dashboard-settings {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 0;
+  height: 100%;
+  max-height: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.factory-dashboard-settings > * { min-width: 0; }
+.factory-dashboard-settings :is(fieldset, label, select, input, textarea) { min-width: 0; }
+.factory-dashboard-settings :is(input, select, textarea) { max-width: 100%; }
+.factory-settings-page__scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+}
+.factory-settings-page__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.factory-dashboard-settings__section {
+  container-type: inline-size;
+  min-width: 0;
+}
+.factory-dashboard-settings__section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.factory-dashboard-settings__section-heading h3 { margin: 0; }
+.factory-dashboard-settings__section-heading p { margin: var(--space-1) 0 0; }
+.factory-dashboard-settings__read-only {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  flex: none;
+  padding: 2px 8px;
+}
+.factory-dashboard-settings__unavailable { color: var(--muted); }
+
+.factory-dashboard-settings__badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-style: normal;
+  line-height: 1.4;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+
+/* The prompts panel alone fills the settings scroll area, so the selected
+   editor can use the height above the sticky action bar. The stretch chain
+   continues in the 720px container block below; the other sections keep their
+   natural height. */
+.factory-dashboard-settings__section--prompts {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.factory-prompts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+/* Split the editor and prompt list only when the section has room. */
+@container (min-width: 720px) {
+  .factory-prompts {
+    grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  /* One stretch chain from the section to the editor fieldset. Every flex item
+     keeps its natural height as its base and may shrink to zero only in the
+     grid row, so a short viewport grows the section and scrolls the outer
+     container instead of clipping a control. */
+  .factory-dashboard-settings__section--prompts .factory-prompts {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .factory-dashboard-settings__section--prompts .factory-prompts__editor {
+    min-height: 0;
+  }
+
+  .factory-dashboard-settings__section--prompts
+    .factory-prompts__editor > .factory-settings__card {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .factory-dashboard-settings__section--prompts
+    .factory-prompts__editor > .factory-settings__card > label:has(> textarea) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* The rows attribute stays the minimum: flex-basis auto keeps the intrinsic
+     ten- or eight-row height, and grow takes the leftover space. */
+  .factory-dashboard-settings__section--prompts .factory-prompts__editor textarea {
+    flex: 1 0 auto;
+  }
+}
+
+.factory-prompts__heading {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.factory-prompts__list {
+  display: grid;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  max-height: min(28rem, 55vh);
+  overflow-y: auto;
+  padding: 0;
+}
+
+.factory-prompts__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2, 6px);
+}
+
+.factory-prompts__item > :is(.factory-dashboard-settings__badge, .factory-prompts__delete) {
+  align-self: start;
+  margin: var(--space-1) var(--space-1) 0 0;
+}
+
+.factory-prompts__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-2, 6px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.factory-prompts__row:hover { background: var(--bg-hover); }
+
+.factory-prompts__row[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  color: var(--text-strong);
+}
+
+.factory-prompts__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.factory-prompts__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.factory-prompts__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  overflow: hidden;
+}
+
+.factory-prompts__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.factory-prompts__name,
+.factory-prompts__preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.factory-prompts__name { font-weight: 600; }
+.factory-prompts__preview { color: var(--muted); }
+
+/* Read-only action rows have no badge or delete button. */
+.factory-prompts__row:only-child { grid-column: 1 / -1; }
+
+.factory-prompts__editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.factory-prompts__editor > fieldset { margin: 0; }
+
+.factory-prompts__help,
+.factory-prompts__render-preview {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2, 6px);
+  background: var(--card);
+}
+
+.factory-prompts__help :is(summary, p),
+.factory-prompts__render-preview :is(summary, p) { margin: 0; }
+.factory-prompts__help summary,
+.factory-prompts__render-preview summary { cursor: pointer; font-weight: 600; }
+.factory-prompts__help h4,
+.factory-prompts__render-preview h4 { margin: var(--space-2) 0 0; }
+.factory-prompts__help > details { display: grid; gap: var(--space-2); }
+
+.factory-prompts__examples {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.factory-prompts__examples pre,
+.factory-prompts__render-preview > pre {
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-2, 6px);
+  background: var(--bg);
+  color: var(--text);
+  font: 0.78rem/1.45 var(--font-mono, monospace);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.factory-prompts__schemas { display: grid; gap: var(--space-2); }
+.factory-prompts__schemas details { min-width: 0; }
+.factory-prompts__schemas ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+.factory-prompts__schemas code,
+.factory-prompts__preview-values code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.factory-prompts__preview-values {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+.factory-prompts__preview-values :is(dt, dd) { min-width: 0; margin: 0; }
+.factory-prompts__preview-values dd {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font: 0.78rem/1.45 var(--font-mono, monospace);
+  text-align: right;
+}
+.factory-prompts__preview-values dd[data-state="empty"] { font-style: italic; }
+.factory-prompts__preview-values dd[data-state="unavailable"] { color: var(--danger); }
+
+.factory-prompts__actions,
+.factory-prompts__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Below 900px the rail becomes a horizontal tab strip above the content. */
+@media (max-width: 900px) {
+  .factory-settings-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .factory-settings-page__rail {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  .factory-settings-page__identity { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  .factory-settings-page__intro { grid-column: 1 / -1; }
+  .factory-settings-page__nav { flex-direction: row; overflow-x: auto; padding-bottom: 2px; }
+  .factory-settings-page__nav button { flex: 0 0 auto; }
+}
+
+/* Below 600px the tabs wrap and the content loses its side padding. */
+@media (max-width: 600px) {
+  .factory-delivery-setup { align-items: flex-start; flex-direction: column; }
+  .factory-settings-page__identity { grid-template-columns: minmax(0, 1fr); }
+  .factory-settings-page__nav { flex-wrap: wrap; }
+  /* Every tab stays pointer- and Tab-reachable: wrapping beats an off-screen
+     horizontal overflow at 320-390 CSS px. */
+  .factory-settings-page__nav button { flex: 1 1 auto; }
+  .factory-settings-page__scroll { padding: var(--space-4); }
+  .factory-settings-page__actions { padding: var(--space-3) var(--space-4); }
+}

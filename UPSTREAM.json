@@ -1,0 +1,2322 @@
+{
+  "repository": "https://github.com/openclaw/openclaw",
+  "revision": "113d6243f36094de453622a9e5cbb25da029b83c",
+  "directory": "extensions/workboard",
+  "baseline": {
+    "note": "Commit that vendored the fork. A file with a single commit since the baseline is byte-identical to the transformed upstream; more commits mean a local adaptation that must carry a note.",
+    "commit": "d17d90184ffe04e885d22ca63b06a5d7e57cbdf5"
+  },
+  "transform": {
+    "$comment": "Mechanical rewrite applied to the vendored Workboard source. A re-sync fetches the pinned revision, applies these rules, and only then compares with the local tree. Rules are ordered.",
+    "baselineCommit": "d17d901",
+    "rules": [
+      {
+        "kind": "class-prefix",
+        "from": "wb-",
+        "to": "factory-",
+        "why": "Every Workboard CSS class is namespaced to this plugin so it cannot collide with the host or with a future Workboard."
+      },
+      {
+        "kind": "i18n-namespace",
+        "from": "workboard.",
+        "to": "factory.",
+        "why": "The ported catalog was renamed with the rest of the plugin; there are no workboard.* keys left."
+      },
+      {
+        "kind": "identifier",
+        "from": "Workboard",
+        "to": "Factory",
+        "why": "Ported component and module identifiers. Only prose may still mention Workboard, and the check tolerates that."
+      }
+    ],
+    "expected": {
+      "wbPrefixOccurrences": 0,
+      "workboardI18nKeys": 0
+    }
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "2ef032ad18af883577819139143f7422432382f6288cca7ee8ad73222935c44a",
+      "currentPath": "README.md",
+      "status": "adapted",
+      "commits": 6,
+      "note": "edited locally in 4 commits; last: Rewrite user and operator documentation for the read-only plugin"
+    },
+    {
+      "path": "api.ts",
+      "sha256": "104aa35b4598df3c7dd2d023ba73e659a47534edc8bbd8923dd1a9d608b07736",
+      "currentPath": "api.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "assets/activity.svg",
+      "sha256": "c48bd91ba15d6460172200f92fbb92e9bb563fdc8358bd225ced66ea097c04c2",
+      "currentPath": "assets/activity.svg",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "assets/icon.png",
+      "sha256": "e224f7972d82d490cecc5d7c31a9521b96f3252e87d191afbaf1d368eda24f9a",
+      "currentPath": "assets/icon.png",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Replaced the inherited icon with the Factory illustration supplied by the operator."
+    },
+    {
+      "path": "backup-resources.test.ts",
+      "sha256": "10043b344447f6a25c0f8ebbc31f842948ad1e17fe1af37e4ab79a5971e01c7e",
+      "currentPath": "backup-resources.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "browser/api/gateway.ts",
+      "sha256": "1a800bb6b871e35750c9525de8835c6fb6b089f9bec5a09d217256a67efb27e9",
+      "currentPath": "browser/api/gateway.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/api/types.ts",
+      "sha256": "b45c732a9556ed4fde8b8bd140a5899819428f0142068d5f5863210ae1af30b4",
+      "currentPath": "browser/api/types.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Extended the session row type with OpenClaw's managed worktree { id, branch, repoRoot } record for the Beads board."
+    },
+    {
+      "path": "browser/assets.d.ts",
+      "sha256": "35d26ea66c86da9701e4f4b467913481ffeae910761cea34c775c5dacb7f8eaa",
+      "currentPath": "browser/assets.d.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/catalog.test.ts",
+      "sha256": "9cfdf41a8d7edc91da0d42d840daed3ac89fec414974e6ce8090a49d6f79547f",
+      "currentPath": "browser/catalog.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/catalog.ts",
+      "sha256": "513b26e6e4eeb79be9936eb0b30fcd19580a30e9e7ba64d19a60ef497d4732de",
+      "currentPath": "browser/catalog.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/components/host-components.tsx",
+      "sha256": "35192c5e84e5a373cf7537f5873f938fef74480d0ca6eac4ed7689d81df8a65e",
+      "currentPath": "browser/components/host-components.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/components/icons.tsx",
+      "sha256": "a43434882bfd7664e5329b047b16d38e1923d7280a93c17b98eb1f07a0995b3e",
+      "currentPath": "browser/components/icons.tsx",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: adds a layers icon for the Epic cue (ob-tj6.34)"
+    },
+    {
+      "path": "browser/components/toast.css",
+      "sha256": "cf1109dbabc5ed8e2f8572b91e73c40516829a8c5671baf387b0156523c9805f",
+      "currentPath": "browser/components/toast.css",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: reuses the toast presentation for the floating scheduler notification layer (ob-3i5.86)"
+    },
+    {
+      "path": "browser/components/toast.test.ts",
+      "sha256": "e476905913d8450567f2b0ae8bee65db0dfdf9dd651280a112cbee2e2fd7657d",
+      "currentPath": "browser/components/toast.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/components/toast.tsx",
+      "sha256": "ed4b0b7ee502b42dbb063a88e16da44bff9de57eef043a9e063e4eb57f0baadb",
+      "currentPath": "browser/components/toast.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/components/workboard-board-glyph.tsx",
+      "sha256": "169831588779edecf4e22c78cd8b27e4780bef10f4524badfc136db3998d3f4d",
+      "currentPath": "browser/components/workboard-board-glyph.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/delete-board.tsx",
+      "sha256": "b93b08dd06f9dbe159041a5c69b12b57829efc5495255bb8697fa60e01444d72",
+      "currentPath": "browser/delete-board.tsx",
+      "status": "removed",
+      "commits": 1,
+      "note": "dead Workboard board-deletion action; no importer after the reactivation"
+    },
+    {
+      "path": "browser/host.ts",
+      "sha256": "612bc57fdc554df1ab64e967f4ae8c76ab5c659b1ede0cf6f71b78b0661fb665",
+      "currentPath": "browser/host.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/i18n/.i18n/ar.meta.json",
+      "sha256": "e8b2014ca58fd64668f9e29ab39d71514714da18e7344c80ef01337107c0067e",
+      "currentPath": "browser/i18n/.i18n/ar.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ar.tm.jsonl",
+      "sha256": "f35b91ea01976b9ecc0db09bf691c7e2f164eac1c6b6e95a6e19d6e644ea198c",
+      "currentPath": "browser/i18n/.i18n/ar.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ca.meta.json",
+      "sha256": "0b784f225ab0962e2f8af98e4be2b460a1fac6ac1f3b51e8feb182a9f7d3c35a",
+      "currentPath": "browser/i18n/.i18n/ca.meta.json",
+      "status": "removed",
+      "commits": 1,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ca.tm.jsonl",
+      "sha256": "4ca4a41a09fc62793e5660ba73fd6852f85c7d6bc81e2c0de806e37b802fd1e5",
+      "currentPath": "browser/i18n/.i18n/ca.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/de.meta.json",
+      "sha256": "06036652459719f0abdd7e4faca0314cf65f476e0ad8e6d6dd4050dbb1fb2b7b",
+      "currentPath": "browser/i18n/.i18n/de.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/de.tm.jsonl",
+      "sha256": "11c1db327ea50dd8bcb5514a1526d4a4143f0d8ba4d069c0462b782eb082bf3f",
+      "currentPath": "browser/i18n/.i18n/de.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/es.meta.json",
+      "sha256": "b555cc5f32df04b1eb095ac5f83ffb701bb67f6173d42450225b330242a2fa57",
+      "currentPath": "browser/i18n/.i18n/es.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/es.tm.jsonl",
+      "sha256": "01882e81fe414f8229112baa510f09b9f316d747b6626d71370cfd7de723375e",
+      "currentPath": "browser/i18n/.i18n/es.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/fa.meta.json",
+      "sha256": "b70402a65d0618d582a9fde40dcf72f7af6ddc778596a49e5114a09932f20801",
+      "currentPath": "browser/i18n/.i18n/fa.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/fa.tm.jsonl",
+      "sha256": "00c3d3a1afb0a7fa711e12864dfcb7d01d4971151a183a11694b2e46c4a993f3",
+      "currentPath": "browser/i18n/.i18n/fa.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/fr.meta.json",
+      "sha256": "41fcd061432206eaf5de4b911ca997c1801a7330ac231bdd2015ce96479b1703",
+      "currentPath": "browser/i18n/.i18n/fr.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/fr.tm.jsonl",
+      "sha256": "2570c10a62057278f5d5b16dadd78fa98b965c6ee32286cd0205ba1b2d2b2605",
+      "currentPath": "browser/i18n/.i18n/fr.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/hi.meta.json",
+      "sha256": "54d109c4042958af91135cf55dde4b86aaa8baa92e90ca14c9900ae9a951aad0",
+      "currentPath": "browser/i18n/.i18n/hi.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/hi.tm.jsonl",
+      "sha256": "e4e53d2222c8ca94e3ac127644d48fd7b0fad4a2453641e0b4bcbd8c6e459a69",
+      "currentPath": "browser/i18n/.i18n/hi.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/id.meta.json",
+      "sha256": "32c26a315758678b15d7ca91bfc43c36fe8f98e22a74daf806bafeda6917a566",
+      "currentPath": "browser/i18n/.i18n/id.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/id.tm.jsonl",
+      "sha256": "8f9d1a1c1a524123b31a3f1eac44ba85c42b59632d3d4b9bc2c77864a9cd06c9",
+      "currentPath": "browser/i18n/.i18n/id.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/it.meta.json",
+      "sha256": "fca55e47a86488c0b7ed129f1ae9add7933cb8a466ec18e4162fca54bcd0a01b",
+      "currentPath": "browser/i18n/.i18n/it.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/it.tm.jsonl",
+      "sha256": "1c265cdd6fa0721d95ec9bd3057c48e6c1752a65fe2bc8b81df6ca7546fac3a3",
+      "currentPath": "browser/i18n/.i18n/it.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ja-JP.meta.json",
+      "sha256": "bb101ea83b4cf0bf61487b7b893fa6cd0e605e88bbe973b5691f7f522daaa2e2",
+      "currentPath": "browser/i18n/.i18n/ja-JP.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ja-JP.tm.jsonl",
+      "sha256": "d5b3f758c8a7317324ccd10fe2b9b5fef609d194be142d346f84f7ae277380ad",
+      "currentPath": "browser/i18n/.i18n/ja-JP.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ko.meta.json",
+      "sha256": "dd5a091e9baad3470ca9aa777ddc1457bca20924c236b00013e80f04c258dcdd",
+      "currentPath": "browser/i18n/.i18n/ko.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ko.tm.jsonl",
+      "sha256": "a79f7621c6637b0170d02637f94da4e2c31924153736ef915826c8284bd51403",
+      "currentPath": "browser/i18n/.i18n/ko.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/nl.meta.json",
+      "sha256": "270c31a8d06d4838e9763d47af38f8474767b07168bd32f9f1b17270989df0df",
+      "currentPath": "browser/i18n/.i18n/nl.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/nl.tm.jsonl",
+      "sha256": "e3d8923c36ded58fb23024933fda5a7095938999b69b33d2d049076afaf6a685",
+      "currentPath": "browser/i18n/.i18n/nl.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/pl.meta.json",
+      "sha256": "f200713240e9d1d0a5769c9c70e12d739fb4fb21e15a3a6ebcafff5829f51b1a",
+      "currentPath": "browser/i18n/.i18n/pl.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/pl.tm.jsonl",
+      "sha256": "da0e6384dd0aa0831f77df5b10939351d4e2875e712049a9407011d361a9158c",
+      "currentPath": "browser/i18n/.i18n/pl.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/pt-BR.meta.json",
+      "sha256": "1454f85ed722732e73c087cb51923f62f173023ffcbe611055879ddafdf58915",
+      "currentPath": "browser/i18n/.i18n/pt-BR.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/pt-BR.tm.jsonl",
+      "sha256": "601f0f8a3c9383ff4a595dd9aa80be4d7f04d10843a20464a949baeb56c54a0c",
+      "currentPath": "browser/i18n/.i18n/pt-BR.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ru.meta.json",
+      "sha256": "7d76fae9785e08b5a4fa135929b6869f82689832402bda4ceacd53468b000d79",
+      "currentPath": "browser/i18n/.i18n/ru.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/ru.tm.jsonl",
+      "sha256": "0bdc936642137a34b90c7b04f89853545e1a1acdce55f8c8694894fb07c71a08",
+      "currentPath": "browser/i18n/.i18n/ru.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/sv.meta.json",
+      "sha256": "f457dff872993f47d22895f9de5c6e9e3d458f940886dc2d9207cfffdfd16a00",
+      "currentPath": "browser/i18n/.i18n/sv.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/sv.tm.jsonl",
+      "sha256": "40382b4ce553c524ac66559ec8874d6adcb40ea98d1d15a30f894e0cbbafea55",
+      "currentPath": "browser/i18n/.i18n/sv.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/th.meta.json",
+      "sha256": "ba8edd5b8dc40a598e5392c4e719ef824c26d9d01c8839844ad8eb898f9d3125",
+      "currentPath": "browser/i18n/.i18n/th.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/th.tm.jsonl",
+      "sha256": "1fe34fd41797b308caf29437b27b6c9a9b82ea3b5a77a6826bf29880e58af325",
+      "currentPath": "browser/i18n/.i18n/th.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/tr.meta.json",
+      "sha256": "a3ba77809fd18313229611388658861c2f750a0e4479902a19debd780dcb8e16",
+      "currentPath": "browser/i18n/.i18n/tr.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/tr.tm.jsonl",
+      "sha256": "65c0d38bddeefe2bf3568e4171ab525a37ca1480a19c25d30314e19c77afa9e4",
+      "currentPath": "browser/i18n/.i18n/tr.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/uk.meta.json",
+      "sha256": "d1fe5bbd8ce5bb758f1f69b94ee27b56c781e095a8fbb640eb326a9cdba7eee7",
+      "currentPath": "browser/i18n/.i18n/uk.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/uk.tm.jsonl",
+      "sha256": "a5cbebd692e3f42eba533354032ba89d2ff9c659efd9976a62a50aa53fe9ae31",
+      "currentPath": "browser/i18n/.i18n/uk.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/vi.meta.json",
+      "sha256": "420ed76737269f0de776111a8f69809b8eed152a7c43ac58421f9201c5bf26f0",
+      "currentPath": "browser/i18n/.i18n/vi.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/vi.tm.jsonl",
+      "sha256": "2f6e72ef4bccf77a6912dbdab3e8719c81328e553c0266b36b1f6fbb4666b5e5",
+      "currentPath": "browser/i18n/.i18n/vi.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/zh-CN.meta.json",
+      "sha256": "2e0937e5b6e85af658b8b6baf6ea565e7b7a2c18dbb77c42a30d2d708e3d69ec",
+      "currentPath": "browser/i18n/.i18n/zh-CN.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/zh-CN.tm.jsonl",
+      "sha256": "6942d6fb6aa0938bfd595bd1258bb3a36f16c1207c0f1c52e296cf71856fbff7",
+      "currentPath": "browser/i18n/.i18n/zh-CN.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/zh-TW.meta.json",
+      "sha256": "a2306c82d0c3931692f9feb94779b7559d117cd5112adbae7c953dc0036c1f97",
+      "currentPath": "browser/i18n/.i18n/zh-TW.meta.json",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/.i18n/zh-TW.tm.jsonl",
+      "sha256": "9da68506fe7c0ce53701401f8bcaee29d71e071a323e39e5c3d9fff914428165",
+      "currentPath": "browser/i18n/.i18n/zh-TW.tm.jsonl",
+      "status": "removed",
+      "commits": 2,
+      "note": "generated Locale Refresh cache; intentionally local and ignored, with authored translations kept in browser/i18n/locales/translated.json"
+    },
+    {
+      "path": "browser/i18n/README.md",
+      "sha256": "b93ecb2f19dd89ceda39ff7c8bc8374d132f7f62c51b0c946d2a1dd8980571ce",
+      "currentPath": "browser/i18n/README.md",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/i18n/index.test.ts",
+      "sha256": "d2299c67a44d411232f27548ac3d37302071dbfcbb6e98ce364e62a15d16d50d",
+      "currentPath": "browser/i18n/index.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Adds coverage for localized session-cleanup copy and English fallback (c80870f)."
+    },
+    {
+      "path": "browser/i18n/index.ts",
+      "sha256": "aed3a1e19824b92845936102d0bfaa0889a5759e0a621d7b6722ef060a0fed95",
+      "currentPath": "browser/i18n/index.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/i18n/locales/en.ts",
+      "sha256": "2b1109f6b5aa3268b7ae86d3019dad6f3e67eb178d40b33f823189280d1ef3ff",
+      "currentPath": "browser/i18n/locales/en.ts",
+      "status": "adapted",
+      "commits": 11,
+      "note": "bead: status labels are the seven native ones"
+    },
+    {
+      "path": "browser/i18n/locales/translated.json",
+      "sha256": "5bfa4aa88afcc1c008244a8d92455d69e9628f88686b879098399dbf8d22f5bf",
+      "currentPath": "browser/i18n/locales/translated.json",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: adds the toolbar one-word labels (Nuevo, Ejecutar, Pausar, Refrescar, Limpiar) for ob-3i5.36"
+    },
+    {
+      "path": "browser/i18n/locales.ts",
+      "sha256": "a9e52c34d7ae2acca34c2504836dd9b966bee108410518cd7daece24fb521e82",
+      "currentPath": "browser/i18n/locales.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/index.lazy.test.ts",
+      "sha256": "bdfca7b2653c26aa305d191507bc8034047965fc87b28523ac898a2e00889fe1",
+      "currentPath": "browser/index.lazy.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/index.test.ts",
+      "sha256": "e4c24f59c4e815c37ade1a88dae24f8d13f6112e16208d8552f5d309ae65faca",
+      "currentPath": "browser/index.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/index.ts",
+      "sha256": "dbe5a3f87da40904c4cb8239338fd3d42f90e4cd8ed5e2954fad23f74fc90332",
+      "currentPath": "browser/index.ts",
+      "status": "adapted",
+      "commits": 5,
+      "note": "edited locally in 4 commits; last: Gate the column plus on real creation support"
+    },
+    {
+      "path": "browser/jsx.d.ts",
+      "sha256": "0e8c0ce20535e26fc5a4020f916052f3c3db50d65456c404a3405c6262fa0486",
+      "currentPath": "browser/jsx.d.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/lib/agents/display.ts",
+      "sha256": "11b33ae75d95745f9a801ad963a888cdf72f69c499b197587e011200ce5d5b57",
+      "currentPath": "browser/lib/agents/display.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/lib/element-refs.ts",
+      "sha256": "88d9ff392cc8454d363d6817e08a56381c7d98e7910fc0b8621a618782d879eb",
+      "currentPath": "browser/lib/element-refs.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/lib/format-error.ts",
+      "sha256": "f27c3fd20595253d57e63612b9593191fd807eec28b99c492dffbee3db531742",
+      "currentPath": "browser/lib/format-error.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/lib/format.ts",
+      "sha256": "dccac5569863a3183c7d5288ace462d28b961712308cdc3913c412178b1969c0",
+      "currentPath": "browser/lib/format.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/lib/listener.ts",
+      "sha256": "dd9e35232298b7a61eab430ab8ae25272e582eeec7dee51ec305f3acf53a041b",
+      "currentPath": "browser/lib/listener.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/lib/workboard/board-filter.ts",
+      "sha256": "4c9672b3c54a7c2bda3e150227e3599be54274d94c9a249dd71f294328902a6d",
+      "currentPath": "browser/lib/workboard/board-filter.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/board-presentation.ts",
+      "sha256": "25791cfaed5ea6a2bc0671901275ddd6a38d538da256826493078722b6af7c97",
+      "currentPath": "browser/lib/workboard/board-presentation.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/capability.ts",
+      "sha256": "c913fcbd111906c4a33f7a309ee4285adbce5323166e4af991f07f5b681902f8",
+      "currentPath": "browser/lib/workboard/capability.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/card-alerts.test.ts",
+      "sha256": "d396cea58dd17a4c4483b87e468417e7f2c5d460756cbdb0f549a955c4d898d7",
+      "currentPath": "browser/lib/workboard/card-alerts.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/card-alerts.ts",
+      "sha256": "e0666971f7e11c564f75d6c59943b5f2492e098a08d712141d29374cfb836e61",
+      "currentPath": "browser/lib/workboard/card-alerts.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/card-state.ts",
+      "sha256": "5970cfcb594e8b4083b351fa857157f14adecf4d318333154066a5370cd57e67",
+      "currentPath": "browser/lib/workboard/card-state.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: default status open, comparisons use closed; planBeadsCardDrop removed because beads has no manual ordering (ob-tj6.26)"
+    },
+    {
+      "path": "browser/lib/workboard/change-payload.ts",
+      "sha256": "d5d7ec0f138e9d260165a9f1d369c3a758c6ffc77a096294749ec2d5c678bd41",
+      "currentPath": "browser/lib/workboard/change-payload.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/derived.ts",
+      "sha256": "49630b551bb81daa68ce5dcb8bdab2d815b4317c08df975294082efba50a6b52",
+      "currentPath": "browser/lib/workboard/derived.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: closed instead of done"
+    },
+    {
+      "path": "browser/lib/workboard/execution.test.ts",
+      "sha256": "1639649e0a0c61d2d847236e2a6a722ba3333de450abd9a2d681af1c1947cc24",
+      "currentPath": "browser/lib/workboard/execution.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/lib/workboard/execution.ts",
+      "sha256": "05561c919ba0e89912e0839ab0aa1569d5de2b2f109e1162bdd29ef78561f86f",
+      "currentPath": "browser/lib/workboard/execution.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: manual unschedule returns to open"
+    },
+    {
+      "path": "browser/lib/workboard/index.test.ts",
+      "sha256": "2ff62de381ec144add1b575c5284e300d75072961d25aacb4bfd9147f88b3daa",
+      "currentPath": "browser/lib/workboard/index.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/lifecycle.test.ts",
+      "sha256": "058d46a89c8102a4fb138665e55fdb90c396e42531d1d8f4bffa235d130269bb",
+      "currentPath": "browser/lib/workboard/lifecycle.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/lib/workboard/lifecycle.ts",
+      "sha256": "6096b83b3fb35f9cf6e1cf04c039ec88cf594a09abec31e2e9ac9229c869f619",
+      "currentPath": "browser/lib/workboard/lifecycle.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Resolve exact session keys and scope bead-discovered focused-session data to its owning card; unrelated cards remain unlinked."
+    },
+    {
+      "path": "browser/lib/workboard/live-refresh.test.ts",
+      "sha256": "f41eb1ac5c2e4e004978d9f5d2622e518ad7a56c277262ca66d219f7a4ea35de",
+      "currentPath": "browser/lib/workboard/live-refresh.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/live-refresh.ts",
+      "sha256": "dbd9d78a29f5594815b64990ca1c6529792b57786cbf8c0b23dce180749b1504",
+      "currentPath": "browser/lib/workboard/live-refresh.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/loading.ts",
+      "sha256": "b363223269f96f08e5bfda62101a5a07716e7c439b0eb032b353370b9f1961a7",
+      "currentPath": "browser/lib/workboard/loading.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: the read payload carries workspaceId into state so the saved view can be scoped per workspace (ob-3i5.24)"
+    },
+    {
+      "path": "browser/lib/workboard/metadata-normalization.test.ts",
+      "sha256": "6ab900b17cf95dc18571b72c2a248db1c8bbd5ecaf97d418f46c350d12521b8f",
+      "currentPath": "browser/lib/workboard/metadata-normalization.test.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "Locally adapted for integrated Factory UI and regression-test behavior; preserve the fork adaptation when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/mutations.ts",
+      "sha256": "c2f412c267e10f723068e7ef1a77706487b9465dc565b5ec698c60be01d7f61c",
+      "currentPath": "browser/lib/workboard/mutations.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: a card move writes only the status; the ported position planning and its position-update branch are removed because beads has no manual ordering (ob-tj6.26)"
+    },
+    {
+      "path": "browser/lib/workboard/normalization-utils.ts",
+      "sha256": "066b37050cdab4c41e8408b85a5468191da94bee0b9b05b78795e54c03bd2240",
+      "currentPath": "browser/lib/workboard/normalization-utils.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/lib/workboard/normalization.ts",
+      "sha256": "6a8521893ab3439ab3e2e9c64e526824b8de7c4fff05a5662410a297e5e628af",
+      "currentPath": "browser/lib/workboard/normalization.ts",
+      "status": "adapted",
+      "commits": 4,
+      "note": "bead: invalid status falls back to open"
+    },
+    {
+      "path": "browser/lib/workboard/runtime.ts",
+      "sha256": "e0c5ffe2249c673c12968aabf4bd61732f1c8704d9544f20c75085e5ea495e7c",
+      "currentPath": "browser/lib/workboard/runtime.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: the drawer can hold a card the current snapshot does not carry (detailFallbackCard), so a linked child never dead-ends (ob-tj6.28)"
+    },
+    {
+      "path": "browser/lib/workboard/session-links.test.ts",
+      "sha256": "d8eb84f428f1381d3e2dd4d4a4b1c54a09a45ef1fe03ee3d5b570f8786c763a8",
+      "currentPath": "browser/lib/workboard/session-links.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/session-links.ts",
+      "sha256": "8decd745f754db18694d0fca322a5f12743cff5a4e832a669875db0509ec057b",
+      "currentPath": "browser/lib/workboard/session-links.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/session-resolution.ts",
+      "sha256": "8a2a3508756266ac6405f7b00787eb5fb9ff32428ea3a4903ca7beaf531a6718",
+      "currentPath": "browser/lib/workboard/session-resolution.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Resolve sessions by workspace and bead identity without a legacy key, retain that identity on positive resolutions, and keep partial listings unknown."
+    },
+    {
+      "path": "browser/lib/workboard/session-state.ts",
+      "sha256": "7068f108c9dab5d7f840489cb4b4a846769f3a219b48480d89c685d4a6cf6633",
+      "currentPath": "browser/lib/workboard/session-state.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/lib/workboard/test/index-helpers.ts",
+      "sha256": "e988826265e903d87f197330d99eb9311e581d27f0ee929cefe970c70378bb46",
+      "currentPath": "browser/lib/workboard/test/index-helpers.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/lib/workboard/types.ts",
+      "sha256": "e7d84e1d34ba22a0cbc8f4a57fb969402ed34c7b6160f770b7244f54fa44cec0",
+      "currentPath": "browser/lib/workboard/types.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits"
+    },
+    {
+      "path": "browser/pages/workboard/agent-filter.test.ts",
+      "sha256": "4bf459623b164f50a1d7e1669a9e5ded2a83860888a4014619e6a33be6975565",
+      "currentPath": "browser/pages/workboard/agent-filter.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: covers cardAgentLabel naming the persisted holder, an unknown id printing itself, and an unassigned bead saying Unassigned (ob-3i5.66)"
+    },
+    {
+      "path": "browser/pages/workboard/agent-filter.ts",
+      "sha256": "6afc115a15866a8cca3317fa6a682d00ff995e49455acceb0a9fdb05d3955319",
+      "currentPath": "browser/pages/workboard/agent-filter.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: cardAgentLabel names the holder the store persisted and prints Unassigned instead of falling back to the default agent (ob-3i5.66)"
+    },
+    {
+      "path": "browser/pages/workboard/board-filter.test.ts",
+      "sha256": "5454f059f40c22b328f9a8096b2ff796867c56fb1a11f9dbeed161354ea4cc53",
+      "currentPath": "browser/pages/workboard/board-filter.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/board-filter.ts",
+      "sha256": "04696bd625c50a64abd3201c835a8023126ccfa60a8415bc729291ff6a8031e5",
+      "currentPath": "browser/pages/workboard/board-filter.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/lazy-page.test.ts",
+      "sha256": "012b5bd2d5897d868d01594d35ff4865152cb5f6c3df35b531a697e24cb927bd",
+      "currentPath": "browser/pages/workboard/lazy-page.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Dismiss the sidebar overlay when the plugin page opens"
+    },
+    {
+      "path": "browser/pages/workboard/lazy-page.ts",
+      "sha256": "f354d73dba58b008d9b0b69d726616c80053776946d67d2bf93908d35378ce17",
+      "currentPath": "browser/pages/workboard/lazy-page.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Dismiss the sidebar overlay when the plugin page opens"
+    },
+    {
+      "path": "browser/pages/workboard/page-target.ts",
+      "sha256": "dce678c9770abcf7b73809db359f9ebd591c33b3a8478473f1d027afcea80be7",
+      "currentPath": "browser/pages/workboard/page-target.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: adds the basePath-aware settings editor link for the header shortcut (ob-3i5.116)"
+    },
+    {
+      "path": "browser/pages/workboard/sessions-board-controller.ts",
+      "sha256": "efd364f6ea8fe1a1bfe109af70b5b869d64240e11bcc69ed04880d5b9134b117",
+      "currentPath": "browser/pages/workboard/sessions-board-controller.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "sessions board is not mounted; no importer"
+    },
+    {
+      "path": "browser/pages/workboard/view-actions.test.ts",
+      "sha256": "f3e7373b4e9a64d3f40874558334c03b2ebebc30436bbe6fe106bf015ba7196c",
+      "currentPath": "browser/pages/workboard/view-actions.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-automation.tsx",
+      "sha256": "7e69d31e5b8d1b63fe3a17cc18c8639679d9aed75d0a08b294b2882298583211",
+      "currentPath": "browser/pages/workboard/view-automation.tsx",
+      "status": "removed",
+      "commits": 1,
+      "note": "board automation removed from the drawer; no importer"
+    },
+    {
+      "path": "browser/pages/workboard/view-board-modal.tsx",
+      "sha256": "6a0456840c958442675367ef88ac7ff6bd9c27da0da43ee3377ede1932b56ed3",
+      "currentPath": "browser/pages/workboard/view-board-modal.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-card-actions.test.ts",
+      "sha256": "41df6aad37b3a8ef93be05ad709e88d3ddb55f65966ba81993f6b5bb4cd0ff44",
+      "currentPath": "browser/pages/workboard/view-card-actions.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-actions.tsx",
+      "sha256": "aa7281f863dcabafee810fbe5e8b61fa4658e4bf376b58a5790d36268dca802c",
+      "currentPath": "browser/pages/workboard/view-card-actions.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Adds shared board/detail Start admission checks and controls, discovers bead-linked sessions for Open, and supports detail-header action routing (bf9b24cc4a88e57934b512eed1cabfae709c52ac)."
+    },
+    {
+      "path": "browser/pages/workboard/view-card-content.test.ts",
+      "sha256": "5946ba5548ef23ea4a29a4c674a7e444696288fa58107c7b8b0054af2cd235b0",
+      "currentPath": "browser/pages/workboard/view-card-content.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Show native bead counts and the real assignee on cards"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-content.tsx",
+      "sha256": "e3f4c4accec92c704099af7080e4f617ebcafb4939b4ffd92ef8e6142d0d9237",
+      "currentPath": "browser/pages/workboard/view-card-content.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Show native bead counts and the real assignee on cards"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-detail-records.tsx",
+      "sha256": "e061bde59df427a21985808949fdc307b4655da0adeae60b9bfffa71cf77f879",
+      "currentPath": "browser/pages/workboard/view-card-detail-records.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Details always renders so it can host native notes; technical metadata stays conditional (ob-3i5.69)."
+    },
+    {
+      "path": "browser/pages/workboard/view-card-details.tsx",
+      "sha256": "3c89cf86428bc6067ce61e6dbb9e1aff56c1ba54f31b05da584de12859e2bcf8",
+      "currentPath": "browser/pages/workboard/view-card-details.tsx",
+      "status": "adapted",
+      "commits": 9,
+      "note": "edited locally in 2 commits; last: Show the native bead fields in the ported drawer"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-menu.test.ts",
+      "sha256": "9f06ec28ded14279bbe31555a87ef7353df91c5497b1ffd98a5b3e653e761513",
+      "currentPath": "browser/pages/workboard/view-card-menu.test.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: submenu lists are dynamic per card, so the identity assertion covers the menu controls, not the lists (ob-3i5.35)"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-menu.tsx",
+      "sha256": "693dc0fafcf6638e5174e9bfc283d189817ce2098ba53ec175a4053109a7f7bb",
+      "currentPath": "browser/pages/workboard/view-card-menu.tsx",
+      "status": "adapted",
+      "commits": 3,
+      "note": "edited locally in 3 commits"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-modal.tsx",
+      "sha256": "0d6ddc1d433f787fc24d5c10dddfbbdfc834ddac0aeda8ecc9109c8cbe8c63cc",
+      "currentPath": "browser/pages/workboard/view-card-modal.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: draft defaults to open"
+    },
+    {
+      "path": "browser/pages/workboard/view-card-session-heading.tsx",
+      "sha256": "ee28815b2a06d7045b50c4b4594dd86c51f5744eb5b3553497a14d0d8d9fae42",
+      "currentPath": "browser/pages/workboard/view-card-session-heading.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-card-time.test.ts",
+      "sha256": "d4ca5fe7e8289ef074cf6623c41034f2d0d9c303ae990df35dddeadabcf5974f",
+      "currentPath": "browser/pages/workboard/view-card-time.test.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/pages/workboard/view-card-time.tsx",
+      "sha256": "e8b0d6d0fc53cb8b095427564dfcb7af04219de8979230af5a5bcd676afb456a",
+      "currentPath": "browser/pages/workboard/view-card-time.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/pages/workboard/view-card.tsx",
+      "sha256": "2c39ce34fbf13121c90796ea1a5ffeac19410c9ae7ceb4023dab415360e88f82",
+      "currentPath": "browser/pages/workboard/view-card.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: the action menu trigger renders for every card, not only writable ones (ob-k84 follow-up)"
+    },
+    {
+      "path": "browser/pages/workboard/view-column-window.test.ts",
+      "sha256": "117ddbbe981f7ca6a34b3cf0ed4d3a9190a1115bf39a31b0c371cfc6de2eb6ef",
+      "currentPath": "browser/pages/workboard/view-column-window.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-column-window.ts",
+      "sha256": "9988be08c688f54fbc0b5d38800761a5ac2f17c8826937513baa79c870c54626",
+      "currentPath": "browser/pages/workboard/view-column-window.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-column.tsx",
+      "sha256": "acb3db21a2dc735bde7dae85b9993648b62be7c7a42aa8cb990a62897ce4c6e1",
+      "currentPath": "browser/pages/workboard/view-column.tsx",
+      "status": "adapted",
+      "commits": 3,
+      "note": "bead: column plus requires canCreate"
+    },
+    {
+      "path": "browser/pages/workboard/view-details.test.ts",
+      "sha256": "915a1a259e4b395c2736f05249006a0b47fe396de79fd5749180b722f5342871",
+      "currentPath": "browser/pages/workboard/view-details.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for integrated Factory UI and regression-test behavior; preserve the fork adaptation when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-draft-choices.tsx",
+      "sha256": "debab62d4ff20dcccf5fca2a34973f58fa3e800e32147ef7f41b637493df2c18",
+      "currentPath": "browser/pages/workboard/view-draft-choices.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-editors.test.ts",
+      "sha256": "89ed8dd6e5150094fc0f7a6c1c8d2f8a1dc3082ddec2d3790cc0d825f36a3c12",
+      "currentPath": "browser/pages/workboard/view-editors.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: adds coverage for editable descriptions in the tabbed card editor (ob-3i5.44)"
+    },
+    {
+      "path": "browser/pages/workboard/view-filter-controls.tsx",
+      "sha256": "c2d4dd04a56721a9c6892c13072e6bfa70d98284e780bd96f4d0397ca354859b",
+      "currentPath": "browser/pages/workboard/view-filter-controls.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Adds a personal epic-colors display switch that updates view state immediately."
+    },
+    {
+      "path": "browser/pages/workboard/view-filters.test.ts",
+      "sha256": "226f48b8b27efdc5208857203cf68dfaf571f5a80adb6933c5a118c5162b0064",
+      "currentPath": "browser/pages/workboard/view-filters.test.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: the creation flow goes through the create menu from ob-3i5.23"
+    },
+    {
+      "path": "browser/pages/workboard/view-helpers.test.ts",
+      "sha256": "18cb726418b77bec90f843faffe083af85a415a68c4fb74d26dd28eb636ebde4",
+      "currentPath": "browser/pages/workboard/view-helpers.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-helpers.tsx",
+      "sha256": "c2815bee66b840b3075b1cf7bbf21f2538041c948ee298deaf894e1cafd9e32e",
+      "currentPath": "browser/pages/workboard/view-helpers.tsx",
+      "status": "adapted",
+      "commits": 4,
+      "note": "bead: canCreate gate and in_progress comparison"
+    },
+    {
+      "path": "browser/pages/workboard/view-inline-properties.tsx",
+      "sha256": "f63dcc6c6675d9a68c7130a9b98b0b4507d41e4641b170fc8aed888dab50f309",
+      "currentPath": "browser/pages/workboard/view-inline-properties.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Notes editor is append-only: empty draft, stored notes shown separately, note-specific labels (ob-3i5.69)."
+    },
+    {
+      "path": "browser/pages/workboard/view-input-value.ts",
+      "sha256": "b348b87c2f439051290fd85e0ac59c07b7f17b1eb7a521039eca651138e6fd9b",
+      "currentPath": "browser/pages/workboard/view-input-value.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/pages/workboard/view-popover.test.ts",
+      "sha256": "3ad8647ddb146197e813b8704c7d0a3d133e1d96fea95209851fa7f1cef33b4c",
+      "currentPath": "browser/pages/workboard/view-popover.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/pages/workboard/view-popover.ts",
+      "sha256": "f560c50b63b0c42d883f0c857ddc83f6af84dba33d63d23a118e19d5136925ea",
+      "currentPath": "browser/pages/workboard/view-popover.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: a nested control marked keep-open does not dismiss the menu that hosts it (ob-3i5.28)"
+    },
+    {
+      "path": "browser/pages/workboard/view-resource-lifetime.test.ts",
+      "sha256": "286d9fc1fdb03890e9eeea83be92734ea868db4412ad731abda122bcafc41025",
+      "currentPath": "browser/pages/workboard/view-resource-lifetime.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/pages/workboard/view-scroll-fade.ts",
+      "sha256": "30a2e8b94c00c3934a34599799393a3fa099ec7a713aa1d56f571ce4cedac5c7",
+      "currentPath": "browser/pages/workboard/view-scroll-fade.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/pages/workboard/view-search.tsx",
+      "sha256": "5fd1d0c476557c7645c934483e63f93f2f3db85183e72859dec5b034b15e72db",
+      "currentPath": "browser/pages/workboard/view-search.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-selection.tsx",
+      "sha256": "05cc26bdf2173447e8588842eedefd37c7e5bdcb4e3895c015172fc1d7f3ff20",
+      "currentPath": "browser/pages/workboard/view-selection.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Bulk move, archive and delete confirm descendant scope; bulk assignment keeps epic cascading explicitly disabled."
+    },
+    {
+      "path": "browser/pages/workboard/view-session-status.tsx",
+      "sha256": "d9c9c4a02e9acac48bedb4031b1cdf4c840f154b7f7cd99ba02559741572767e",
+      "currentPath": "browser/pages/workboard/view-session-status.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view-sessions-board.tsx",
+      "sha256": "e77d2f9647330a30bb343ace74b27e03f291c6d36e9d520cb5bca50f4343dceb",
+      "currentPath": "browser/pages/workboard/view-sessions-board.tsx",
+      "status": "removed",
+      "commits": 1,
+      "note": "sessions board is not mounted; no importer"
+    },
+    {
+      "path": "browser/pages/workboard/view.test-support.ts",
+      "sha256": "37f0f7e64915539639a58fbec512a953085c3193b865dd5bb093f770e5b621bf",
+      "currentPath": "browser/pages/workboard/view.test-support.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/pages/workboard/view.tsx",
+      "sha256": "e4e4f3d81bfee5a37fccff13f40799a588e5d6a0d37b777def42647d523ec85c",
+      "currentPath": "browser/pages/workboard/view.tsx",
+      "status": "adapted",
+      "commits": 3,
+      "note": "bead: closed instead of done"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-page-automation.test.ts",
+      "sha256": "5c6d6b54af7d4a8b5a72c09ef343b9ed822e9a390fa7264d356e86026d51b550",
+      "currentPath": "browser/pages/workboard/workboard-page-automation.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "suite for board automation removed from the drawer; deleted with it"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-page-selection.test.ts",
+      "sha256": "53ea7c5fa0d728f89be7e7b6088ba8f73350f27843fe71e6537c748e33e9eaab",
+      "currentPath": "browser/pages/workboard/workboard-page-selection.test.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: selection is filtered by the bead-local assignee filter, not the Gateway agent scope (ob-9tz)"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-page-sessions.test.ts",
+      "sha256": "5d2d6c330c0d41b5787dab5b9f6ae18c1a2b183de61b1a182fbd0355adaf8e21",
+      "currentPath": "browser/pages/workboard/workboard-page-sessions.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "suite for the sessions board this plugin does not mount; deleted with its component"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-page.test-support.ts",
+      "sha256": "0ba4788683c971ead7fcad39c3541fef84cd799bade7a8999a2bf85348c2054b",
+      "currentPath": "browser/pages/workboard/workboard-page.test-support.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: mountPage forwards page options so the store-switcher tests can inject the store port (ob-gqo.4)"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-page.test.ts",
+      "sha256": "99a6d579e13a1e44d6a8e2d252fef54d18e7c253701b8d74de0255e460d380df",
+      "currentPath": "browser/pages/workboard/workboard-page.test.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: the board opener is reached through the creation menu from ob-3i5.23"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-page.tsx",
+      "sha256": "ba8e80911ec9ea1600bac3a7e3fed9a825a645a061acf9bf0d96e60a6c3e2711",
+      "currentPath": "browser/pages/workboard/workboard-page.tsx",
+      "status": "adapted",
+      "commits": 7,
+      "note": "edited locally in 5 commits; last: Gate the column plus on real creation support"
+    },
+    {
+      "path": "browser/pages/workboard/workboard-select.ts",
+      "sha256": "6e9ee470401e7c18184c864038492d850fbbaf3132802f19cded9f0361e6c5d9",
+      "currentPath": "browser/pages/workboard/workboard-select.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/session-accessory.test.ts",
+      "sha256": "d445483dcb456da088464b549c1fa6e779ead332c0a46e2cc03182ecf13b9563",
+      "currentPath": "browser/session-accessory.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/session-accessory.tsx",
+      "sha256": "33a46385e26c0889014007f7bb5458bf7710b803424603c4851d1425e919259c",
+      "currentPath": "browser/session-accessory.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/styles/session-chip.css",
+      "sha256": "45fe9591d9891f8343e77309478f2ecf0417c482dbfac1f75f5630315539e9ad",
+      "currentPath": "browser/styles/session-chip.css",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/styles/sessions-board.css",
+      "sha256": "e3d2571bb966b33e98cd0b719d065c93eec8d35c1ad3b9d2ab442ad533467198",
+      "currentPath": "browser/styles/sessions-board.css",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/styles/widgets.css",
+      "sha256": "e86d2bfc7441f7dc5ac3ac891d465f95c2b78972b24e6ba5382750b1cfa735c1",
+      "currentPath": "browser/styles/widgets.css",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 1 commit; last: Rename Control UI implementation to Factory"
+    },
+    {
+      "path": "browser/styles/workboard.css",
+      "sha256": "266091acd4267c95eb8416a05dbe398acb14a5d608008b788943136f5d3c60e0",
+      "currentPath": "browser/styles/workboard.css",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: one accent per native status, inherited workflow accents removed, labels panel uses native names (ob-tj6.16)"
+    },
+    {
+      "path": "browser/test/dom-host.ts",
+      "sha256": "a11ae68e9691360d654a11bfc5632238f717f3d4e6d8078837ba589eb5be619d",
+      "currentPath": "browser/test/dom-host.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/test/dom.setup.ts",
+      "sha256": "85313952cd5c113d847d207368a9cefcc5286f2d8fe680cb78a2572ae7f303f0",
+      "currentPath": "browser/test/dom.setup.ts",
+      "status": "adapted",
+      "commits": 1,
+      "note": "bead: clears local storage between tests so the saved board view (ob-3i5.24) does not leak across tests"
+    },
+    {
+      "path": "browser/test/host.setup.ts",
+      "sha256": "1fec42efd32b3c7d23cb912caa421bd2a92d9ccbe9881f221374a03e3b247364",
+      "currentPath": "browser/test/host.setup.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/test/host.ts",
+      "sha256": "45b28424e66bb395e53ddebfc1d50deccd9d21d3d927c9e7a801247bc4b3b235",
+      "currentPath": "browser/test/host.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/test/settle.ts",
+      "sha256": "71f96436028af42305f26411ce252f7c15f7e6c5f05203cf017bc87c1ffd1447",
+      "currentPath": "browser/test/settle.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/test/wait-for.ts",
+      "sha256": "930782996b54151108b3a412c80badcbf99522574ee5a13967a0c5ab17956cad",
+      "currentPath": "browser/test/wait-for.ts",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/tsconfig.json",
+      "sha256": "5ea9a4324bbbd4c2277eb2a52828621f2dc5e495bf27857a1a2f22b5e33436da",
+      "currentPath": "browser/tsconfig.json",
+      "status": "transformed",
+      "commits": 1
+    },
+    {
+      "path": "browser/widgets/render.tsx",
+      "sha256": "e0df0cc76409d582d13bcd6faac0a7aa6a5fce37e9d163d5361cbbfecebe959a",
+      "currentPath": "browser/widgets/render.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "bead: top cards are open or in_progress"
+    },
+    {
+      "path": "browser/widgets/runtime.test.ts",
+      "sha256": "2580a05052368048d593f2ae208cbe16b3aa1dd52d4865e55c25c5aae696b6a5",
+      "currentPath": "browser/widgets/runtime.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "edited locally in 2 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "browser/widgets/runtime.ts",
+      "sha256": "5e4c9a40b8e4b7f4a632ea89ffa238b25b05e58cb33cf1432c2c2bd238158795",
+      "currentPath": "browser/widgets/runtime.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/widgets.test.ts",
+      "sha256": "5a61508a2b03de9976388960b812cbe302a3319117f4f217972f80074efcc865",
+      "currentPath": "browser/widgets.test.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "browser/widgets.tsx",
+      "sha256": "1bb3f813200d743de4f699a7b3fe305c690ab3450f63f1b0500256774165901b",
+      "currentPath": "browser/widgets.tsx",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "database-port-api.ts",
+      "sha256": "ac4fd91a88a45efb6da76023c6d3c38ac6b0f1f78303047dd191dea7d36ee720",
+      "currentPath": "database-port-api.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "doctor-contract-api.test.ts",
+      "sha256": "2e7f987c92603c80f272e258481be635ca6e38291b1ae0fb4a3b5be2787360a8",
+      "currentPath": "doctor-contract-api.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "doctor-contract-api.ts",
+      "sha256": "ddd7d723fe714b6d83fb3fad4d61503277a19a0c7f15bdc780f74efc67e35c52",
+      "currentPath": "doctor-contract-api.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "index.lifecycle.test.ts",
+      "sha256": "6166ea4e2707b661d7de7306d93f8bf2e19ceed46f6c7b2dfd37d144a303d8d8",
+      "currentPath": "index.lifecycle.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "index.test.ts",
+      "sha256": "3515aa187efb5478bf43632d60a536783500320a6f7f35ab6827894856873842",
+      "currentPath": "index.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "index.ts",
+      "sha256": "4fe05eb54ad496462b76ed6d9741951a6fae2747c9864480a17161e417e31c77",
+      "currentPath": "index.ts",
+      "status": "adapted",
+      "commits": 2,
+      "note": "Locally adapted for the Factory rename; preserve these namespace, identity, and terminology changes when syncing upstream."
+    },
+    {
+      "path": "openclaw.plugin.json",
+      "sha256": "ae4bb05b35f8801bf247193c86364b27aa1ff4cc68a1198cd2440864fdf68d78",
+      "currentPath": "openclaw.plugin.json",
+      "status": "adapted",
+      "commits": 23,
+      "note": "edited locally in 9 commits; last: Speak the seven native bead statuses in the board"
+    },
+    {
+      "path": "package.json",
+      "sha256": "217982390d8b3aac1a1fdbaedfe668397348064c97a91598fa7e8cc355d58cd8",
+      "currentPath": "package.json",
+      "status": "adapted",
+      "commits": 7,
+      "note": "edited locally in 5 commits; last: Record and enforce the upstream divergence ledger"
+    },
+    {
+      "path": "record-fields.ts",
+      "sha256": "1b9a94e138e9f19a2d4121e9f8901cb6a843e1877f1f2bfd673d40a35ba521fa",
+      "currentPath": "record-fields.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Inlined into browser/lib/workboard/normalization.ts when the obsolete root helper was removed."
+    },
+    {
+      "path": "runtime-api.ts",
+      "sha256": "7e46dd2dd9b8dae9a02fd83d8c085598153f9eb3ea79f9445fbe34d8ce8a53c8",
+      "currentPath": "runtime-api.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/automation-nudge.ts",
+      "sha256": "ba004dee049e9841dd2bd54521577fdd3867b317559d42cf0d6b6ac989737b47",
+      "currentPath": "src/automation-nudge.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/card-lookup.ts",
+      "sha256": "1164c233cfbff5a3f409cb1c7131067b4ebf1f34878cb8d7ccbb3a3905e62090",
+      "currentPath": "src/card-lookup.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/card-redaction.test.ts",
+      "sha256": "549aa533845356af8981d4a59adfe987f36ad3ed11678ba532bf439543888ce3",
+      "currentPath": "src/card-redaction.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/card-redaction.ts",
+      "sha256": "25c9152dcab89c406430f9b03b0fb18a92a6f6c17ece1504d488b4ec73ecc762",
+      "currentPath": "src/card-redaction.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/change-events.test.ts",
+      "sha256": "c70160bd4906db7d99f14b4fe057cf8260b8e4db432f7ccbcfb049f37ee3c233",
+      "currentPath": "src/change-events.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/change-events.ts",
+      "sha256": "3e4de2403614abbbdb27f954a3a6b2bfb113bf04f3aa36c979b662fed8a2ac0e",
+      "currentPath": "src/change-events.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/cli.test.ts",
+      "sha256": "39764ed2237998b95e273e1c79336c26ec632ad0ff6fdd86f1370654a2c042cd",
+      "currentPath": "src/cli.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/cli.ts",
+      "sha256": "460c2821bd4df70d919e707f57739ffaef66f0443efb1fbcd4eb6333d5ef3d9c",
+      "currentPath": "src/cli.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/command.test.ts",
+      "sha256": "97f2ed37deb969c8eed783f999a4197e237c2a28bb991dace8ad48000d1ab7a7",
+      "currentPath": "src/command.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/command.ts",
+      "sha256": "d88cfa17509e37704ac19f0005b5d2e2cbda2e0612fea802c1e2a46552b4fb7a",
+      "currentPath": "src/command.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/dispatcher-compensation.test.ts",
+      "sha256": "d0d2678cb29b9b1c2d1b27b9d597269375a691eaec07931e3c78e88de655af33",
+      "currentPath": "src/dispatcher-compensation.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/dispatcher-workspace.ts",
+      "sha256": "ed49ba836443f693e7ced2e797d3a55273faa7df5dac865a5c66a30c67406bdc",
+      "currentPath": "src/dispatcher-workspace.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/dispatcher.test.ts",
+      "sha256": "d32adb439b0d69a62c2c3cca768e90fb199265628f4da0f7b07b5544be1849f1",
+      "currentPath": "src/dispatcher.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/dispatcher.ts",
+      "sha256": "df9067c774ec1325d24f85241e37a5f825e3c22436d5e0dbbed753227196b694",
+      "currentPath": "src/dispatcher.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/gateway.sessions-board-pagination.test.ts",
+      "sha256": "032b6942a21490edaffc9f90d82c8fca572b60986b4e9b22a9046eeac732e686",
+      "currentPath": "src/gateway.sessions-board-pagination.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/gateway.test.ts",
+      "sha256": "4b8ed3a13eaa35f513259dd06069d65491c30ee6f6e217489ffbbd5fd7f16dcb",
+      "currentPath": "src/gateway.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/gateway.ts",
+      "sha256": "17d093f3c09ed06c1573c88320feb041248148c53a60a43154d3cdcdd3db4bd3",
+      "currentPath": "src/gateway.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/lifecycle-sync-fixtures.test-support.ts",
+      "sha256": "d088bbf4a89481bb276f8b69d6e0dadfbe93f6bbd59c9d4cf0c62d5c95b27fab",
+      "currentPath": "src/lifecycle-sync-fixtures.test-support.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/lifecycle-sync.archived-session.test.ts",
+      "sha256": "05bda06ec76cc44b359ac8fdddedac5d62a6b86e4d939d4351fcb55c0311c11b",
+      "currentPath": "src/lifecycle-sync.archived-session.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/lifecycle-sync.cleanup-recovery.test.ts",
+      "sha256": "c154d0567944b065adfaeebc0d78d16885275cff548525b6dac57c58daed5a3a",
+      "currentPath": "src/lifecycle-sync.cleanup-recovery.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/lifecycle-sync.test-support.ts",
+      "sha256": "46b3688ab8871743bde35b30524a4d218b5ac82a3aef6873aba75e43e8e2f2a7",
+      "currentPath": "src/lifecycle-sync.test-support.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/lifecycle-sync.test.ts",
+      "sha256": "aee64a0f11115bfa581437ba9e6c130566ee5df7a88f0f7480d52de7718d3e01",
+      "currentPath": "src/lifecycle-sync.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/lifecycle-sync.ts",
+      "sha256": "4898754210f4254f2d4f5e9825afe7f835454f09db578cdf2bab5ca0f7bcc14b",
+      "currentPath": "src/lifecycle-sync.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/persistence-types.ts",
+      "sha256": "70d2d52828ecdbd83e384262440981b4297e4e195fa11560c328454a27b48c0d",
+      "currentPath": "src/persistence-types.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/postgres-store.test.ts",
+      "sha256": "3e510c08c76ea5a90b4663c243810aab03ac8bba4d48e8061472d4a670e1ebed",
+      "currentPath": "src/postgres-store.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/session-link.ts",
+      "sha256": "a101289331b866154b2eb6deaf451f2844b29fc57974496a022c03a69a047dd5",
+      "currentPath": "src/session-link.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sessions-board.test-support.ts",
+      "sha256": "221ece95c28797c5c1ae66c69ecf10c4ca759e31edf9fb00603b0bf76c26945c",
+      "currentPath": "src/sessions-board.test-support.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sessions-board.test.ts",
+      "sha256": "1a203fe81e02866e07bea0e45ba4ca42acd4b806a086bc01bbbc17c75b37650a",
+      "currentPath": "src/sessions-board.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sessions-board.ts",
+      "sha256": "ddf25cb1f14f7f8f913552ad7637aab2202904e932ada378fcb7a3f80aa12e87",
+      "currentPath": "src/sessions-board.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-backend-entrypoint.test-support.ts",
+      "sha256": "fe5fbdee42499debca34c04120722249ca39fd6810400fd528c79ea23fab9460",
+      "currentPath": "src/sqlite-backend-entrypoint.test-support.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-batch-read.test.ts",
+      "sha256": "9395b7d9fee5ab7f80479c62d39083034bb75c77ffd5339229e661139948197a",
+      "currentPath": "src/sqlite-store-batch-read.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-contract.ts",
+      "sha256": "afd4aabf24288f5151403eed18fa00e0198846d7148442fd3b314306c53a8126",
+      "currentPath": "src/sqlite-store-contract.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-errors.ts",
+      "sha256": "8b11dbf493d2a2ef367be8d3c0d000ed30d5559d06a26a7fdad2605748406c6d",
+      "currentPath": "src/sqlite-store-errors.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-kernel.ts",
+      "sha256": "a48d472160aec037615773c000d0e3b5165800ebe490f29f1ee71040e712038f",
+      "currentPath": "src/sqlite-store-kernel.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-paths.ts",
+      "sha256": "ee89b2648592617c3605f2a2ef0a61d327d80f9c54a53525d054976c24029cf7",
+      "currentPath": "src/sqlite-store-paths.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-policy.test.ts",
+      "sha256": "1ee65b10d1ecda5cef3ed18288233de966149b0ecc6dfb58efda63cfea5d05d4",
+      "currentPath": "src/sqlite-store-policy.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-records.ts",
+      "sha256": "387bd3ff1680478b52dade869873c06ff23e64e07318dae1892ec62ae567ed2b",
+      "currentPath": "src/sqlite-store-records.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-schema.ts",
+      "sha256": "86910364e1879f8251a3ad395ca57c096c25833ea9663df4c1b28f7783ba0d2f",
+      "currentPath": "src/sqlite-store-schema.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-session-links.ts",
+      "sha256": "8bde0884aa27a5799a923688d5535722afede651816b4ef230681f1feeea57fb",
+      "currentPath": "src/sqlite-store-session-links.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-sessions-board.ts",
+      "sha256": "dacee0c4eebc4d500b2288702f862a70f35071977b538586b4f43e549847f601",
+      "currentPath": "src/sqlite-store-sessions-board.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store-write.ts",
+      "sha256": "eeaa8e8d91a4f8f29669b50fe8565d400a70f3f5ce02835c202e42aaa866728b",
+      "currentPath": "src/sqlite-store-write.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store.lifecycle.test.ts",
+      "sha256": "d8894414c95c1c7fc8c4092efc1bfd2b7ca37652c63aa4cb0fc94306dd4e2262",
+      "currentPath": "src/sqlite-store.lifecycle.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store.recovery.test.ts",
+      "sha256": "741b7d0069276ff3b4537867cc7ba741cce4474519f504446ca66ac3cc25adfa",
+      "currentPath": "src/sqlite-store.recovery.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store.settlement.test.ts",
+      "sha256": "4f1f19405a134a85509436b16a32f4e107967540d205f8c4ac24c88896de6f65",
+      "currentPath": "src/sqlite-store.settlement.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store.transport.postgres.test.ts",
+      "sha256": "ac48e6136eaadc10931a7a9a18a47a8c716c5748497c3153f9e7e31f452e2db3",
+      "currentPath": "src/sqlite-store.transport.postgres.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store.ts",
+      "sha256": "7c0c144915327aa47695c51e1a325b3c13876c3ea1605a1c0ffa924c366d6e38",
+      "currentPath": "src/sqlite-store.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/sqlite-store.worker.ts",
+      "sha256": "0c12c1cbfd8c4559ff2c50b5bd8a0f9f36aff74bb8b36467136ab9a752e3761b",
+      "currentPath": "src/sqlite-store.worker.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-automation.ts",
+      "sha256": "0637bfebaa4f4cd2794467356cfe48bf470b32a183e2b1270b2add4185a25266",
+      "currentPath": "src/store-automation.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-board-normalizers.ts",
+      "sha256": "8b8cba9d3581ca3250f61010ce11df2f921c4802f193b513315b1139bb6a15ba",
+      "currentPath": "src/store-board-normalizers.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-boards.ts",
+      "sha256": "aa57f23a7c8402bbeb8020584c67220754161fee0d69a3eee365aff5e9b33fb3",
+      "currentPath": "src/store-boards.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-card-helpers.ts",
+      "sha256": "5203b63fa590ea722fa6a7cefb4e1f4793c4eff8623cfa76ca00df65a4520eb3",
+      "currentPath": "src/store-card-helpers.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-constants.ts",
+      "sha256": "a8006455f15a0319abe5b2a6cca9551da66a7e97f2d1d0f078dc2c13d422e3ce",
+      "currentPath": "src/store-constants.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-core.ts",
+      "sha256": "b6fdad9d62386a44e6b138dba304f004f819f23b43d167aaf16cea215a706971",
+      "currentPath": "src/store-core.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-engine-schema.ts",
+      "sha256": "3f63d249487d6cb03cba8482b36565c1e1e1269d071051ca67310d4308a19a25",
+      "currentPath": "src/store-engine-schema.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-enrichment.ts",
+      "sha256": "7b572d16f7bffc9357758f0dd35797cc27dc79904a201cc16310e8417675e63f",
+      "currentPath": "src/store-enrichment.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-evidence.test.ts",
+      "sha256": "eedea52b19ecfb0bb9fcd88f04ae38bff1907f9fe40d2479c2a0d73071bb9a23",
+      "currentPath": "src/store-evidence.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-evidence.ts",
+      "sha256": "db1cf41fee89112b7e54abced541f741e4d7b1fa79b5a6ae0ea3fc8c5ff4757c",
+      "currentPath": "src/store-evidence.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-family.test-support.ts",
+      "sha256": "b5047a3d095e633dd2c61ce7ec9cf908992a7285e99c362d0f42c4e99418e457",
+      "currentPath": "src/store-family.test-support.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-inputs.ts",
+      "sha256": "08d0eae17d53e4faea963f6b1bdadc0a14e32249e0d83da31389fb3c8d163447",
+      "currentPath": "src/store-inputs.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-lifecycle.test.ts",
+      "sha256": "e38e569bae7f9ee0e429522a57fcc33c5da443251037b99f6856a85f64980cab",
+      "currentPath": "src/store-lifecycle.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-lifecycle.ts",
+      "sha256": "90a1d8f8b33e9534665c764a7b1d09984a720afbc17aa7e058a3ad525c8b5c10",
+      "currentPath": "src/store-lifecycle.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-metadata-keys.ts",
+      "sha256": "590315e76cffa1dbb098b098ac02394b0a3b69cc4b43ad8c4b72bff7995eef64",
+      "currentPath": "src/store-metadata-keys.ts",
+      "status": "removed",
+      "commits": 2,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-normalizers.ts",
+      "sha256": "0ee404f9fcc81e0d72a274a928db424ec908df3cfe4d66aeb16a3cf7017b87f6",
+      "currentPath": "src/store-normalizers.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-notifications.ts",
+      "sha256": "5b418e426ea46fb3288d5623b579b40068e3106bc45bd92014cb1204fc86e817",
+      "currentPath": "src/store-notifications.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-promote-completed.test.ts",
+      "sha256": "60a2f0e27738c030cd9e1958c333bc7fe3203583b899dd3bdeea427bf13fd76e",
+      "currentPath": "src/store-promote-completed.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-promote.ts",
+      "sha256": "f4b9f53c857722adbab6c4adb04be313216e2ff79c0d0a934ed85457bfa9393d",
+      "currentPath": "src/store-promote.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-read.ts",
+      "sha256": "812079f3073af535835912a9dbf3d55f038c195d63d302865ee4444733042c03",
+      "currentPath": "src/store-read.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-runtime.ts",
+      "sha256": "88a44f71beba9b9f4c16c697db785687e244c208eedfb43cfe887e610aade855",
+      "currentPath": "src/store-runtime.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-status-write.ts",
+      "sha256": "bd38b70048f232524f7b3f397b730cf9bbfcb930872d4e9ca97bc4a92549066f",
+      "currentPath": "src/store-status-write.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-string-lists.ts",
+      "sha256": "d44500094145d42b680fcc01d6aab2a2c9d64efa305d34aacd7a59c1b24d1f26",
+      "currentPath": "src/store-string-lists.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-subscription-scope.test.ts",
+      "sha256": "ffa2abf02872f4db0510eee9c3afcb748423db1f3c3081bd69944321152da9ac",
+      "currentPath": "src/store-subscription-scope.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store-workflow.ts",
+      "sha256": "e7002e4450818524708a6751a3e6e04355fce7374818bb648ff53a2625d74e0d",
+      "currentPath": "src/store-workflow.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store.attempts.test.ts",
+      "sha256": "1b5aab78949946c0c1d983e99ef51d163d68adc566cdd74e4ca8163556800036",
+      "currentPath": "src/store.attempts.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store.dispatch-comment-limit.test.ts",
+      "sha256": "4ecf2b6decf003553c664e286ca0d7402d23fdb9e3acc6dc8e94f3049796a684",
+      "currentPath": "src/store.dispatch-comment-limit.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store.scoped-list.test.ts",
+      "sha256": "08c489ead58d4aad91c422d97c05195c7e1c61f083da315f67260f99e754496e",
+      "currentPath": "src/store.scoped-list.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store.sessions-board.test.ts",
+      "sha256": "ffa89c133914681ca71731e98a7a49361ab52421a0a9c2b34c250f538842f787",
+      "currentPath": "src/store.sessions-board.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store.test.ts",
+      "sha256": "8c49b20b492eb0cee5417f208dd9b6f14584721b80df8c744e86629adace13be",
+      "currentPath": "src/store.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/store.ts",
+      "sha256": "0a165a3c71dfb8b50878228e5dc89c15ba84fe641b74f423c99a35bf8b4e30b2",
+      "currentPath": "src/store.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/database-config.ts",
+      "sha256": "418f501f8f148240fe23ca48ea58f5ba637244f2acdc6e60ca4c85bfcc140116",
+      "currentPath": "src/test/database-config.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/execution.ts",
+      "sha256": "78eeac2093db99f2e9212ad5538201455853b251274fa45615c949618280b501",
+      "currentPath": "src/test/execution.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/gateway-method-capture.ts",
+      "sha256": "262f23182d9e5975481a137e68b95c7802ab5ef4832c1de5624a3b2c9dc3d453",
+      "currentPath": "src/test/gateway-method-capture.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/interaction-fixtures.ts",
+      "sha256": "acff9bb07327585a271b31bdc79ee60c6d6b0fda3c9bb683ac3f581daa747790",
+      "currentPath": "src/test/interaction-fixtures.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/postgres-fixture-contract.ts",
+      "sha256": "1920cf67c7dabd25f6e471519aabcd8de5859e5ba72ebe94533ba0042a553ad6",
+      "currentPath": "src/test/postgres-fixture-contract.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/postgres-fixture-worker.test-support.ts",
+      "sha256": "2e3291fa57c429065356619d7609cdf6d259638546c19e758a61b46716c4f6d2",
+      "currentPath": "src/test/postgres-fixture-worker.test-support.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "postgres fixture for the retired runtime"
+    },
+    {
+      "path": "src/test/postgres-fixture.ts",
+      "sha256": "c2d8923c87700ca56def2961df002afdc7068f9c30139aff580fd1cd48f51bdd",
+      "currentPath": "src/test/postgres-fixture.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/sessions-board.ts",
+      "sha256": "0c278417c2cd14285e6fe77b7045ff984dc72267b2c53ae9c821333c9b5ad248",
+      "currentPath": "src/test/sessions-board.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/sqlite-kernel.ts",
+      "sha256": "5a83c2ca33b639d2f8a24dd87aec7cd8746bb0f69a44ae9cc2e9044a8d51f95f",
+      "currentPath": "src/test/sqlite-kernel.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/sqlite-only.ts",
+      "sha256": "985c50ba6f57688c5220c67cb385f430036a289b4af0a3e2b721f262bc0209c4",
+      "currentPath": "src/test/sqlite-only.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/test/sqlite-store.ts",
+      "sha256": "7e3bd63278d609724f2f8efe708d3fd490e59ce4145309a40cadb27874d4d186",
+      "currentPath": "src/test/sqlite-store.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/tools-card-mutations.ts",
+      "sha256": "4f2e60e5718747a495eae323ee5f7ef0db2cf0bdcca227338b8f13d5723ecd66",
+      "currentPath": "src/tools-card-mutations.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/tools-orchestration.ts",
+      "sha256": "95690c161d19c4f976a53f941e26783a1721d625461ae34d4d7cc76585302578",
+      "currentPath": "src/tools-orchestration.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/tools.test.ts",
+      "sha256": "4aa3cc56f51f3f32f152ac2d3f13d9c1e4974b1f8330c82efa438c84b838ec71",
+      "currentPath": "src/tools.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/tools.ts",
+      "sha256": "d6989b5531c58038d9f24bcc736a87ad155a5aaa1f6c366a9ca1b4a95ae43b41",
+      "currentPath": "src/tools.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/tools.upload-policy.test.ts",
+      "sha256": "0ece88c1b1c1c01294c9be9d8a65fce4a67ceb564d2992aad5b62b8020c9f6d5",
+      "currentPath": "src/tools.upload-policy.test.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/workboard-postgres-schema.ts",
+      "sha256": "d62d3106d0327e0f8750d2c8d3ebc79a84d678fc12737a91f6cf340b7609f2f9",
+      "currentPath": "src/workboard-postgres-schema.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/workboard-schema.postgres.sql",
+      "sha256": "ac0f46c7abcf1993b1e22248262265badf88a3b972c1619753e784257c4263bf",
+      "currentPath": "src/workboard-schema.postgres.sql",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/workboard-schema.ts",
+      "sha256": "adabbbd21c5816af37cda9dd5d018b694b8eda29544389baf1b3e64ba0e83135",
+      "currentPath": "src/workboard-schema.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/workspace-access.ts",
+      "sha256": "3a1fa96d3633f5bf5d304329d6428d10b927885b5a3b9e39f18907bdc8507cf5",
+      "currentPath": "src/workspace-access.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    },
+    {
+      "path": "src/workspace-path.ts",
+      "sha256": "0b36120182447e436cbb1d92b033bccc5995efc99d5efb5eacec0926c561bd8e",
+      "currentPath": "src/workspace-path.ts",
+      "status": "removed",
+      "commits": 1,
+      "note": "Deleted with the retired v1 runtime and SQLite store; the reference lives in git tag legacy-v1-runtime."
+    }
+  ],
+  "customSources": [
+    "browser/lib/factory/types.ts",
+    "browser/lib/factory/adapter.ts",
+    "browser/lib/factory/transport.ts",
+    "browser/pages/workboard/factory-mount.test.ts",
+    "src/factory/gateway/register.ts",
+    "src/factory/plugin/plugin.ts",
+    "src/factory/store/runner.ts",
+    "src/factory/store/snapshots.ts",
+    "src/factory/store/workspaces.ts",
+    "src/factory/store/decode.ts",
+    "src/shared/contracts.ts",
+    "src/factory/store/write-commands.ts",
+    "browser/pages/workboard/host-drawer.ts",
+    "browser/pages/workboard/host-drawer.test.ts"
+  ],
+  "vendoredPackages": [
+    "packages/workboard-contract",
+    "packages/normalization-core/src/expect.ts"
+  ],
+  "additionalSources": {
+    "vendor/workboard-contract/src/schema-contract.ts": "packages/gateway-protocol/src/schema-contract.ts"
+  }
+}

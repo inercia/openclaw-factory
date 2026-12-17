@@ -1,0 +1,94 @@
+.factory-run {
+  position: relative;
+}
+
+.factory-run__warning {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: -5px;
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--bg-elevated, var(--bg));
+  color: var(--danger);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 20%));
+}
+
+.factory-run__warning svg {
+  width: 13px;
+  height: 13px;
+}
+
+.factory-run--warning:not(:disabled) {
+  color: var(--danger);
+}
+
+.factory-scheduler__stop--no-work > svg {
+  color: var(--danger);
+}
+
+.factory-scheduler-reconciler {
+  display: grid;
+  gap: 8px;
+  width: min(420px, 78vw);
+  padding: 10px;
+  border-top: 1px solid var(--border-muted);
+  white-space: normal;
+}
+.factory-scheduler-projection {
+  position: fixed;
+  inset: auto;
+  z-index: 10;
+  display: grid;
+  gap: 8px;
+  width: min(420px, 78vw);
+  max-width: var(--factory-popover-max-width, 80vw);
+  max-height: var(--factory-popover-max-height, 80vh);
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  white-space: normal;
+}
+.factory-scheduler-projection:not(:popover-open) {
+  display: none;
+}
+.factory-scheduler-projection__summary {
+  margin: 0;
+  color: var(--text-muted);
+}
+.factory-scheduler-projection ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.factory-scheduler-reconciler__heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.factory-scheduler-reconciler__heading span,
+.factory-scheduler-reconciler p,
+.factory-scheduler-reconciler small { color: var(--text-muted); }
+.factory-scheduler-projection[data-state="syncing"] .factory-scheduler-reconciler__heading span {
+  color: var(--text-muted);
+}
+.factory-scheduler-projection[data-state="attention"] .factory-scheduler-reconciler__heading span {
+  color: var(--danger);
+}
+.factory-scheduler-reconciler p { margin: 0; }
+.factory-scheduler-reconciler ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.factory-scheduler-reconciler li { display: grid; gap: 2px; padding: 7px; border-radius: 6px; background: var(--bg-muted); }
+.factory-scheduler-reconciler li small { overflow-wrap: anywhere; }
+.factory-scheduler-reconciler .factory-scope-warning { color: var(--danger); }
