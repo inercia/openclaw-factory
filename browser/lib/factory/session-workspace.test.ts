@@ -114,6 +114,47 @@ describe("resolveSessionWorkspace", () => {
     });
     expect(plan).toEqual({ kind: "agent-default" });
   });
+
+  it.each(["off", "auto", "required"] as const)(
+    "resolves no-checkout without repository I/O under policy %s",
+    async (mode) => {
+      const inspect = vi.fn(async () => ok);
+      const sourceRoot = vi.fn(async () => "/srv/repo");
+      const preflight = vi.fn(async () => ({ state: "none" as const, branch: "openclaw/a1" }));
+      const plan = await resolveSessionWorkspace({
+        row: { integrationOverride: "none" },
+        ticketId: "a1",
+        policy: { mode },
+        inspect,
+        sourceRoot,
+        preflight,
+      });
+      expect(plan).toEqual({ kind: "no-checkout" });
+      expect(inspect).not.toHaveBeenCalled();
+      expect(sourceRoot).not.toHaveBeenCalled();
+      expect(preflight).not.toHaveBeenCalled();
+    },
+  );
+
+  it("uses workdir as the no-checkout cwd", async () => {
+    await expect(resolveSessionWorkspace({
+      row: { integrationOverride: "none", workdir: "/srv/non-code" },
+      ticketId: "a1",
+      policy: { mode: "required" },
+      inspect: vi.fn(),
+    })).resolves.toEqual({ kind: "no-checkout", cwd: "/srv/non-code" });
+  });
+
+  it("surfaces no-checkout classification rejections before workspace I/O", async () => {
+    const inspect = vi.fn();
+    await expect(resolveSessionWorkspace({
+      row: { integrationOverride: "none", worktree: "/srv/legacy" },
+      ticketId: "a1",
+      policy: { mode: "required" },
+      inspect,
+    })).rejects.toMatchObject({ code: "legacy_checkout_metadata" });
+    expect(inspect).not.toHaveBeenCalled();
+  });
 });
 
 describe("per-ticket managed worktree intent", () => {
@@ -310,6 +351,12 @@ describe("sessionWorkspaceLogLine", () => {
       "ticket directory /srv/one",
     );
     expect(sessionWorkspaceLogLine("a1", { kind: "agent-default" })).toContain("agent default");
+    expect(sessionWorkspaceLogLine("a1", { kind: "no-checkout" })).toBe(
+      "no-checkout (agent default)",
+    );
+    expect(sessionWorkspaceLogLine("a1", { kind: "no-checkout", cwd: "/srv/ops" })).toBe(
+      "no-checkout (workdir /srv/ops)",
+    );
   });
 });
 

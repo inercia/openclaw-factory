@@ -417,6 +417,7 @@ export function buildVerificationPrompt(input: {
  * set: a caller cannot describe a workspace it did not resolve.
  */
 export type LaunchWorkspace =
+  | { readonly kind: "no-checkout"; readonly path?: string }
   | { readonly kind: "ticket-worktree"; readonly path: string; readonly branch?: string }
   | { readonly kind: "managed-worktree" }
   | { readonly kind: "ticket-directory"; readonly path: string }
@@ -434,6 +435,14 @@ export type LaunchWorkspace =
  */
 export function workspaceGuidanceLine(workspace: LaunchWorkspace): string {
   switch (workspace.kind) {
+    case "no-checkout":
+      return [
+        "This is a non-code ticket.",
+        workspace.path ? ` Start in \`${workspace.path}\`.` : " Use the agent default workspace.",
+        " Do not create commits, branches, pull requests or worktrees; do not edit repositories.",
+        " Record evidence with `PROGRESS: CHECK: task:` or `PROGRESS: COMPLETION:` and close from `in_progress`.",
+        " If repository changes become necessary, stop before changing files and post `PROGRESS: BLOCKED:` with a reclassification question.",
+      ].join("");
     case "ticket-worktree":
       return `You are already in the ticket's worktree at \`${workspace.path}\`${
         workspace.branch ? ` on branch \`${workspace.branch}\`` : ""
@@ -459,6 +468,8 @@ export function withWorkspaceGuidance(text: string, workspace: LaunchWorkspace):
 export function launchWorkspaceOf(plan: SessionWorkspace | undefined): LaunchWorkspace {
   if (!plan) return { kind: "agent-default" };
   switch (plan.kind) {
+    case "no-checkout":
+      return { kind: "no-checkout", ...(plan.cwd ? { path: plan.cwd } : {}) };
     case "ticket-worktree":
       return plan.cwd
         ? {

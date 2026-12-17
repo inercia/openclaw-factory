@@ -51,6 +51,8 @@ export interface SchedulerOrder {
   readonly workdir?: string;
   /** One direct launch selected after isolated ranking and exclusivity fencing. */
   readonly exclusiveDirect?: boolean;
+  /** One explicit no-checkout launch selected for a repository-less ticket. */
+  readonly noCheckout?: boolean;
 }
 
 /**
@@ -206,7 +208,7 @@ export async function launchTicket(
       phase: "implementation";
       initiator: "scheduler";
       schedulerToken: string;
-      scheduler?: { mode?: "exclusive-direct" };
+      scheduler?: { mode?: "exclusive-direct" | "no-checkout" };
     }) => Promise<{
       state: "accepted" | "partial" | "failed";
       sessionKey?: string;
@@ -260,7 +262,11 @@ export async function launchTicket(
       phase: "implementation" as const,
       initiator: "scheduler" as const,
       schedulerToken: params.token,
-      ...(order.exclusiveDirect ? { scheduler: { mode: "exclusive-direct" as const } } : {}),
+      ...(order.exclusiveDirect
+        ? { scheduler: { mode: "exclusive-direct" as const } }
+        : order.noCheckout
+          ? { scheduler: { mode: "no-checkout" as const } }
+          : {}),
     };
     const resolved = params.dispatchPhase
       ? await params.dispatchPhase(request)

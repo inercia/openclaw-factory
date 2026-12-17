@@ -2,11 +2,39 @@
 import "../../test/host.setup.ts";
 import { createDeferred } from "openclaw/plugin-sdk/concurrency-runtime";
 import { describe, expect, it, vi } from "vitest";
-import { startFactoryCard, stopFactoryCard } from "./execution.ts";
+import { startFactoryCard, startRepositoryDecision, stopFactoryCard } from "./execution.ts";
 import { getFactoryState } from "./runtime.ts";
 import { createFactoryCard, createFactoryTestClient } from "./test/index-helpers.ts";
 
 describe("Factory native execution", () => {
+  it("does not request a repository decision for classified no-checkout work", () => {
+    const card = createFactoryCard({ metadata: { tickets: { integrationChoice: "none" } } });
+    expect(startRepositoryDecision(card)).toBeNull();
+  });
+
+  it("uses only workdir for a manual no-checkout session", async () => {
+    const host = {};
+    const card = createFactoryCard({
+      metadata: { tickets: { integrationChoice: "none", workdir: "/srv/non-code" } },
+    });
+    const state = getFactoryState(host);
+    state.loaded = true;
+    state.cards = [card];
+    const client = createFactoryTestClient((method) => {
+      if (method === "sessions.create") return { key: "agent:writer:manual" };
+      if (method === "factory.cards.update") return { card };
+      throw new Error(`unexpected ${method}`);
+    });
+
+    await expect(startFactoryCard({ host, client, card, mode: "manual" })).resolves.toBe(
+      "agent:writer:manual",
+    );
+    expect(client.request.mock.calls[0]).toEqual(["sessions.create", expect.objectContaining({
+      cwd: "/srv/non-code",
+    })]);
+    expect(client.request.mock.calls[0]?.[1]).not.toHaveProperty("worktree");
+  });
+
   it("starts through the card owner and uses its accepted session", async () => {
     const host = {};
     const card = createFactoryCard();

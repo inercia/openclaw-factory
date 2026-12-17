@@ -49,6 +49,28 @@ function deps() {
 }
 
 describe("scheduler runtime client", () => {
+  it("refuses worktree creation for a persisted no-checkout mode", async () => {
+    const fixture = deps();
+    const client = fixture.client as typeof fixture.client & { launchLinkedSession: (request: any) => Promise<{ sessionKey: string }> };
+    await expect(client.launchLinkedSession({
+      agentId: "programador",
+      label: "ob-1 · Ticket",
+      message: "Work",
+      link: {
+        schemaVersion: 1,
+        workspaceId: "factory",
+        ticketId: "ob-1",
+        launchSource: "scheduler",
+        schedulerMode: "no-checkout",
+        startedAt: "now",
+      },
+      workdir: "/repo",
+      worktree: { name: "ob-1" },
+    })).rejects.toMatchObject({ code: "NO_CHECKOUT_WORKSPACE_INVALID" });
+    expect(fixture.runs).not.toHaveBeenCalled();
+    expect(fixture.create).not.toHaveBeenCalled();
+  });
+
   it("launches under a deterministic key and patches the ticket link", async () => {
     const fixture = deps();
     const client = fixture.client as typeof fixture.client & { launchLinkedSession: (request: any) => Promise<{ sessionKey: string }> };

@@ -109,6 +109,12 @@ it("rejects a link that this build cannot act on", () => {
   expect(ticketLinkOfRow(row(extension({ ...link, launchSource: "guess" })))).toBeNull();
 });
 
+it("round-trips no-checkout links and rejects a repository on that mode", () => {
+  const noCheckout = { ...link, schedulerMode: "no-checkout" as const };
+  expect(ticketLinkOfRow(row(extension(noCheckout)))).toEqual(noCheckout);
+  expect(ticketLinkOfRow(row(extension({ ...noCheckout, repository: "/srv/repo" })))).toBeNull();
+});
+
 it("indexes links by workspace and ticket, across pages", async () => {
   const request = vi.fn(async (method: string, params?: unknown) => {
     expect(method).toBe("sessions.list");

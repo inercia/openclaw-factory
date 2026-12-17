@@ -628,6 +628,16 @@ describe("launch workspace guidance", () => {
     expect(fallback).not.toMatch(/worktree|isolat/i);
   });
 
+  it("renders explicit no-checkout guidance", () => {
+    const line = workspaceGuidanceLine({ kind: "no-checkout", path: "/srv/non-code" });
+    expect(line).toContain("non-code ticket");
+    expect(line).toContain("/srv/non-code");
+    expect(line).toContain("do not edit repositories");
+    expect(line).toContain("PROGRESS: CHECK: task:");
+    expect(line).toContain("reclassification question");
+    expect(launchWorkspaceOf({ kind: "no-checkout" })).toEqual({ kind: "no-checkout" });
+  });
+
   it("appends guidance after the operator template and keeps its text", () => {
     const rendered = withWorkspaceGuidance("Go: ob-1\n", { kind: "agent-default" });
     expect(rendered).toBe("Go: ob-1\n\nStart in the current folder.");
