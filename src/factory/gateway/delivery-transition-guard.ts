@@ -1,5 +1,5 @@
 import { readDeliveryEvidenceMetadata } from "../delivery/delivery-evidence.ts";
-import { isBusyPolicyRead, readDeliveryPolicy } from "../delivery/delivery-policy.ts";
+import { isBusyPolicyRead, readDeliveryIntegrationChoice, readDeliveryPolicy } from "../delivery/delivery-policy.ts";
 import { decideDeliveryTransition, deliveryEvidenceRevision } from "../delivery/delivery-transitions.ts";
 import { progressMarkerSource } from "../../shared/progress-marker.ts";
 import type { FactoryViewerGatewayOptions } from "./contracts.ts";
@@ -27,15 +27,22 @@ export function createDeliveryTransitionGuard(
     issueId: string,
     params: Record<string, unknown>,
   ): Promise<void> => {
+    const show = await repository.readFresh(workspaceId, { command: "show", id: issueId });
+    const row = show.ok && Array.isArray(show.value) ? show.value[0] : undefined;
+    if (!isRecord(row)) throw new ViewerFailure("NOT_FOUND", "Issue not found");
+    const metadata = isRecord(row.metadata) ? row.metadata : {};
+    const repositoryRoot = metadata["factory.repo"];
+    const integration = readDeliveryIntegrationChoice(metadata).value;
+    if (params.status === "closed" &&
+        (integration !== "none" || typeof repositoryRoot === "string" && repositoryRoot.trim() !== "")) {
+      return;
+    }
     const policy = await readDeliveryPolicy({ read: repository.readFresh }, workspaceId);
     if (!policy.ok) {
       throw isBusyPolicyRead(policy)
         ? new ViewerFailure("BUSY", "The board is busy; retrying")
         : new ViewerFailure("UNAVAILABLE", "The delivery policy could not be read");
     }
-    const show = await repository.readFresh(workspaceId, { command: "show", id: issueId });
-    const row = show.ok && Array.isArray(show.value) ? show.value[0] : undefined;
-    if (!isRecord(row)) throw new ViewerFailure("NOT_FOUND", "Issue not found");
     const children = await repository.children(workspaceId, issueId);
     if (!children.ok || !Array.isArray(children.value)) {
       throw new ViewerFailure("UNAVAILABLE", "The issue children could not be read");
@@ -61,7 +68,6 @@ export function createDeliveryTransitionGuard(
       ? await readDeliveryReadiness(workspaceId, issueId, row, policy.state, undefined, requirements)
       : undefined;
     let noneLostItems: readonly string[] | undefined;
-    const metadata = isRecord(row.metadata) ? row.metadata : {};
     if (params.status === "closed" && requirements && !requirements.integration &&
         !metadata["factory.repo"] &&
         (metadata.worktree || metadata.worktreeMode === "managed" ||

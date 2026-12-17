@@ -10,11 +10,47 @@ import {
   WRITABLE_STATUSES,
   WriteCommandError,
   assertIssueId,
+  assertNoCheckoutReclassification,
   assertNoForbiddenFlags,
   assertWritableStatus,
   buildWriteArguments,
   decodeWriteOutcome,
 } from "./write-commands.ts";
+
+it("guards active no-checkout metadata upgrades while allowing open unlinked edits", () => {
+  const patches = [
+    { repository: "/repo" },
+    { worktreeMode: "managed" as const },
+    { worktree: "/worktrees/ob-none" },
+    { worktreeBranch: "ticket/ob-none" },
+    { integrationChoice: "merge" as const },
+    { integrationChoice: "" as const },
+  ];
+  for (const patch of patches) {
+    expect(() => assertNoCheckoutReclassification(patch, {
+      noCheckout: true,
+      status: "open",
+      hasPrimaryLink: true,
+    })).toThrow(/close this non-code ticket and file a code ticket/i);
+    expect(() => assertNoCheckoutReclassification(patch, {
+      noCheckout: true,
+      status: "in_progress",
+      hasPrimaryLink: false,
+    })).toThrow(/close this non-code ticket and file a code ticket/i);
+    expect(() => assertNoCheckoutReclassification(patch, {
+      noCheckout: true,
+      status: "open",
+      hasPrimaryLink: false,
+    })).not.toThrow();
+  }
+  expect(() => buildWriteArguments({
+    kind: "update",
+    id: "ob-none",
+    expectedStatus: "in_progress",
+    patch: { repository: "/repo" },
+    noCheckoutGuard: { noCheckout: true, status: "in_progress", hasPrimaryLink: false },
+  })).toThrowError(WriteCommandError);
+});
 
 describe("allowlisted write commands", () => {
   it("composes first-open delivery setup as fixed-key set-many phases", () => {

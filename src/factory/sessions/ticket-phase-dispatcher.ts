@@ -38,7 +38,7 @@ import type { ManagedWorktreePreflightResult, WorktreeInspectionResult } from ".
 import { deliveryActor } from "../../shared/delivery-actors.ts";
 import { composeFactoryPrompt } from "../../shared/prompt-catalog.ts";
 import type { PromptTemplateContext } from "../../shared/prompt-context.ts";
-import { classifyTicketExecution } from "../../shared/ticket-execution-mode.ts";
+import { classifyTicketExecution, hasTicketCodeEvidence } from "../../shared/ticket-execution-mode.ts";
 import type { TicketSchedulerMode } from "../../shared/session-link.ts";
 import {
   lifecyclePolicyPromptFacts,
@@ -264,12 +264,7 @@ function sourceSha(ticket: TicketPhaseDispatchTicket): string | undefined {
 }
 
 function hasCodeEvidence(ticket: TicketPhaseDispatchTicket): boolean {
-  const delivery = ticket.delivery;
-  return Boolean(
-    delivery?.repositoryId || delivery?.repositoryRoot || delivery?.worktreePath ||
-    delivery?.implementationSha || delivery?.headSha || delivery?.publication ||
-    delivery?.integration,
-  );
+  return hasTicketCodeEvidence(ticket.delivery);
 }
 
 function canonicalEpisode(

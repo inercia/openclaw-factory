@@ -72,6 +72,32 @@ export interface FactoryFieldPatch {
   readonly deliveryOrder?: string;
 }
 
+export interface FactoryUpdateGuard {
+  /** Live classification and session facts supplied by the Gateway update path. */
+  readonly noCheckout: boolean;
+  readonly status: string;
+  readonly hasPrimaryLink: boolean;
+}
+
+const NON_CODE_RECLASSIFICATION_MESSAGE =
+  "Close this non-code ticket and file a code ticket before changing it into repository-backed work.";
+
+/** Refuse only patches that would upgrade an active no-checkout ticket. */
+export function assertNoCheckoutReclassification(
+  patch: FactoryFieldPatch,
+  guard: FactoryUpdateGuard,
+): void {
+  if (!guard.noCheckout || (guard.status === "open" && !guard.hasPrimaryLink)) return;
+  const setsRepository = typeof patch.repository === "string" && patch.repository.trim() !== "";
+  const setsManaged = patch.worktreeMode === "managed";
+  const setsLegacyWorktree = (typeof patch.worktree === "string" && patch.worktree.trim() !== "") ||
+    (typeof patch.worktreeBranch === "string" && patch.worktreeBranch.trim() !== "");
+  const leavesNonCode = patch.integrationChoice !== undefined && patch.integrationChoice !== "none";
+  if (setsRepository || setsManaged || setsLegacyWorktree || leavesNonCode) {
+    throw new WriteCommandError("NO_CHECKOUT_RECLASSIFICATION", NON_CODE_RECLASSIFICATION_MESSAGE);
+  }
+}
+
 export const EDITABLE_TYPES = [
   "bug",
   "feature",
@@ -147,6 +173,8 @@ export type FactoryWriteRequest =
       readonly id: string;
       readonly expectedStatus: WritableStatus;
       readonly patch: FactoryFieldPatch;
+      /** Internal live facts; callers cannot provide this through the public patch. */
+      readonly noCheckoutGuard?: FactoryUpdateGuard;
     }
   | {
       readonly kind: "assign";
@@ -582,6 +610,9 @@ export function buildWriteArguments(request: FactoryWriteRequest): string[] | Co
       const id = assertIssueId(request.id);
       const expected = assertWritableStatus(request.expectedStatus);
       const patch = request.patch ?? {};
+      if (request.noCheckoutGuard) {
+        assertNoCheckoutReclassification(patch, request.noCheckoutGuard);
+      }
       const args = ["update", id, "--if-status", expected];
 
       if (patch.title !== undefined) {

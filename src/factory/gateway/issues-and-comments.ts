@@ -33,6 +33,8 @@ import { parseRequirementPatch } from "./delivery-state.ts";
 import { deliveryRecoveryRoot } from "./delivery-recovery-workflows.ts";
 import type { DeliveryTransitionGuard } from "./delivery-transition-guard.ts";
 import { publicRow } from "./snapshot-and-boards.ts";
+import { classifyTicketExecution } from "../../shared/ticket-execution-mode.ts";
+import { assertNoCheckoutReclassification, WriteCommandError } from "../store/write-commands.ts";
 
 const MAX_LINK_CANDIDATES = 32;
 const MAX_LINK_MATCHES = 128;
@@ -280,14 +282,11 @@ export function registerIssueStatusAndAssignmentWrites(
       "expectedPolicyRevision",
     ]);
     const workspaceId = await requireWritableWorkspace(params, caller);
-    // A status write is an explicit operator decision. Delivery admission
-    // governs handoffs, but closure remains authoritative: readiness may be
-    // incomplete or unreadable and the guarded Beads write still runs so
-    // genuine store refusals (including live blockers and open children) are
-    // returned to the caller.
+    // Handoffs always use delivery admission. Explicit closure remains an
+    // operator-owned store write for repository-backed code, while the guard
+    // admits repository-less non-code closure only after task/completion proof.
     if (
       typeof params.status === "string" &&
-      params.status !== "closed" &&
       isDeliveryGovernedStatus(params.status)
     ) {
       await guardDeliveryTransition(workspaceId, readIssueId(params, "issueId"), params);
@@ -614,8 +613,16 @@ export function registerIssueCrudWrites(context: WriteContext): void {
       throw new ViewerFailure("INVALID_REQUEST", "patch.integrationChoice is invalid");
     }
     const requirements = parseRequirementPatch(patchRaw, true);
+    const reclassificationFields = [
+      "repository", "worktreeMode", "worktree", "worktreeBranch", "integrationChoice",
+    ].some((field) => patchRaw[field] !== undefined);
+    let noCheckoutGuard: {
+      readonly noCheckout: true;
+      readonly status: string;
+      readonly hasPrimaryLink: boolean;
+    } | undefined;
     if (typeof params.expectedUpdatedAt === "number" || patchRaw.integrationChoice !== undefined ||
-        Object.keys(requirements).length > 0) {
+        Object.keys(requirements).length > 0 || reclassificationFields) {
       const { show } = await repository.body(workspaceId, readIssueId(params, "issueId"));
       const row = show.ok && Array.isArray(show.value) ? show.value[0] : undefined;
       const updatedAt = isRecord(row) && typeof row.updated_at === "string"
@@ -626,6 +633,46 @@ export function registerIssueCrudWrites(context: WriteContext): void {
         throw new ViewerFailure("CONFLICT", "This ticket changed; re-read it before editing");
       }
       if (!isRecord(row)) throw new ViewerFailure("NOT_FOUND", "Issue not found");
+      const metadata = isRecord(row.metadata) ? row.metadata : {};
+      const integrationChoice = readDeliveryIntegrationChoice(metadata);
+      const requirementOverrides = readDeliveryRequirementOverrides(metadata);
+      const evidence = readDeliveryEvidenceMetadata(metadata);
+      const execution = classifyTicketExecution({
+        repository: typeof metadata["factory.repo"] === "string" ? metadata["factory.repo"] : undefined,
+        worktree: typeof metadata.worktree === "string" ? metadata.worktree : undefined,
+        worktreeBranch: typeof metadata.worktreeBranch === "string" ? metadata.worktreeBranch : undefined,
+        worktreeMode: metadata.worktreeMode === "managed" || metadata.worktreeMode === "none"
+          ? metadata.worktreeMode : undefined,
+        integrationOverride: integrationChoice.value,
+        integrationChoiceError: integrationChoice.diagnostic,
+        requirementError: requirementOverrides.diagnostic ??
+          (integrationChoice.value === "none" && requirementOverrides.overrides.requireIntegration === true
+            ? "factory.integration=none conflicts with factory.requireIntegration=true"
+            : undefined),
+        hasCodeEvidence: evidence.status === "valid" && Boolean(
+          evidence.evidence.implementation || evidence.evidence.worktree ||
+          evidence.evidence.publication || evidence.evidence.integration,
+        ),
+        workdir: typeof metadata["factory.workdir"] === "string" ? metadata["factory.workdir"] : undefined,
+      }, { worktreePolicy: "off" });
+      if (reclassificationFields && execution.ok && execution.mode === "no-checkout" &&
+          row.status === "open" && !options.resolvePrimarySession) {
+        throw new ViewerFailure(
+          "UNAVAILABLE",
+          "The live primary-session link could not be checked before no-checkout reclassification",
+        );
+      }
+      const primary = reclassificationFields && execution.ok && execution.mode === "no-checkout" &&
+        options.resolvePrimarySession
+        ? await options.resolvePrimarySession({ workspaceId, issueId: readIssueId(params, "issueId") })
+        : undefined;
+      if (execution.ok && execution.mode === "no-checkout") {
+        noCheckoutGuard = {
+          noCheckout: true,
+          status: typeof row.status === "string" ? row.status : "",
+          hasPrimaryLink: primary !== undefined,
+        };
+      }
       const currentRequirements = readDeliveryRequirementOverrides(row.metadata).overrides;
       const integration = requirements.requireIntegration === undefined
         ? currentRequirements.requireIntegration : requirements.requireIntegration;
@@ -660,11 +707,22 @@ export function registerIssueCrudWrites(context: WriteContext): void {
         }
       }
     }
+    if (noCheckoutGuard) {
+      try {
+        assertNoCheckoutReclassification(patchRaw as never, noCheckoutGuard);
+      } catch (error) {
+        if (error instanceof WriteCommandError && error.code === "NO_CHECKOUT_RECLASSIFICATION") {
+          throw new ViewerFailure("DELIVERY_BLOCKED", error.message);
+        }
+        throw error;
+      }
+    }
     const result = await writer.write(workspaceId, {
       kind: "update",
       id: readIssueId(params, "issueId"),
       expectedStatus: params.expectedStatus as never,
       patch: patchRaw as never,
+      ...(noCheckoutGuard ? { noCheckoutGuard } : {}),
     });
     await assertAllowed(authorizer, caller, workspaceId);
     if (!result.ok) mapWriteFailure(result.error);

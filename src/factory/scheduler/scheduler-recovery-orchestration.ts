@@ -397,7 +397,7 @@ export async function runSchedulerRecoveryOrchestration(
           continue;
         }
         if (!input.canCreateSession) {
-          plans.push(pendingPlan(plan, "session creation requires checkout provisioning and the runtime client, which this host did not provide"));
+          plans.push(pendingPlan(plan, "session creation requires runtime provisioning, which this host did not provide"));
           continue;
         }
         if (!input.phaseDispatcher) {

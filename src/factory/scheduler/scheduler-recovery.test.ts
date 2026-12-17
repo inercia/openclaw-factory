@@ -156,6 +156,52 @@ function acceptedReceipt(phase: "review" | "integration", row = session(phase ==
 }
 
 describe("phase-aware recovery planning", () => {
+  it("recovers a missing no-checkout primary with task completion guidance", () => {
+    const ticket = card("in_progress", {
+      id: "ob-none",
+      delivery: undefined,
+      repository: undefined,
+      integrationOverride: "none",
+    });
+    const result = plan({ card: ticket, sessions: new Map() })[0];
+    expect(result).toMatchObject({ action: "create", phase: "completion", role: "primary" });
+    if (result?.action === "create") {
+      const prompt = result.message("agent:programador:factory:ob-none");
+      expect(prompt).toContain("no-checkout task completion recovery");
+      expect(prompt).toContain("PROGRESS: CHECK: task: OK:");
+      expect(prompt).not.toContain("exact source SHA");
+    }
+  });
+
+  it("nudges no-checkout recovery for task evidence without a SHA", () => {
+    const ticket = card("in_progress", {
+      id: "ob-none",
+      delivery: undefined,
+      repository: undefined,
+      integrationOverride: "none",
+    });
+    const primary = session("primary", {
+      link: {
+        schemaVersion: 1,
+        workspaceId: "alpha",
+        ticketId: "ob-none",
+        launchSource: "scheduler",
+        role: "primary",
+        schedulerMode: "no-checkout",
+        startedAt: new Date(old).toISOString(),
+      },
+    });
+    const result = plan({
+      card: ticket,
+      sessions: new Map([[linkKey("alpha", "ob-none", "primary"), primary]]),
+    })[0];
+    expect(result).toMatchObject({ action: "nudge", phase: "completion", role: "primary" });
+    if (result?.action === "nudge") {
+      expect(result.message).toContain("PROGRESS: COMPLETION:");
+      expect(result.message).not.toContain("PROGRESS: CHECK: <sha>");
+    }
+  });
+
   it("nudges an idle retained primary only for an accepted scheduler dispatch", () => {
     const token = "scheduler:current";
     const primary = session("primary", {

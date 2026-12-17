@@ -1107,6 +1107,24 @@ describe("delivery transition guard on factory.write.issue.status", () => {
     expect(writes).toMatchObject([{ kind: "status", status: "closed", expectedStatus: "in_review" }]);
   });
 
+  it("guards no-checkout closure on task CHECK or completion evidence", async () => {
+    dependencies.reader.configImpl = () => POLICY;
+    dependencies.reader.showImpl = () => [{
+      ...(DETAIL as Array<Record<string, unknown>>)[0],
+      status: "in_progress",
+      metadata: { "factory.integration": "none" },
+    }];
+    const { writes, close } = guarded();
+    expect((await close()).error?.code).toBe("DELIVERY_BLOCKED");
+    dependencies.reader.commentsImpl = () => [{
+      id: "comment-1",
+      text: "PROGRESS: CHECK: task: OK: verified cluster state; limitations: none",
+      created_at: "2026-12-17T18:00:00Z",
+    }];
+    expect((await close()).ok).toBe(true);
+    expect(writes).toHaveLength(1);
+  });
+
   it("surfaces genuine store refusal from an explicit closure", async () => {
     const { registered } = setup({
       writes: { enabled: true, allowDelete: false, workspaces: ["alpha"] },

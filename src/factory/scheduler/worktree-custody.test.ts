@@ -15,6 +15,14 @@ const facts: CustodyFacts = {
 };
 
 describe("primary worktree custody", () => {
+  it("skips custody for repository-less no-checkout work without adopting a checkout", () => {
+    expect(planCustody({
+      ...facts,
+      repositoryRoot: undefined,
+      metadata: { "factory.integration": "none" },
+    })).toMatchObject({ action: "skip", reason: expect.stringContaining("no code custody") });
+  });
+
   it("refuses missing snapshots, foreign owners, mismatched branches and ambiguous registrations", () => {
     for (const inventory of [
       [{ ...removed, snapshotRef: undefined }],
