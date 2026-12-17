@@ -497,7 +497,7 @@ and verified integration and ticket closure.
 | Source edit and republish | Session/publication workspace and authorized broker action | Primary role owns ticket corrections and preserves the checked/reviewed source lineage |
 | Ticket CHECK/REVIEW, status, rounds and blockers | No authority | Beads and delivery policy are authoritative |
 | Merge and integration | Authorized operator or opt-in session automation for ordinary OpenClaw workflows | Dedicated integrator reconciles or lands the bound PR and proves integration before closure |
-| Session cleanup | Generic archive lifecycle and optional PR auto-archive | Retains the primary and worktrees until verified integration or authorized discard |
+| Session cleanup | Generic archive lifecycle and optional PR auto-archive | Retains the primary and worktrees until verified integration or authorized discard; gates native archive tool calls with that policy |
 
 The following coexistence rules avoid two systems making competing decisions:
 
@@ -522,10 +522,18 @@ The following coexistence rules avoid two systems making competing decisions:
   When Factory policy selects GitHub native auto-merge, GitHub is the landing
   provider and Factory only verifies prerequisites and reconciles `MERGED`;
   this is not the OpenClaw session auto-merge automation.
-- Do not enable **Auto-archive on merge or close** for a Factory ticket. A merged
-  or closed PR can exist before Factory has verified delivery evidence and
-  retained-session cleanup, so generic session archival can remove required
-  custody too early.
+- **Auto-archive on merge or close** may be enabled for a Factory ticket.
+  Factory registers a `before_tool_call` guard for the native `sessions` archive
+  patch. A Factory primary, reviewer or integrator session is blocked while its
+  ticket is unfinished, its link or ticket cannot be read, a run is active, or
+  the configured quiet window has not elapsed. The block names the retained
+  ticket and reason. Closed or no-longer-present tickets pass once the session is
+  idle; unrelated sessions pass through. Native automation therefore retries on
+  a later tick, and the first permitted tick after Factory closure can archive
+  the session. Factory scheduler archival calls the Gateway mutation directly,
+  outside the agent-tool hook, so its own behavior is unchanged. Archival is
+  reversible and remains idempotent; duplicate archive attempts do not require
+  a second special departure path.
 - Disable a competing OpenClaw PR automation before starting a Factory
   correction or integration round. An automation success, no-op or archive is
   never a Factory CHECK, REVIEW, handoff or integration proof.
@@ -3955,14 +3963,12 @@ end-to-end agent run.
 
 ### 12. Archived ticket session
 
-Linked sessions are archived automatically once their ticket leaves active work and the
-session has been idle long enough. The state table lives in
-`src/factory/delivery/archive-policy.ts` and is covered by unit tests: `closed`, a ticket that no
-longer exists, `deferred` and `open` archive after the base window (an `open` ticket only
-after a grace period), `blocked` waits four times as long, and `in_progress`, `pinned`,
-`hooked` or an unreadable state never archive. Archival is reversible; nothing is
-deleted, and the transcript stays. Origin is not a filter: a session started by hand and
-one started by the scheduler follow the same rules.
+Linked sessions are archived automatically after their ticket is closed or no
+longer exists and the session has been idle long enough. The state table lives in
+`src/factory/delivery/archive-policy.ts` and is covered by unit tests; every
+unfinished or unreadable state stays retained. Archival is reversible; nothing
+is deleted, and the transcript stays. Origin is not a filter: a session started
+by hand and one started by the scheduler follow the same rules.
 
 Starting a ticket again restores its archived session instead of creating a new one:
 the session keeps its conversation history and its label, so the launch also works

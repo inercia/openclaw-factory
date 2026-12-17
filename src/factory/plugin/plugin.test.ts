@@ -293,8 +293,9 @@ describe("read-only plugin runtime", () => {
       ok: true,
       payload: { workspaces: [expect.objectContaining({ id: "live" })] },
     });
-    expect(oldHost.hooks[0]!.handler({ prompt: "work the ticket" }, { workspaceDir: oldRoot }))
-      .toMatchObject({ appendSystemContext: expect.stringContaining("packaged `factory` skill") });
+    expect(oldHost.hooks.find((entry) => entry.hook === "before_prompt_build")!.handler(
+      { prompt: "work the ticket" }, { workspaceDir: oldRoot },
+    )).toMatchObject({ appendSystemContext: expect.stringContaining("packaged `factory` skill") });
     await oldRuntime.stop();
   });
 
@@ -643,7 +644,9 @@ describe("read-only plugin runtime", () => {
 
     registerFactoryPlugin(host, { reader: stubReader() });
 
-    expect(host.hooks.map((entry) => entry.hook)).toEqual(["before_prompt_build", "cron_changed"]);
+    expect(host.hooks.map((entry) => entry.hook)).toEqual([
+      "before_tool_call", "before_prompt_build", "cron_changed",
+    ]);
     const handler = host.hooks.find((entry) => entry.hook === "before_prompt_build")!.handler;
     expect(handler({ prompt: "work the ticket" }, { workspaceDir: root })).toMatchObject({
       appendSystemContext: expect.stringContaining("packaged `factory` skill"),
