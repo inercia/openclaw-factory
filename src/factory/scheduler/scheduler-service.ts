@@ -134,7 +134,9 @@ import {
 import { createSchedulerDeliveryProjection } from "./scheduler-delivery-projection.ts";
 import {
   configureNativePrAutomations,
+  freshNativePrAutomations,
   freshNativePrAutomationsForTickets,
+  readNativePrAutomations,
   type NativePrAutomationTicket,
 } from "../delivery/native-pr-automations.ts";
 export { isTransientSchedulerFailure } from "./scheduler-service-support.ts";
@@ -808,6 +810,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
   const pollBoundPullRequests = async (
     workspaceId: string,
     cards: readonly PassCard[],
+    links: SessionLinkIndex,
   ): Promise<void> => {
     const observations = deps.prObservations;
     const observe = deps.observePullRequest;
@@ -816,6 +819,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       readonly card: PassCard;
       readonly pullRequestUrl: string;
       readonly nextPollAt: number;
+      readonly nativeAutoFix?: "absent" | "enabled" | "disabled" | "unknown";
     }[] = [];
     const currentMs = now();
     const policyState = await readPolicy(workspaceId);
@@ -833,15 +837,57 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         if (card.delivery?.blockerCodes?.includes("pull_request_closed_unmerged") ||
             fresh.status?.blockers?.includes("pull_request_closed_unmerged")) continue;
       }
-      const entry = await observations.read({
+      let entry = await observations.read({
         workspaceId,
         ticketId: card.id,
         pullRequestUrl: publication.pullRequestUrl,
         now: currentMs,
       });
+      let nativeAutoFix: "absent" | "enabled" | "disabled" | "unknown" | undefined;
+      const nativeDetectorAvailable = Boolean(serviceContext?.getCron) || Boolean(deps.readNativeAutoFix);
+      if (nativeDetectorAvailable) {
+        try {
+          nativeAutoFix = deps.readNativeAutoFix
+            ? await deps.readNativeAutoFix({ workspaceId, ticketId: card.id })
+            : readNativePrAutomations(nativePrTicket(workspaceId, card, links)).autoFix.state;
+        } catch (error) {
+          nativeAutoFix = "unknown";
+          log(`factory scheduler: ${card.id}: native Auto-fix read failed: ${String(error)}`);
+        }
+        if (nativeAutoFix) {
+          const handedBack = entry?.nativeAutoFix === "enabled" &&
+            (nativeAutoFix === "absent" || nativeAutoFix === "disabled");
+          if (handedBack) {
+            if (!deps.repository) {
+              nativeAutoFix = "enabled";
+              log(`factory scheduler: ${card.id}: native Auto-fix handover comment could not be recorded`);
+            } else {
+              const result = await deps.repository.write(workspaceId, {
+                kind: "comment",
+                id: card.id,
+                text: "PROGRESS: TEXT: Native auto-fix disabled; Factory resumes corrections from new feedback only.",
+              });
+              if (!result.ok) {
+                nativeAutoFix = "enabled";
+                log(`factory scheduler: ${card.id}: native Auto-fix handover comment failed: ${result.error.message}`);
+              }
+            }
+          }
+          if (nativeAutoFix && observations.recordNativeAutoFix) {
+            entry = await observations.recordNativeAutoFix({
+              workspaceId,
+              ticketId: card.id,
+              pullRequestUrl: publication.pullRequestUrl,
+              nativeAutoFix,
+              baselineCurrentFeedback: handedBack && nativeAutoFix !== "enabled",
+              now: currentMs,
+            });
+          }
+        }
+      }
       const nextPollAt = entry ? Date.parse(entry.nextPollAt) : currentMs;
       if (nextPollAt <= currentMs) {
-        due.push({ card, pullRequestUrl: publication.pullRequestUrl, nextPollAt });
+        due.push({ card, pullRequestUrl: publication.pullRequestUrl, nextPollAt, ...(nativeAutoFix ? { nativeAutoFix } : {}) });
       }
     }
     due.sort((left, right) =>
@@ -866,6 +912,9 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
             observation: result.observation,
             revision: result.revision,
             now: now(),
+            pollIntervalMinutes: candidate.nativeAutoFix === "enabled" || candidate.nativeAutoFix === "unknown"
+              ? deps.deliveryGithub?.delegatedPollIntervalMinutes ?? 15
+              : 5,
           });
         } else {
           await observations.recordFailure({
@@ -911,6 +960,41 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     }
   };
 
+  const nativePrTicket = (
+    workspaceId: string,
+    card: PassCard,
+    links: SessionLinkIndex,
+  ): NativePrAutomationTicket => {
+    const publication = card.delivery?.publication;
+    if (!publication) return { id: card.id };
+    const primary = links.get(linkKey(workspaceId, card.id));
+    const publicationIdentity = {
+      publishingSessionKey: publication.publishingSessionKey,
+      pullRequestUrl: publication.pullRequestUrl,
+    };
+    if (!primary || primary.archived === true || primary.linkAmbiguous === true || !primary.sessionId) {
+      return {
+        id: card.id,
+        delivery: {
+          primarySession: { sessionKey: publication.publishingSessionKey },
+          publication: publicationIdentity,
+        },
+      };
+    }
+    const agentId = primary.key.match(/^agent:([^:]+):/)?.[1];
+    return {
+      id: card.id,
+      delivery: {
+        primarySession: {
+          sessionKey: primary.key,
+          ...(agentId ? { agentId } : {}),
+          sessionId: primary.sessionId,
+        },
+        publication: publicationIdentity,
+      },
+    };
+  };
+
   const refreshNativePrAutomations = async (
     workspaceId: string,
     cards: readonly PassCard[],
@@ -920,35 +1004,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     for (const card of cards) {
       const publication = card.delivery?.publication;
       if (!publication) continue;
-      const primary = links.get(linkKey(workspaceId, card.id));
-      if (!primary || primary.archived === true || primary.linkAmbiguous === true || !primary.sessionId) {
-        tickets.push({
-          id: card.id,
-          delivery: {
-            primarySession: { sessionKey: publication.publishingSessionKey },
-            publication: {
-              publishingSessionKey: publication.publishingSessionKey,
-              pullRequestUrl: publication.pullRequestUrl,
-            },
-          },
-        });
-        continue;
-      }
-      const agentId = primary.key.match(/^agent:([^:]+):/)?.[1];
-      tickets.push({
-        id: card.id,
-        delivery: {
-          primarySession: {
-            sessionKey: primary.key,
-            ...(agentId ? { agentId } : {}),
-            sessionId: primary.sessionId,
-          },
-          publication: {
-            publishingSessionKey: publication.publishingSessionKey,
-            pullRequestUrl: publication.pullRequestUrl,
-          },
-        },
-      });
+      tickets.push(nativePrTicket(workspaceId, card, links));
     }
     if (tickets.length) await freshNativePrAutomationsForTickets(tickets);
   };
@@ -1063,6 +1119,23 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       recordIntegrationReceipt: recordAcceptedIntegration,
       now,
       log,
+      readNativeAutoFix: async ({ workspaceId: readWorkspace, ticketId, fresh }) => {
+        if (deps.readNativeAutoFix) {
+          return deps.readNativeAutoFix({ workspaceId: readWorkspace, ticketId, ...(fresh ? { fresh: true } : {}) });
+        }
+        if (!serviceContext?.getCron) return undefined;
+        const [cards, links] = await Promise.all([
+          deps.readCards(readWorkspace),
+          deps.readLinks(readWorkspace),
+        ]);
+        const card = cards.find((entry) => entry.id === ticketId && entry.delivery?.publication);
+        if (!card) return undefined;
+        const ticket = nativePrTicket(readWorkspace, card, links);
+        const state = fresh
+          ? await freshNativePrAutomations(ticket)
+          : readNativePrAutomations(ticket);
+        return state.autoFix.state;
+      },
       reconcilerMode: deps.deliveryReconciler.mode,
       reconcilerPlans,
       ...(deps.markPrObservationHandled ? { markPrObservationHandled: deps.markPrObservationHandled } : {}),
@@ -1453,7 +1526,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       session.archived !== true && !isInterruptedSession(session)
     )?.link.ticketId ?? [...tracked.values()].find((entry) => entry.exclusiveDirect)?.id ??
       liveReservations([...reservations.values()], now()).find((entry) => entry.exclusiveDirect)?.id;
-    await pollBoundPullRequests(intent.workspaceId, cards);
+    await pollBoundPullRequests(intent.workspaceId, cards, links);
     const reconciled = await runDeliveryReconciler(intent.workspaceId, cards);
     cards = reconciled.cards;
     const delivery = await runDeliveryPhases(

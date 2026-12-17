@@ -400,6 +400,79 @@ describe("bound pull-request polling", () => {
     await restarted.tick();
     expect(observe).toHaveBeenCalledTimes(1);
   });
+
+  it("uses the delegated polling interval when native Auto-fix owns the pull request", async () => {
+    const current = Date.parse("2026-12-09T12:00:00.000Z");
+    const card = prCard("ob-5");
+    const observations = createPrObservationStore(retainedPrStore());
+    const service = createFactorySchedulerService(deps({
+      deliveryGithub: { botAllowlist: [], maxCallsPerPass: 10, delegatedPollIntervalMinutes: 15 },
+      prObservations: observations,
+      observePullRequest: vi.fn(async () => ({
+        ok: true as const,
+        observation: prObservation("ob-5"),
+        revision: "fresh:ob-5",
+      })),
+      readNativeAutoFix: async () => "enabled",
+      now: () => current,
+      readCards: async () => [card],
+    }));
+    await service.start({ workspaceId: "openclaw-factory", boardFilter: "" });
+    await service.tick();
+
+    expect((await observations.read({ workspaceId: "openclaw-factory", ticketId: card.id }))?.nextPollAt)
+      .toBe("2026-12-09T12:15:00.000Z");
+  });
+
+  it("records the native Auto-fix handover once and baselines existing feedback", async () => {
+    const current = Date.parse("2026-12-09T12:00:00.000Z");
+    const card = prCard("ob-6");
+    const observations = createPrObservationStore(retainedPrStore());
+    const observed = prObservation("ob-6");
+    observed.reviews.push({
+      id: "review-old", author: "maintainer", authorAssociation: "MEMBER",
+      state: "CHANGES_REQUESTED", commitId: observed.headSha,
+      submittedAt: "2026-12-09T11:00:00.000Z",
+    });
+    observed.threads.push({
+      id: "thread-old", isResolved: false, isOutdated: false, path: "src/example.ts",
+      author: "maintainer", firstComment: null,
+    });
+    await observations.recordSuccess({
+      workspaceId: "openclaw-factory", ticketId: card.id,
+      pullRequestUrl: card.delivery!.publication!.pullRequestUrl,
+      observation: observed, revision: "old", now: current,
+    });
+    await observations.recordNativeAutoFix({
+      workspaceId: "openclaw-factory", ticketId: card.id,
+      pullRequestUrl: card.delivery!.publication!.pullRequestUrl,
+      nativeAutoFix: "enabled", now: current,
+    });
+    const write = vi.fn(async () => ({ ok: true as const, value: {} }));
+    const service = createFactorySchedulerService(deps({
+      prObservations: observations,
+      observePullRequest: vi.fn(),
+      readNativeAutoFix: async () => "disabled",
+      now: () => current,
+      readCards: async () => [card],
+      repository: { write, body: vi.fn() } as FactorySchedulerDeps["repository"],
+    }));
+    await service.start({ workspaceId: "openclaw-factory", boardFilter: "" });
+    await service.tick();
+
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith("openclaw-factory", expect.objectContaining({
+      kind: "comment",
+      id: card.id,
+      text: "PROGRESS: TEXT: Native auto-fix disabled; Factory resumes corrections from new feedback only.",
+    }));
+    expect(await observations.read({ workspaceId: "openclaw-factory", ticketId: card.id }))
+      .toMatchObject({
+        nativeAutoFix: "disabled",
+        handledReviewIds: ["review-old"],
+        handledThreadIds: ["thread-old"],
+      });
+  });
 });
 
 describe("closed-ticket session cleanup", () => {

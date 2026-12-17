@@ -503,11 +503,20 @@ The following coexistence rules avoid two systems making competing decisions:
 
 - OpenClaw's read-only PR rows, GitHub reader and checks view may run alongside
   Factory. They are useful operator views, not delivery evidence.
-- Factory-managed PRs must not also enable **Auto-fix CI & address comments**:
-  Factory already observes feedback and dispatches `pr_changes` or
-  `pr_checks_failed` to the retained primary. Concurrent generic repair loops
-  can edit and republish the same workspace without Factory's episode or handled
-  finding receipts.
+- When a native **Auto-fix CI & address comments** job is enabled for the exact
+  bound session PR, it owns review and check corrections. Factory continues to
+  observe merge, close and publication-head state, but its reconciler waits with
+  `delegated_to_native_auto_fix` instead of dispatching `pr_changes` or
+  `pr_checks_failed`. Ownership is read again immediately before a correction
+  prompt, so enabling Auto-fix between planning and dispatch also suppresses the
+  send. Ambiguous native ownership is fail-safe and suppresses Factory's repair
+  loop; an older host that cannot have session PR jobs keeps the historical
+  Factory-owned behavior when the detector is unavailable.
+- Disabling or removing native Auto-fix hands correction ownership back to
+  Factory. On the first transition pass Factory records a handover comment and
+  baselines the review and thread ids in the current observation, so only new
+  feedback starts a later Factory round. Failed checks are not baselined: a
+  current-head failure can still dispatch `pr_checks_failed` immediately.
 - Factory-managed PRs must not enable **Auto-merge when ready**. The Factory
   integrator owns the configured landing mode and verifies the exact result.
   When Factory policy selects GitHub native auto-merge, GitHub is the landing
@@ -864,14 +873,19 @@ observes at most one result per ticket and at most
 `delivery.github.maxCallsPerPass` results in total (integer 1–50, default 10),
 oldest `nextPollAt` first. A ticket is skipped until `now >= nextPollAt`.
 
-Successful observations schedule the next poll five minutes later. Provider
+Successful observations schedule the next poll five minutes later for
+Factory-owned corrections. A PR delegated to native Auto-fix keeps its
+read-only reconciliation poll but uses the longer configurable
+`delivery.github.delegatedPollIntervalMinutes` interval (15 minutes by
+default); native post-run work can still prompt an immediate pass. Provider
 failures apply exponential backoff, with `Retry-After` as a lower bound, up to
-60 minutes. The observation, handled finding ids, `lastObservedAt`,
-`nextPollAt` and failure count live in the retained PR-observation store, so a
-plugin reload or Gateway restart reuses the same poll schedule and receipt
-episode without another dispatch of handled findings. The scheduler exposes
-those timestamps in `SchedulerDeliveryStatus` and feeds the latest persisted
-result into the same reconciler used by later webhook triggers.
+60 minutes. The observation, native Auto-fix state, handled finding ids,
+`lastObservedAt`, `nextPollAt` and failure count live in the retained
+PR-observation store, so a plugin reload or Gateway restart reuses the same poll
+schedule and receipt episode without another dispatch of handled findings. The
+scheduler exposes those timestamps in `SchedulerDeliveryStatus` and feeds the
+latest persisted result into the same reconciler used by later webhook
+triggers.
 
 ---
 

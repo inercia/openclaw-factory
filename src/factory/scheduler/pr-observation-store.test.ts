@@ -256,6 +256,52 @@ describe("PrObservationStore", () => {
     expect(entry.nextPollAt).toBe("2026-12-09T12:05:00.000Z");
   });
 
+  it("uses a longer configurable success interval for delegated pull requests", async () => {
+    const store = createPrObservationStore(memoryStore());
+    const entry = await store.recordSuccess({
+      ...identity,
+      pullRequestUrl: observation().url,
+      observation: observation(),
+      revision: "revision-delegated",
+      now,
+      pollIntervalMinutes: 15,
+    });
+    expect(entry.nextPollAt).toBe("2026-12-09T12:15:00.000Z");
+  });
+
+  it("baselines all currently observed review and thread ids on native Auto-fix handover", async () => {
+    const store = createPrObservationStore(memoryStore());
+    const pullRequest = observation();
+    pullRequest.reviews.push({
+      id: "review-old", author: "maintainer", authorAssociation: "MEMBER",
+      state: "CHANGES_REQUESTED", commitId: pullRequest.headSha,
+      submittedAt: "2026-12-09T11:00:00.000Z",
+    });
+    pullRequest.threads.push({
+      id: "thread-old", isResolved: false, isOutdated: false, path: "src/example.ts",
+      author: "maintainer", firstComment: null,
+    });
+    await store.recordSuccess({
+      ...identity, pullRequestUrl: pullRequest.url,
+      observation: pullRequest, revision: "revision-1", now,
+    });
+    await store.recordNativeAutoFix({
+      ...identity, pullRequestUrl: pullRequest.url, nativeAutoFix: "enabled", now,
+    });
+
+    const handedBack = await store.recordNativeAutoFix({
+      ...identity,
+      pullRequestUrl: pullRequest.url,
+      nativeAutoFix: "disabled",
+      baselineCurrentFeedback: true,
+      now,
+    });
+
+    expect(handedBack.nativeAutoFix).toBe("disabled");
+    expect(handedBack.handledReviewIds).toEqual(["review-old"]);
+    expect(handedBack.handledThreadIds).toEqual(["thread-old"]);
+  });
+
   it("records handled review and thread ids append-only and idempotently", async () => {
     const store = createPrObservationStore(memoryStore());
     const pullRequest = observation();

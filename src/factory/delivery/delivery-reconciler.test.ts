@@ -360,6 +360,26 @@ describe("decideDeliveryReconciler pull-request observations", () => {
     expect(decision).toMatchObject({ action: "dispatch", phase: "pr_checks_failed", role: "primary" });
   });
 
+  it.each(["enabled", "unknown"] as const)("delegates failed-check correction when native Auto-fix is %s", (nativeAutoFix) => {
+    const decision = decideDeliveryReconciler(pullRequestFacts({
+      nativeAutoFix,
+      pullRequestObservation: { ok: true, revision: "pr-delegated", observation: observation({
+        checks: [{ name: "test", state: "COMPLETED", conclusion: "FAILURE", url: null }],
+      }) },
+    }));
+    expect(decision).toMatchObject({ action: "wait", code: "delegated_to_native_auto_fix" });
+  });
+
+  it.each(["absent", "disabled"] as const)("preserves failed-check correction when native Auto-fix is %s", (nativeAutoFix) => {
+    const decision = decideDeliveryReconciler(pullRequestFacts({
+      nativeAutoFix,
+      pullRequestObservation: { ok: true, revision: "pr-owned", observation: observation({
+        checks: [{ name: "test", state: "COMPLETED", conclusion: "FAILURE", url: null }],
+      }) },
+    }));
+    expect(decision).toMatchObject({ action: "dispatch", phase: "pr_checks_failed" });
+  });
+
   it("dispatches no stale handled aggregate changes-requested review", () => {
     const decision = decideDeliveryReconciler(pullRequestFacts({
       handledReviewIds: ["review-old"],
@@ -394,6 +414,34 @@ describe("decideDeliveryReconciler pull-request observations", () => {
       }) },
     }));
     expect(decision).toMatchObject({ action: "dispatch", phase: "pr_changes", reviewIds: ["review-current"] });
+  });
+
+  it.each(["enabled", "unknown"] as const)("delegates review feedback when native Auto-fix is %s", (nativeAutoFix) => {
+    const decision = decideDeliveryReconciler(pullRequestFacts({
+      nativeAutoFix,
+      pullRequestObservation: { ok: true, revision: "pr-delegated", observation: observation({
+        reviewDecision: "CHANGES_REQUESTED",
+        reviews: [{
+          id: "review-current", author: "trusted", authorAssociation: "MEMBER",
+          state: "CHANGES_REQUESTED", commitId: SHA, submittedAt: "2026-12-09T12:00:00.000Z",
+        }],
+      }) },
+    }));
+    expect(decision).toMatchObject({ action: "wait", code: "delegated_to_native_auto_fix" });
+  });
+
+  it.each(["absent", "disabled"] as const)("preserves review correction when native Auto-fix is %s", (nativeAutoFix) => {
+    const decision = decideDeliveryReconciler(pullRequestFacts({
+      nativeAutoFix,
+      pullRequestObservation: { ok: true, revision: "pr-owned", observation: observation({
+        reviewDecision: "CHANGES_REQUESTED",
+        reviews: [{
+          id: "review-current", author: "trusted", authorAssociation: "MEMBER",
+          state: "CHANGES_REQUESTED", commitId: SHA, submittedAt: "2026-12-09T12:00:00.000Z",
+        }],
+      }) },
+    }));
+    expect(decision).toMatchObject({ action: "dispatch", phase: "pr_changes" });
   });
 
   it("shows but does not dispatch an untrusted author", () => {
