@@ -144,7 +144,10 @@ The configured root must own its direct `.beads` directory. A repository checkou
 | **Store root** | Dedicated store | Owns `<root>/.beads`; initialize with `bd init --prefix ops --non-interactive --skip-agents --skip-hooks` and the supported Dolt server layout. |
 | **Repository checkout** | Git checkout | The checkout itself owns the direct `<root>/.beads` directory; redirects are rejected. |
 
-The store root and ticket repository are separate ownership facts. `factory.workdir` identifies an explicit ticket checkout; Values are not copied between them, and worktrees must be cut from the correct repository.
+The store root and ticket repository are separate ownership facts.
+`factory.workdir` is an optional plain working directory for no-checkout work,
+not a checkout. Values are not copied between ownership levels, and managed
+worktrees must be cut from the correct ticket repository.
 
 Factory manages one loopback `bd serve` endpoint per configured workspace. The bounded CLI remains available as a fallback, so no fresh-install HTTP endpoint needs to be configured manually.
 

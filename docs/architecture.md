@@ -49,6 +49,22 @@ A ticket has one primary regular-session association stored in the session's `fa
 
 The scheduler owns persisted admission state, selection and runtime launch. It does not write ticket status directly and it does not claim policy authority merely because a ticket is selected. See [delivery and ticket sessions](reference/delivery-sessions.md).
 
+Ticket work has three execution modes, selected from the live ticket row:
+
+| Mode | Workspace | Delivery path |
+| --- | --- | --- |
+| **managed** | An isolated checkout cut from `factory.repo`, under explicit `worktreeMode=managed` or the applicable global managed-worktree policy | Repository-changing CHECK/review/handoff/integration flow |
+| **exclusive-direct** | The ticket's primary `factory.repo`, with explicit direct intent and exclusive ownership | Repository-changing delivery, without creating a checkout |
+| **no-checkout** | The agent default workspace or optional plain `factory.workdir`; no checkout is created | Non-code task evidence and closure from `in_progress` |
+
+No-checkout is a strict classification, not a fallback for an invalid code
+ticket. It requires `factory.integration=none`, no `factory.repo`, absent or
+`none` worktree intent, no legacy checkout metadata, no requirement conflict and
+no implementation or delivery evidence. It is exempt from `sessions.worktree`
+`auto`/`required`. A no-checkout session may not become repository-changing in
+place: active or linked tickets reject reclassification; finish or close the
+non-code ticket and file a separate code ticket.
+
 ## Delivery lifecycle
 
 Repository-changing work records current-HEAD `CHECK` evidence, follows the configured review/handoff policy, and closes only after the source SHA is verified in the target. A dedicated integration role owns integration. The plugin records and reconciles policy; it is not itself permission to merge.

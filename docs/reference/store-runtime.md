@@ -1023,7 +1023,15 @@ state instead of being overwritten.
 A ticket can say where its work happens. Start chooses one workspace plan, in
 this order:
 
-1. **Managed worktree.** When the ticket sets metadata `factory.repo` and
+1. **No-checkout.** A ticket with `factory.integration=none`, no
+   `factory.repo`, no managed worktree intent, no legacy `worktree` or
+   `worktreeBranch`, no delivery-requirement conflict and no code-delivery
+   evidence runs in the agent's default workspace. If `factory.workdir` is
+   present, it becomes the plain `cwd`; it is not an isolated checkout. This
+   classification is exempt from `sessions.worktree=auto|required` and takes
+   precedence over that policy. Invalid metadata and ambiguous code evidence
+   are rejected instead of falling through to no-checkout.
+2. **Managed worktree.** When the ticket sets metadata `factory.repo` and
    `worktreeMode` to
    `"managed"`, or `sessions.worktree` is `"auto"` (or `"required"`) and the
    ticket requests isolation, the session asks the Gateway to create one. The ticket
@@ -1035,14 +1043,16 @@ this order:
    recorded primary checkout.
    Managed intent without `factory.repo` is refused; the board's enclosing
    repository is never inferred for this case.
-2. **Ticket worktree.** Only without managed intent/policy: metadata `worktree`
+3. **Ticket worktree.** Only without managed intent/policy: metadata `worktree`
    (absolute path) plus optional `worktreeBranch`. The path must exist, be the
    top of a git worktree, and share the git common directory of the ticket's
    configured workspace. The session runs there and the recorded branch is
    reported, never checked out.
-3. **Ticket repository or directory.** `factory.repo` with `worktreeMode=none`,
-   then legacy metadata `factory.workdir`.
-4. **Agent default.** Nothing recorded: the agent's normal workspace.
+4. **Ticket repository.** `factory.repo` with `worktreeMode=none` runs directly
+   in that primary checkout.
+5. **Agent default.** A repository-backed ticket with nothing else recorded:
+   the agent's normal workspace. New non-code tickets use the explicit
+   no-checkout classification above instead of relying on this fallback.
 
 ```json
 {
@@ -1068,10 +1078,12 @@ uses `git worktree remove` and `git branch -d`, never force flags; dirty,
 locked, unverified or unmerged work is left in place and Start reports the
 branch, path and required operator action.
 
-The scheduler's Next and automatic launches resolve the same plan per ticket: a
-managed policy applies first, then any legacy worktree verification for a
-non-managed ticket, then the ticket directory or agent default. A workspace that is not inside Git fails a managed
-launch before creating a session. Neither the plugin nor an agent runs
+The scheduler's Next and automatic launches resolve the same plan per ticket.
+No-checkout is evaluated before the managed policy, so a valid non-code ticket
+never receives an unrelated repository. Managed policy then applies to code
+tickets, followed by legacy worktree verification, the ticket directory or the
+agent default. A workspace that is not inside Git fails a managed launch before
+creating a session. Neither the plugin nor an agent runs
 `openclaw worktrees create`, `git worktree add` or `bd worktree create`; the Gateway creates the checkout
 on branch `openclaw/<name>` before the session starts. Start, Resume-with-create
 and scheduler launches share the same leftover preflight.
@@ -1083,7 +1095,29 @@ repository is determined from the request and inspected code; ambiguity must
 be asked, not guessed. `worktreeBaseRef` and `worktreeName` are optional managed
 overrides. Agents
 never manufacture a checkout path: session creation provisions it, and the
-agent reports a missing checkout instead of editing the shared checkout.
+agent reports a missing checkout instead of editing the shared checkout. For a
+new non-code ticket, file `factory.integration=none`, omit `factory.repo`, do
+not declare `worktreeMode=managed`, and use `factory.workdir` only when a known
+plain directory is required. Do not write legacy worktree fields.
+
+While a no-checkout ticket is not open, or while it has a live primary link,
+Factory refuses patches that add a repository or managed intent, add legacy
+checkout metadata or change integration away from `none`. An open unlinked
+ticket can still be deliberately reclassified. A no-checkout session that
+discovers code changes are necessary must preserve the non-code result, move to
+blocked with a concrete question, and file or await a separate code ticket; it
+must not edit repository files or silently turn the current ticket into code.
+
+Automatic no-checkout launches consume the scheduler's normal capacity and the
+additional global cap `scheduler.noCheckout.maxConcurrent`. The cap is a whole
+number from 0 to 32, defaults to 1, and counts live no-checkout tracked entries,
+reservations and linked sessions, including those from other scheduler
+instances. Zero disables automatic no-checkout launches but leaves manual Start
+available. No-checkout ranking is unchanged: ordinary priority/readiness rules
+still decide order, and exhaustion is reported as a skip reason. An active
+exclusive-direct episode continues to prevent every new launch, while an active
+no-checkout session counts as workspace competition that prevents entering
+exclusive-direct.
 
 Recorded `worktree` and `worktreeBranch` values are legacy compatibility data.
 Keep them for existing tickets, but do not set, copy, delete, overwrite or

@@ -97,7 +97,10 @@ Validation couples some axes: `inline` requires `linked_session_prompt`;
 `inline` with required review requires `trigger=automatic`; `automatic`
 requires `linked_session_prompt`. A ticket may override the mode with
 `factory.integration=merge|pull_request|none`. Saving a policy changes its
-revision and dispatches nothing by itself.
+revision and dispatches nothing by itself. `factory.integration=none` is also
+the non-code marker used by no-checkout classification when the ticket has no
+repository or code-delivery evidence; it does not by itself convert a
+repository-backed ticket to no-checkout.
 
 #### 1.3. Statuses
 
@@ -2064,6 +2067,9 @@ controls; an unsuccessful check must be resolved before closure. Disabling
 integration never authorizes discarding code: Factory checks repository work
 for dirty files and unintegrated commits before allowing closure. Independent
 review is a separate store policy for delivery that requires integration.
+No-checkout tickets follow `open → in_progress → (blocked) → closed`; closure is
+from `in_progress` with successful task CHECK or completion rationale evidence,
+and they never enter review, publication or integration phases.
 
 #### Editing the overrides
 
@@ -2194,28 +2200,46 @@ from new selection. Pause stops new work, not existing agent work. The UI report
 playing, paused, exhausted and failures rather than silently launching on page
 load.
 
-#### Concurrency and isolated checkouts
+#### Concurrency and execution modes
 
-A scheduler call that may launch more than one ticket requires an isolated
-checkout for every selected ticket. The decision is the same one used by manual
-Start: `worktreeMode=managed` requests a managed checkout, and an unset mode
-inherits `auto` or `required` policy unless the ticket explicitly says `none`.
-Managed intent requires a repository before selection. Explicit `none`, or an
-unset mode under the `off` policy, starts in a shared directory and is therefore
-not eligible for concurrent scheduling.
+Repository-changing scheduler candidates remain subject to the managed/direct
+checkout rules. `worktreeMode=managed` requests a managed checkout, and an unset
+code ticket inherits `auto` or `required` policy unless it explicitly selects
+`none`. Managed intent requires a repository before selection. Direct candidates
+are not launched by the normal isolated selection path.
 
-Effective concurrency is the configured capacity capped by the call's launch
+A no-checkout candidate is the exception: it is explicitly non-code, has
+`factory.integration=none`, no repository, no legacy checkout metadata, no
+delivery conflict and no code evidence. Its mode is independent of the global
+managed policy, so `sessions.worktree=auto|required` does not force a checkout.
+Invalid combinations are rejected with their specific reason; they do not fall
+back to a repository-less directory.
+
+No-checkout launches consume one normal scheduler slot plus the separate
+`scheduler.noCheckout.maxConcurrent` cap. The integer cap ranges from 0 to 32
+and defaults to 1. Live tracked tickets, reservations and linked sessions from
+all scheduler instances count toward it. Zero disables only automatic
+no-checkout launches; manual Start remains available. A cap rejection is
+reported as `no-checkout capacity reached` without changing ranking or ticket
+readiness.
+
+Effective normal concurrency is the configured capacity capped by the call's launch
 limit. Automatic and service passes use the configured capacity; the one-shot
 Next action has an effective concurrency of one and is unchanged even when the
 configured capacity is larger. Capacity zero or one adds no checkout constraint.
 When effective concurrency is greater than one, the shared ranking reports a
-non-isolated candidate as skipped with
+repository-changing candidate that lacks isolation as skipped with
 `no isolated checkout (required for concurrent scheduling)`.
 
 This is metadata-only selection. It never provisions or repairs a worktree and
 does not inspect the filesystem during a pass. The launch resolver remains the
 single place that turns managed intent and policy into a concrete session
 workspace.
+
+Exclusive-direct interaction stays conservative: an active exclusive-direct
+owner blocks every new launch. Conversely, an active no-checkout session is
+workspace competition and prevents fallback into exclusive-direct. These
+checks do not change the underlying leaf-first/priority/readiness ranking.
 
 ### Readiness read, cache and failure
 
@@ -2891,10 +2915,10 @@ one workspace before creating a session:
 
 | Rule | Session request |
 | --- | --- |
+| The row classifies as no-checkout: `factory.integration=none`, no repository or legacy/code evidence, and no conflicting metadata | no `worktree`; optional `factory.workdir` is passed as plain `cwd`, otherwise the agent default applies. The global managed policy is ignored for this mode. |
 | Ticket metadata `worktreeMode` is `managed` with `factory.repo` set, or an applicable global managed policy supplies a source | `worktree: true` plus `cwd` = the validated ticket repository (never an inferred board repository), optional `worktreeBaseRef`/`worktreeName` |
 | No managed request, and ticket metadata `worktree` verifies as a git worktree of the same repository | `cwd` = that path |
 | Otherwise `factory.repo` with `worktreeMode=none` | `cwd` = that primary checkout |
-| Otherwise legacy `factory.workdir` | `cwd` = that directory |
 | Otherwise | no `cwd`; the agent default applies |
 
 A ticket declares managed worktree intent with the flat metadata key
@@ -2904,17 +2928,30 @@ accompany it. The intent selects the managed checkout even when
 tickets that say nothing. Managed intent always outranks a recorded `worktree`.
 The ticket's base ref and name prefix override the global values; absent values fall back to
 `sessions.worktreeBaseRef` and `sessions.worktreeName`. An unsupported
-`worktreeMode` value is ignored with a diagnostic, never guessed.
+`worktreeMode` value is ignored with a diagnostic, never guessed. A valid
+no-checkout row may omit the mode or record `none`; `managed`, legacy checkout
+fields, invalid integration/requirement values or code evidence make the row
+ineligible for that mode.
 
 Agents set both repository and intent when filing repository-changing work,
 using `--metadata '{"factory.repo":"/absolute/git/top-level","worktreeMode":"managed"}'`
 at creation. `worktreeMode` may be `none` when the primary checkout is used
 directly. The repository is chosen from the request and inspected code, never
 from the board; ambiguity is a question. `worktreeBaseRef` and
-`worktreeName` are optional overrides. Read-only and coordination tickets leave
-the flag unset. Agents do not provision a checkout or write a predicted path:
-session creation owns provisioning, and a missing checkout is a setup failure
-to report.
+`worktreeName` are optional overrides. A non-code investigation, operation or
+coordination ticket instead records `factory.integration=none`, omits
+`factory.repo`, does not request a managed checkout, and may record a known
+plain `factory.workdir`. Agents do not provision a checkout or write a
+predicted path: session creation owns provisioning, and a missing checkout is
+a setup failure to report.
+
+No-checkout reclassification is guarded. Once a ticket is not open, or while an
+open ticket has a live primary link, patches cannot add `factory.repo`, managed
+or legacy checkout metadata, or change integration away from `none`. Reclassify
+only an open unlinked ticket deliberately. Otherwise finish or close the
+non-code ticket and file a separate repository-changing ticket. A no-checkout
+agent that discovers required code work reports `PROGRESS: BLOCKED:` plus a
+concrete question; it never edits repository files in that session.
 
 Verification reads the live ticket row (not the client snapshot), checks the
 path's git common directory against the configured workspace root, reads
