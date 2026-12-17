@@ -120,7 +120,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_REF#v}"
-          package="artifacts/openclaw-factory-$version.tgz"
+          package="./artifacts/openclaw-factory-$version.tgz"
           checksum="$package.sha256"
 
           test -f "$package"
