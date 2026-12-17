@@ -23,6 +23,10 @@
 
 Factory is a board and orchestration layer, **not another source of truth**. Operators, the plugin and agents all read the same `bd` store. A ticket status, commit, review or pull request is never treated as delivery on its own.
 
+<p align="center">
+  <img src="assets/factory-board.png" alt="Factory board showing tickets in Open and In progress, filters, view controls and scheduler actions" width="1200">
+</p>
+
 ## Feature highlights
 
 ### A queue you can actually navigate
