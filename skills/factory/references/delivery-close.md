@@ -104,7 +104,15 @@ close.
    merge of the observed target tip. Any extra or hand-made commit is stale and
    requires a new CHECK and, when required, a new source-aware review. Agent and
    registered human provenance remains attached to the original source SHA.
-4. Close code work only after verifying integration of the current SHA into the
+4. Before the guarded close, record exactly one final delivery comment:
+
+   ```bash
+   bd -C <root> --actor '<role actor>' comment <ticket-id> \
+     "PROGRESS: DELIVERY: INTEGRATED: source=<source-sha>: target=<branch>@<result-sha>: checks=<verified summary>: limitations=<text or none>"
+   ```
+
+   Final delivery evidence belongs in Progress; never append it to `notes`.
+5. Close code work only after verifying integration of the current SHA into the
    configured target branch. A commit, push, review or opened pull request is not
    integration. `direct_merge` requires verified local-target ancestry and does
    not require a push; `pull_request` requires authoritative merged state and a
@@ -115,7 +123,7 @@ close.
 ```bash
 bd -C <root> --actor '<role actor>' update <ticket-id> \
   --if-assignee <observed-assignee> --if-status <observed-status> \
-  --status closed --append-notes "DELIVERY: Integrated <sha> into <branch>; Verified: <checks>" --json
+  --status closed --json
 bd -C <root> show <ticket-id> --json
 ```
 
@@ -150,12 +158,14 @@ deployment revision, endpoint response, record counts or the inspected evidence.
    Use `FAILED` when the check fails and leave the ticket `in_progress` or
    `blocked` until it passes. For a rationale-only ticket, a
    `PROGRESS: COMPLETION: <rationale>` comment is sufficient.
-2. Close directly from `in_progress` with the evidence and limitations:
+2. Post final verification evidence and close directly from `in_progress`:
 
    ```bash
+   bd -C <root> --actor '<role actor>' comment <ticket-id> \
+     "PROGRESS: DELIVERY: VERIFIED: result=<verification summary>: limitations=<text or none>"
    bd -C <root> --actor '<role actor>' update <ticket-id> \
      --if-assignee <observed-assignee> --if-status <observed-status> \
-     --status closed --append-notes "DELIVERY: Verified: <result and limitations>" --json
+     --status closed --json
    bd -C <root> show <ticket-id> --json
    ```
 

@@ -1131,6 +1131,16 @@ describe("delivery transition guard on factory.write.issue.status", () => {
       text: "PROGRESS: CHECK: task: OK: verified cluster state; limitations: none",
       created_at: "2026-12-17T18:00:00Z",
     }];
+    expect((await close()).error?.code).toBe("DELIVERY_BLOCKED");
+    dependencies.reader.commentsImpl = () => [{
+      id: "comment-1",
+      text: "PROGRESS: CHECK: task: OK: verified cluster state; limitations: none",
+      created_at: "2026-12-17T18:00:00Z",
+    }, {
+      id: "comment-2",
+      text: "PROGRESS: DELIVERY: VERIFIED: result=cluster state verified: limitations=none",
+      created_at: "2026-12-17T18:01:00Z",
+    }];
     expect((await close()).ok).toBe(true);
     expect(writes).toHaveLength(1);
   });
@@ -1348,8 +1358,9 @@ describe("verified integration", () => {
 
     expect(response.ok, JSON.stringify(response.error)).toBe(true);
     expect(response.payload).toMatchObject({ state: "integrated" });
-    expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toMatchObject({ kind: "comment", text: expect.stringContaining("PROGRESS: DELIVERY: INTEGRATED:") });
+    expect(writes[1]).toMatchObject({
       kind: "delivery",
       expectedStatus: "ready_to_integrate",
       expectedAssignee: "programador",
@@ -1635,8 +1646,9 @@ describe("operator source override", () => {
 
     expect(response.ok, JSON.stringify(response.error)).toBe(true);
     expect(response.payload).toMatchObject({ state: "integrated" });
-    expect(writes).toHaveLength(1);
-    const request = writes[0] as { evidence: string };
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toMatchObject({ kind: "comment", text: expect.stringContaining("PROGRESS: DELIVERY: INTEGRATED:") });
+    const request = writes[1] as { evidence: string };
     const persisted = parseDeliveryEvidence(request.evidence);
     expect(persisted.status).toBe("valid");
     if (persisted.status !== "valid") return;

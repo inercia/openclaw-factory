@@ -674,9 +674,10 @@ export function buildDeliveryPhasePrompt(input: DeliveryPromptInput): string {
       steps: [...deliveryPolicy.integrationVerificationSteps],
       constraints: [...deliveryPolicy.integrationConstraints],
       evidence: [
-        "After verification, re-read the ticket and close with both ownership guards. Preserve the evidence in an auditable note:",
+        "After verification, post one final DELIVERY comment, re-read the ticket and close with both ownership guards:",
         "```sh",
-        `bd --actor '${input.actor}' update ${input.ticketId} --if-assignee <observed-assignee> --if-status <observed-status> --status closed --append-notes "DELIVERY: ${deliveryPolicy.completionNote}" --json`,
+        `bd --actor '${input.actor}' comment ${input.ticketId} "${deliveryPolicy.completionRecord}"`,
+        `bd --actor '${input.actor}' update ${input.ticketId} --if-assignee <observed-assignee> --if-status <observed-status> --status closed --json`,
         `bd show ${input.ticketId} --json`,
         "```",
         "If either guard fails, re-read and stop; never retry with force or claim closure.",

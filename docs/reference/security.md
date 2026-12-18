@@ -582,9 +582,9 @@ The operational sequence for code is:
    and REVIEW records stale automatically.
 4. Reconcile existing effects first. A direct merge is verified in the local
    target; PR publication alone remains pending until provider-confirmed merge.
-5. Close only after the completion check for the current SHA passes and records
-   the resulting commit/merge. A commit, review, push, created PR or ended agent
-   run is not delivery.
+5. Record one validated `PROGRESS: DELIVERY: INTEGRATED:` comment for the
+   resulting commit/merge, then close. A commit, review, push, created PR or
+   ended agent run is not delivery.
 
 For research and other non-code work, closure uses explicit rationale and
 verification evidence instead of inventing a merge. Containers close only when
@@ -599,9 +599,10 @@ tickets. A conflict, dirty tree, target advance, missing authority, unsupported
 policy or unusable primary session is a visible blocker with retained work, not
 a cue to create a replacement session or discard the branch.
 
-Verified delivery closes use one guarded `bd update`: preserve the assignee and
-status observed from a fresh read, set `closed`, and append the integration or
-non-code verification as an auditable `DELIVERY:` note. Then re-read the ticket.
+Verified delivery closes post one append-only `PROGRESS: DELIVERY:` comment,
+then use one guarded `bd update`: preserve the freshly observed assignee and
+status, set `closed`, and re-read the ticket. New final delivery evidence is
+never appended to notes.
 The dedicated integrator actor is attribution only; it does not replace the
 stable Gateway assignee. Stale assignee/status guards and genuine Beads
 refusals remain visible. Never repair a stale or refused close with `--force`.

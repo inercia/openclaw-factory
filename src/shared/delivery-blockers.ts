@@ -803,10 +803,11 @@ export function buildBlockerRecoveryActionPrompt(input: DeliveryRecoveryPromptIn
       ],
       [
         deliveryPolicy.integrationRequired
-          ? "After verified integration only, re-read the ticket and close with both ownership guards; append an auditable DELIVERY note containing the SHA, resulting commit and checks:"
-          : "After proving that no work would be lost, re-read the ticket and close with both ownership guards; append an auditable no-integration rationale and checks:",
+          ? "After verified integration only, post one final DELIVERY comment, re-read the ticket and close with both ownership guards:"
+          : "After proving that no work would be lost, post one final DELIVERY comment, re-read the ticket and close with both ownership guards:",
         "```sh",
-        `bd --actor ${actorFlag} update ${input.ticketId} --if-assignee <observed-assignee> --if-status <observed-status> --status closed --append-notes "DELIVERY: ${deliveryPolicy.completionNote}" --json`,
+        `bd --actor ${actorFlag} comment ${input.ticketId} "${deliveryPolicy.completionRecord}"`,
+        `bd --actor ${actorFlag} update ${input.ticketId} --if-assignee <observed-assignee> --if-status <observed-status> --status closed --json`,
         `bd show ${input.ticketId} --json`,
         "```",
         "If either guard fails, re-read and stop; never retry with force or claim closure.",

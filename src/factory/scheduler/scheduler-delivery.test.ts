@@ -190,7 +190,9 @@ describe("delivery phase planning", () => {
     expect(prompt).toContain("Source is in /worktrees/ob-1");
     expect(prompt).toContain("Re-read main");
     expect(prompt).toContain("bd --actor 'openclaw-integrator:programador:agent:programador:factory:integrator-one' update ob-1");
-    expect(prompt).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --append-notes");
+    expect(prompt).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --json");
+    expect(prompt).toContain("PROGRESS: DELIVERY: INTEGRATED:");
+    expect(prompt).not.toContain("--append-notes");
     expect(prompt).not.toContain(" close ob-1");
     expect(prompt).toContain("If it was already integrated");
     expect(prompt).toContain("Do not write openclawDelivery");

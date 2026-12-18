@@ -138,7 +138,7 @@ describe("shipped Factory skill", () => {
       "--if-assignee",
       "--if-status",
       "dep add",
-      "--status closed --append-notes",
+      "--status closed",
       "history <ticket-id>",
     ]) {
       expect(skill, `missing ${token}`).toContain(token);
@@ -151,6 +151,7 @@ describe("shipped Factory skill", () => {
     expect(skill).not.toContain("npm run delivery:evidence");
     expect(skill).toContain("PROGRESS: CHECK:");
     expect(skill).toContain("PROGRESS: REVIEW:");
+    expect(skill).toContain("PROGRESS: DELIVERY:");
     expect(skill.replace(/\s+/g, " ")).toContain(
       "Never write or repair `metadata.openclawDelivery`",
     );

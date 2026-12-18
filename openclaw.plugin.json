@@ -747,9 +747,9 @@
     }
   },
   "controlUi": {
-    "entry": "dist/control-ui/852774a74f504670b2a80038b95041fe01c7d53505d8bb50c9dfcc93eae29c5e/index.js",
+    "entry": "dist/control-ui/d1c37651ee99700899104bd3846c3c52d459743ce8302a4dc10c87c2f3b27177/index.js",
     "styles": [
-      "dist/control-ui/852774a74f504670b2a80038b95041fe01c7d53505d8bb50c9dfcc93eae29c5e/index.css"
+      "dist/control-ui/d1c37651ee99700899104bd3846c3c52d459743ce8302a4dc10c87c2f3b27177/index.css"
     ]
   },
   "activation": {

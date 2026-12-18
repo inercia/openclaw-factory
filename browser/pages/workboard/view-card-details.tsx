@@ -884,6 +884,7 @@ function CardDetailsContent(props: FactoryProps & { card: FactoryCard }) {
                   active={activeTab() === "progress"}
                   client={props.client}
                   comments={ticketComments()}
+                  notes={ticketBody()?.notes}
                   status={commentsStatus()}
                   reload={reloadComments}
                   writable={action().writable}
