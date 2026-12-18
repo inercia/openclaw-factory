@@ -2,7 +2,7 @@
   "id": "factory",
   "name": "Factory",
   "description": "Guarded Factory work board with sessions, delivery tracking and optional writes for the native bd CLI.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "categories": [
     "productivity"
   ],
@@ -747,9 +747,9 @@
     }
   },
   "controlUi": {
-    "entry": "dist/control-ui/91d643926d78ed69d4bf6f87eac733c09ee087c6586a39524c5a6c4e2123a646/index.js",
+    "entry": "dist/control-ui/fb0c1601aab2394cba653ce2bca194cdaacde9dbf521609f7e09872c03e6b244/index.js",
     "styles": [
-      "dist/control-ui/91d643926d78ed69d4bf6f87eac733c09ee087c6586a39524c5a6c4e2123a646/index.css"
+      "dist/control-ui/fb0c1601aab2394cba653ce2bca194cdaacde9dbf521609f7e09872c03e6b244/index.css"
     ]
   },
   "activation": {
