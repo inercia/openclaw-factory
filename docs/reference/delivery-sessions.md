@@ -208,9 +208,17 @@ cannot authorize a different SHA.
 **Shipped.** Scheduler work is keyed by an **episode**. The delivery episode is
 `status@policyRevision@sourceSha[@targetSha]`
 (`deliveryEpisodeOf` in `src/factory/scheduler/scheduler-delivery.ts`). Recovery
-episodes add the role session, review result and, for blocker retries, the
-blocker code and readiness revision. Receipts and nudge budgets are per episode;
-a changed fact starts a new bounded episode and never inherits an old budget.
+episodes add the semantic role/session, review result and, for blocker retries,
+the blocker code and selected recovery action. The exact readiness revision is
+carried separately and re-read immediately before dispatch as a stale-send
+guard. Audit-only readiness changes, worktree cleanliness and target HEAD
+motion therefore do not reset a recovery cooldown or attempt budget. A semantic
+source, blocker, action, policy or role-session change still starts a bounded
+episode and never inherits an old budget.
+
+A retained session is occupied while its host reports an active run, active
+subagent work or a yielded/pending last-run outcome. A completed transcript turn
+alone is not treated as idleness while that background-work evidence remains.
 
 For direct-merge integration, the accepted prompt receipt and retained
 integrator session also form a delivery lease keyed by the status, policy

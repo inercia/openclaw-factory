@@ -500,6 +500,12 @@ export function registerFactoryViewerGateway(options: FactoryViewerGatewayOption
             ...(isRecord(params.recovery) ? {
               recovery: {
                 action: typeof params.recovery.action === "string" ? params.recovery.action : "recover",
+                ...(typeof params.recovery.phase === "string"
+                  ? { phase: params.recovery.phase as import("../../shared/nudge-policy.ts").DeliveryPhase }
+                  : {}),
+                ...(typeof params.recovery.episode === "string"
+                  ? { episode: params.recovery.episode }
+                  : {}),
                 ...(typeof params.recovery.blockerCode === "string" ? { blockerCode: params.recovery.blockerCode } : {}),
                 ...(typeof params.recovery.readinessRevision === "string"
                   ? { readinessRevision: params.recovery.readinessRevision } : {}),

@@ -52,6 +52,10 @@ export type RecoveryPlan =
       readonly actionableAt: string;
       readonly message: string;
       readonly reason: string;
+      /** Exact delivery freshness guard. It is not part of episode identity. */
+      readonly readinessRevision?: string;
+      readonly recoveryAction?: string;
+      readonly blockerCode?: string;
       readonly reconcileOnly?: boolean;
     }
   | {
@@ -81,6 +85,10 @@ export type RecoveryPlan =
       readonly agentId: string;
       readonly reason: string;
       readonly message: (sessionKey: string) => string;
+      /** Exact delivery freshness guard. It is not part of episode identity. */
+      readonly readinessRevision?: string;
+      readonly recoveryAction?: string;
+      readonly blockerCode?: string;
       /** First attempt is due now; a failure moves it to the cooldown. */
       readonly actionableAt: string;
     }

@@ -51,6 +51,7 @@ import { composeHumanReviewHost, humanReviewPrimaryRunState } from "./human-revi
 import { composeFactoryNativeSessionArchiveGuard } from "./native-session-archive-composition.ts";
 import { composeFactoryNativePullRequestMergeGuard } from "./native-pull-request-merge-composition.ts";
 import { composeFactoryStoreBootstrap } from "./bootstrap-composition.ts";
+import { readRecoveryDispatchReadiness } from "./recovery-readiness.ts";
 export interface FactoryServiceOverrides extends FactoryTransportOverrides {
   readonly repository?: FactoryRepository;
   readonly authorizer?: FactoryViewerAuthorizer;
@@ -379,8 +380,8 @@ export function composeFactoryServices(input: {
         invalidate: (workspaceId) => snapshots.invalidate(workspaceId),
       })
     : undefined;
-  const promptBoardFor = createPromptBoardReader({ config, repository, registry, snapshots, dashboard: dashboardSettings });
-  const promptPlanFor = createPromptPlanReader({ config, dashboard: dashboardSettings, board: promptBoardFor });
+  const promptBoardFor = createPromptBoardReader({ config, repository, registry, snapshots, dashboard: dashboardSettings }); const promptPlanFor = createPromptPlanReader({ config, dashboard: dashboardSettings, board: promptBoardFor });
+  const reconcilerConfirmations = composeReconcilerConfirmations(api); const prObservations = composePrObservationStore(api);
   const phaseDispatcher = runtimeClient ? createTicketPhaseDispatcher({
     client: () => runtimeClient,
     claim: ticketClaim,
@@ -439,14 +440,13 @@ export function composeFactoryServices(input: {
         ...(row.revision ? { revision: row.revision } : {}),
       };
     },
-    readDeliverySha: async (workspaceId, ticketId) => {
-      const delivery = viewerDeliveryState;
-      if (!delivery) return {};
-      const { readiness } = await delivery.readCachedDelivery(workspaceId, ticketId);
-      return { headSha: readiness.headSha, targetSha: readiness.targetSha };
-    },
+    readDeliverySha: (workspaceId, ticketId) => viewerDeliveryState
+      ? readRecoveryDispatchReadiness({
+          delivery: viewerDeliveryState, observations: prObservations, workspaceId, ticketId,
+        })
+      : Promise.resolve({}),
   }) : undefined;
-  const reconcilerConfirmations = composeReconcilerConfirmations(api); const prObservations = composePrObservationStore(api); const schedulerControl = createSchedulerControl(api, {
+  const schedulerControl = createSchedulerControl(api, {
     sessionClaim: ticketClaim,
     deliveryState: () => viewerDeliveryState,
     applyDeliveryReconciliation: async (request) => applyDeliveryReconciliation

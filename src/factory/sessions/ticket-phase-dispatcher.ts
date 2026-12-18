@@ -79,7 +79,10 @@ export interface TicketPhaseDispatchRequest {
   readonly recovery?: {
     readonly action: string;
     readonly phase?: DeliveryPhase;
+    /** Stable semantic scheduler episode; never a mutable readiness fact. */
+    readonly episode?: string;
     readonly blockerCode?: string;
+    /** Fresh readiness revision guarded again immediately before the send. */
     readonly readinessRevision?: string;
   };
   readonly unblock?: {
@@ -167,6 +170,7 @@ export interface TicketPhaseDispatcherDeps {
   readonly readDeliverySha?: (workspaceId: string, ticketId: string) => Promise<{
     readonly headSha?: string;
     readonly targetSha?: string;
+    readonly readinessRevision?: string;
   }>;
   readonly readRunState?: (workspaceId: string, ticketId: string, sessionKey: string) => Promise<boolean | undefined>;
   readonly ingestUnblockAnswers?: (
@@ -285,7 +289,9 @@ function canonicalEpisode(
       ? `@${ticket.delivery.targetSha}` : ""}`;
   }
   const action = request.recovery
-    ? `@${request.recovery.action}@${request.recovery.phase ?? "implementation"}@${request.recovery.blockerCode ?? "no-blocker"}@${request.recovery.readinessRevision ?? "no-revision"}`
+    ? request.recovery.episode
+      ? `@${request.recovery.episode}`
+      : `@${request.recovery.action}@${request.recovery.phase ?? "implementation"}@${request.recovery.blockerCode ?? "no-blocker"}`
     : request.unblock
       ? `@report:${request.unblock.reportId}@answers:${JSON.stringify(
           [...request.unblock.answers]
@@ -422,8 +428,31 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
         if (unblockIngestions.get(ingestionKey) === ingest) unblockIngestions.delete(ingestionKey);
       }
     }
-    const liveSha: { readonly headSha?: string; readonly targetSha?: string } =
+    const liveSha: {
+      readonly headSha?: string;
+      readonly targetSha?: string;
+      readonly readinessRevision?: string;
+    } =
       await deps.readDeliverySha?.(request.workspaceId, request.ticketId).catch(() => ({})) ?? {};
+    const expectedReadinessRevision = request.recovery?.readinessRevision;
+    const observedReadinessRevision = liveSha.readinessRevision ??
+      (!deps.readDeliverySha ? ticket.delivery?.readinessRevision : undefined);
+    if (expectedReadinessRevision && !observedReadinessRevision) {
+      return {
+        state: "failed", workspaceId: request.workspaceId, ticketId: request.ticketId,
+        phase: request.phase, episode: "unresolved", role: phaseRole(request.phase),
+        code: "READINESS_UNVERIFIED",
+        reason: "The current delivery readiness revision could not be verified before dispatch",
+      };
+    }
+    if (expectedReadinessRevision && expectedReadinessRevision !== observedReadinessRevision) {
+      return {
+        state: "failed", workspaceId: request.workspaceId, ticketId: request.ticketId,
+        phase: request.phase, episode: "unresolved", role: phaseRole(request.phase),
+        code: "STALE_READINESS_REVISION",
+        reason: "Delivery readiness changed before dispatch; re-plan the recovery episode",
+      };
+    }
     const episode = canonicalEpisode(effectiveRequest, ticket, policyState, liveSha?.headSha);
     const role = phaseRole(request.phase);
     const identity = JSON.stringify([
@@ -1084,6 +1113,22 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
             agentId,
             link: { ...exact.link, schedulerMode: "no-checkout" },
           });
+        }
+        if (expectedReadinessRevision) {
+          const dispatchReadiness = await deps.readDeliverySha?.(
+            request.workspaceId,
+            request.ticketId,
+          ).catch(() => ({}));
+          const dispatchRevision = dispatchReadiness && "readinessRevision" in dispatchReadiness
+            ? dispatchReadiness.readinessRevision
+            : !deps.readDeliverySha ? ticket.delivery?.readinessRevision : undefined;
+          if (!dispatchRevision || dispatchRevision !== expectedReadinessRevision) {
+            throw Object.assign(new Error(
+              !dispatchRevision
+                ? "The current delivery readiness revision could not be verified before dispatch"
+                : "Delivery readiness changed before dispatch; re-plan the recovery episode",
+            ), { code: !dispatchRevision ? "READINESS_UNVERIFIED" : "STALE_READINESS_REVISION" });
+          }
         }
         const result = await resolveTicketSession({
           client: deps.client(),

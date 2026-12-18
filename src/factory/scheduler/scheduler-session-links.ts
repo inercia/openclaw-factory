@@ -369,6 +369,9 @@ export function readBackendSessionLinks(
         link,
         ...(entryArchived(entry) ? { archived: true } : {}),
         ...(typeof entry.hasActiveRun === "boolean" ? { hasActiveRun: entry.hasActiveRun } : {}),
+        ...(typeof entry.hasActiveSubagentRun === "boolean"
+          ? { hasActiveSubagentRun: entry.hasActiveSubagentRun }
+          : {}),
         ...(typeof entry.status === "string" ? { status: entry.status } : {}),
         ...(entry.abortedLastRun === true ? { abortedLastRun: true } : {}),
         ...(typeof entry.updatedAt === "number" ? { updatedAt: entry.updatedAt } : {}),
