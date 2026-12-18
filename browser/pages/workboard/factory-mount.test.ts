@@ -244,6 +244,7 @@ function mountReusedPage(
     autoCollapseEmpty?: boolean;
     emptyColumnMode?: "show" | "collapse" | "hide";
     noTickets?: boolean;
+    noWorkspace?: boolean;
     snapshotPollIntervalMs?: number;
     startupPreflight?: {
       check(workspaceId: string, refresh: boolean): Promise<FactoryStartupPreflightResult>;
@@ -435,7 +436,7 @@ function mountReusedPage(
     if (method === "factory.viewer.workspaces.list") {
       return {
         schemaVersion: 1,
-        workspaces: [{ id: "alpha" }],
+        workspaces: options.noWorkspace ? [] : [{ id: "alpha" }],
         writes: { enabled: writes.enabled, allowDelete: writes.allowDelete === true },
         ...(options.scheduler ? { scheduler: options.scheduler } : {}),
         ...(options.snapshotPollIntervalMs
@@ -645,6 +646,14 @@ function mountReusedPage(
     emptyColumnMode: options.emptyColumnMode ?? (options.autoCollapseEmpty ? "collapse" : "show"),
     snapshotPollIntervalMs: options.snapshotPollIntervalMs,
     ...(options.startupPreflight ? { startupPreflight: options.startupPreflight } : {}),
+    ...(options.noWorkspace !== undefined
+      ? {
+          stores: {
+            list: (refresh?: boolean) => transport.workspaces({ refresh }),
+            select: (workspaceId: string) => transport.selectWorkspace(workspaceId),
+          },
+        }
+      : {}),
     promptActions: options.promptActionsCapability ?? [],
     ...(options.scheduler ? { scheduler: options.scheduler } : {}),
   })(container, context);
@@ -672,10 +681,41 @@ function mountReusedPage(
     setSchedulerState(patch: Record<string, unknown>) {
       schedulerState = { ...schedulerState, ...patch };
     },
+    configureWorkspace() {
+      options.noWorkspace = false;
+    },
   };
 }
 
 describe("reused Workboard page over the factory transport", () => {
+  it("shows setup guidance without a workspace and recovers on refresh", async () => {
+    const check = vi.fn(async () => ({
+      ok: true as const,
+      workspaceId: "alpha",
+      checkedAt: "2026-12-02T10:00:00.000Z",
+      cached: false,
+      bdVersion: "1.3.4",
+      doltVersion: "2.6.0",
+    }));
+    const { container, calls, factory, configureWorkspace } = mountReusedPage(
+      { enabled: false },
+      { noWorkspace: true, startupPreflight: { check } },
+    );
+
+    await settle(() => expect(container.querySelector(".factory-preflight--failed")?.textContent)
+      .toContain("No Factory workspace is configured"));
+    expect(container.querySelector(".factory-preflight__settings")).not.toBeNull();
+    expect(check).not.toHaveBeenCalled();
+    expect(calls).not.toContain("factory.viewer.snapshot.read");
+
+    configureWorkspace();
+    (container.querySelector(".factory-refresh") as HTMLButtonElement).click();
+    await settle(() => expect(factory.state.loaded).toBe(true));
+    expect(check).toHaveBeenCalledWith("alpha", expect.any(Boolean));
+    expect(container.querySelector(".factory-preflight--failed")).toBeNull();
+    expect(container.textContent).toContain("Ready ticket");
+  });
+
   it("renders startup preflight progress before reading cards", async () => {
     let resolve!: (result: FactoryStartupPreflightResult) => void;
     const check = vi.fn(() => new Promise<FactoryStartupPreflightResult>((next) => {

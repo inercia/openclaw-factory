@@ -427,6 +427,11 @@ describe("snapshot transport", () => {
     const transport = createSnapshotTransport({
       call: async () => ({ workspaces: [] }),
     });
+    await expect(transport.workspaces()).resolves.toEqual([]);
+    await expect(transport.capabilities()).resolves.toMatchObject({
+      enabled: false,
+      create: false,
+    });
     await expect(transport.request("factory.cards.list")).rejects.toMatchObject({
       code: "NO_WORKSPACE",
     });
