@@ -35,6 +35,69 @@ interface ViewerSnapshot {
 }
 
 describe("Factory in real Chromium", () => {
+  it("keeps zero-workspace setup guidance visible after first-load convergence", async () => {
+    const provider = await startDeterministicAgentProvider({
+      steps: [{ text: "No model action is required for zero-workspace verification." }],
+    });
+    const gateway = await startOpenClawFactoryBootstrap({
+      modelsConfig: provider.config.models,
+      agentsConfig: {
+        defaults: provider.config.agents.defaults,
+        list: [{ id: "fixture-agent" }],
+      },
+    });
+    let observer: ChromiumObserver | undefined;
+    let failure: unknown;
+    try {
+      const workspaces = await gateway.call("factory.viewer.workspaces.list", {}) as {
+        workspaces: unknown[];
+      };
+      expect(workspaces.workspaces).toEqual([]);
+
+      observer = await startChromiumObserver({
+        gateway,
+        artifactName: "factory-chromium-no-workspace",
+        waitForCard: false,
+      });
+      const page = observer.page;
+      const setup = page.locator(".factory-preflight--failed");
+      await setup.getByText("No Factory workspace is configured", { exact: false }).waitFor();
+      await page.waitForLoadState("networkidle");
+      expect(await setup.textContent()).toContain(
+        "Create the default store to continue.",
+      );
+      await page.getByRole("button", { name: "Create default store", exact: true }).waitFor();
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await page.getByRole("button", { name: "Refresh", exact: true }).click();
+        await page.waitForLoadState("networkidle");
+        await setup.waitFor();
+        expect(await setup.textContent()).toContain("No Factory workspace is configured");
+      }
+
+      const pageErrors = observer.diagnostics.filter((entry) => entry.kind === "pageerror");
+      const consoleErrors = observer.diagnostics.filter(
+        (entry) => entry.kind === "console" && entry.type === "error",
+      );
+      const failedResponses = observer.diagnostics.filter((entry) => entry.kind === "response");
+      expect(pageErrors).toEqual([]);
+      expect(consoleErrors.every((entry) =>
+        entry.text === "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      )).toBe(true);
+      expect(failedResponses.every((entry) =>
+        entry.url?.includes("/api/users/gateway-owner/avatar") === true
+      )).toBe(true);
+      observer.assertNoPageErrors();
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await observer?.close({ failure });
+      await gateway.close({ failure });
+      await provider.close();
+    }
+  }, 120_000);
+
   it("keeps a healthy store usable while another configured store is unavailable", async () => {
     const alpha = await createSyntheticBeadsFixture({
       prefix: "fu",

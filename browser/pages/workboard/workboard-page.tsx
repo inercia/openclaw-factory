@@ -748,7 +748,10 @@ export function createFactoryPage(
     };
     const initializeStartupPreflight = (refresh = false): Promise<boolean> => {
       const workspaceId = state.workspaceId;
-      if (options?.stores && !workspaceId) return Promise.resolve(false);
+      if (options?.stores && !workspaceId) {
+        if (storesReady && state.stores.length === 0) showMissingWorkspaceSetup();
+        return Promise.resolve(false);
+      }
       if (!options?.startupPreflight) {
         state.startupPreflightStatus = "ready";
         return Promise.resolve(true);
@@ -874,6 +877,7 @@ export function createFactoryPage(
       metadataGeneration += 1;
       metadataLoad = null;
       if (connected) {
+        const hadNoWorkspace = Boolean(options?.stores) && storesReady && state.stores.length === 0;
         // A reconnect is a new chance to read the store list.
         if (options?.stores && storesReady) {
           storesAttempted = false;
@@ -888,9 +892,16 @@ export function createFactoryPage(
         }
         // A reconnect can be a Gateway/plugin generation change. Revalidate
         // once for this page; ordinary focus events reuse the successful state.
-        state.startupPreflightStatus = "idle";
-        state.startupPreflightError = undefined;
-        state.startupPreflightHelpUrl = undefined;
+        // Keep the setup diagnostic while the authoritative list is being
+        // re-read: clearing it here left the board blank until that read
+        // settled, even though the page already knew no workspace existed.
+        if (hadNoWorkspace) {
+          showMissingWorkspaceSetup();
+        } else {
+          state.startupPreflightStatus = "idle";
+          state.startupPreflightError = undefined;
+          state.startupPreflightHelpUrl = undefined;
+        }
         void refreshMetadata();
       } else {
         stop();
