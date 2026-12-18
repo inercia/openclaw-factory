@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LinkedSession } from "../../shared/session-link.ts";
 import {
   guardFactoryNativeSessionArchive,
@@ -31,6 +31,7 @@ function dependencies(input: {
   readonly ticketStatus?: string | "missing" | "error";
   readonly readLinksError?: Error;
   readonly idleMs?: number;
+  readonly recordBlockReason?: FactoryArchiveGuardDependencies["recordBlockReason"];
 } = {}): FactoryArchiveGuardDependencies {
   return {
     readLinks: async () => {
@@ -45,6 +46,7 @@ function dependencies(input: {
     },
     readIdleMs: async () => input.idleMs ?? 60_000,
     now: () => now,
+    ...(input.recordBlockReason ? { recordBlockReason: input.recordBlockReason } : {}),
   };
 }
 
@@ -110,12 +112,14 @@ describe("native Factory session archive guard", () => {
   });
 
   it("blocks mixed targets and reports every blocked Factory session", async () => {
+    const recordBlockReason = vi.fn();
     const deps = dependencies({
       links: [
         linked("agent:main:factory:open", "ob-open"),
         linked("agent:main:factory:active", "ob-active", { hasActiveRun: true }),
       ],
       ticketStatus: "closed",
+      recordBlockReason,
     });
     deps.readTicket = async (_workspaceId, ticketId) => ({
       status: "found",
@@ -138,6 +142,14 @@ describe("native Factory session archive guard", () => {
     expect(result?.blockReason).toContain("ticket ob-open is still in_review");
     expect(result?.blockReason).toContain("ticket ob-active an agent run is active");
     expect(result?.blockReason).not.toContain("agent:main:ordinary");
+    expect(recordBlockReason).toHaveBeenCalledWith(expect.objectContaining({
+      ticketId: "ob-open",
+      concern: "autoArchive",
+    }));
+    expect(recordBlockReason).toHaveBeenCalledWith(expect.objectContaining({
+      ticketId: "ob-active",
+      concern: "autoArchive",
+    }));
   });
 
   it("fails closed on session-link read errors", async () => {

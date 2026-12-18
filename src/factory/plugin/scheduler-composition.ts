@@ -458,7 +458,7 @@ export function createSchedulerControl(
           ...(observation?.handledReviewIds.length ? { handledReviewIds: observation.handledReviewIds } : {}),
           ...(observation?.handledThreadIds.length ? { handledThreadIds: observation.handledThreadIds } : {}),
           ...(observation?.nativeAutoFix ? { nativeAutoFix: observation.nativeAutoFix } : {}),
-          ...(observation?.nativeAutoMerge ? { nativeAutoMerge: observation.nativeAutoMerge } : {}),
+          ...(observation?.nativeAutoMerge ? { nativeAutoMerge: observation.nativeAutoMerge } : {}), ...(observation?.nativeAutoArchive ? { nativeAutoArchive: observation.nativeAutoArchive } : {}),
           ...(readiness.coveredSourceSha ? { publicationHeadCovered: true } : {}),
           ...(observation?.lastObservedAt ? { lastObservedAt: observation.lastObservedAt } : {}),
           ...(observation?.nextPollAt ? { nextPollAt: observation.nextPollAt } : {}),

@@ -5,7 +5,11 @@ import {
   type RepositoryAutoMergePrerequisites,
 } from "../delivery/repository-auto-merge.ts";
 import type { DeliveryCommandRunner } from "../delivery/delivery-integration-host.ts";
-import type { NativeAutoFixState, NativeAutoMergeState } from "../delivery/delivery-reconciler.ts";
+import type {
+  NativeAutoArchiveState,
+  NativeAutoFixState,
+  NativeAutoMergeState,
+} from "../delivery/delivery-reconciler.ts";
 
 export const PR_OBSERVATION_STORE_NAMESPACE = "factory-pr-observations";
 
@@ -29,6 +33,7 @@ export interface PrObservationEntry {
   readonly failures: number;
   readonly nativeAutoFix?: NativeAutoFixState;
   readonly nativeAutoMerge?: NativeAutoMergeState;
+  readonly nativeAutoArchive?: NativeAutoArchiveState;
   readonly repositoryAutoMerge?: RepositoryAutoMergePrerequisites;
 }
 
@@ -104,6 +109,10 @@ function readEntry(value: unknown): PrObservationEntry | undefined {
     ...(value.nativeAutoMerge === "absent" || value.nativeAutoMerge === "enabled" ||
       value.nativeAutoMerge === "disabled" || value.nativeAutoMerge === "unknown"
       ? { nativeAutoMerge: value.nativeAutoMerge }
+      : {}),
+    ...(value.nativeAutoArchive === "absent" || value.nativeAutoArchive === "enabled" ||
+      value.nativeAutoArchive === "disabled" || value.nativeAutoArchive === "unknown"
+      ? { nativeAutoArchive: value.nativeAutoArchive }
       : {}),
     ...(repositoryAutoMerge ? { repositoryAutoMerge } : {}),
   };
@@ -289,6 +298,25 @@ export class PrObservationStore {
         ? existing
         : resetEntry(pullRequestUrl, nowMs);
       recorded = { ...current, nativeAutoMerge: input.nativeAutoMerge };
+      await this.store.register(key, recorded);
+    });
+    return recorded!;
+  }
+
+  async recordNativeAutoArchive(input: ReadPrObservationInput & {
+    readonly nativeAutoArchive: NativeAutoArchiveState;
+  }): Promise<PrObservationEntry> {
+    const key = entryKey(input.workspaceId, input.ticketId);
+    const nowMs = timeMs(input.now);
+    let recorded: PrObservationEntry;
+    await this.serialized(key, async () => {
+      const existing = readEntry(await this.store.lookup(key));
+      const pullRequestUrl = input.pullRequestUrl ?? existing?.pullRequestUrl;
+      if (!pullRequestUrl) throw new TypeError("A pull request URL is required");
+      const current: PrObservationEntry = existing?.pullRequestUrl === pullRequestUrl
+        ? existing
+        : resetEntry(pullRequestUrl, nowMs);
+      recorded = { ...current, nativeAutoArchive: input.nativeAutoArchive };
       await this.store.register(key, recorded);
     });
     return recorded!;

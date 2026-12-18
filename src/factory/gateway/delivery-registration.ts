@@ -43,6 +43,7 @@ import { NonGitDelivery, type DeliveryState, type RequirementEntry } from "./del
 import { createDeliveryRecoveryWorkflows, deliveryRecoveryRoot } from "./delivery-recovery-workflows.ts";
 import { createDeliveryReviewWrite } from "./delivery-review-write.ts";
 import { pullRequestObservationView } from "./pull-request-observation-view.ts";
+import { nativePrAutomationDeliveryView } from "./native-pr-automation-view.ts";
 
 export function registerDeliveryReads(context: ReadContext, delivery: DeliveryState): void {
   const { options, register, schemaVersion, authorizer, requireWorkspace, writableWorkspace } = context;
@@ -346,6 +347,10 @@ export function registerDeliveryReads(context: ReadContext, delivery: DeliverySt
       prObservation,
       options.deliveryGithubBotAllowlist ?? [],
     );
+    const nativeAutomations = nativePrAutomationDeliveryView({
+      workspaceId, ticketId: issueId, hasPublication: Boolean(publication),
+      ...(prObservation ? { observation: prObservation } : {}),
+    });
     const blockers = policy.status === "initialized" && requirements
       ? [...new Set([
           ...readiness.blockers,
@@ -382,6 +387,7 @@ export function registerDeliveryReads(context: ReadContext, delivery: DeliverySt
       ...(readiness.staleReview ? { staleReview: readiness.staleReview } : {}),
       ...(integration ? { integration } : {}),
       ...(publication ? { publication } : {}),
+      ...(nativeAutomations ? { nativeAutomations } : {}),
       ...observationView,
       ...(prObservation?.handledReviewIds.length
         ? { handledReviewIds: prObservation.handledReviewIds }

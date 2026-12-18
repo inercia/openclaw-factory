@@ -821,6 +821,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       readonly nextPollAt: number;
       readonly nativeAutoFix?: "absent" | "enabled" | "disabled" | "unknown";
       readonly nativeAutoMerge?: "absent" | "enabled" | "disabled" | "unknown";
+      readonly nativeAutoArchive?: "absent" | "enabled" | "disabled" | "unknown";
     }[] = [];
     const currentMs = now();
     const policyState = await readPolicy(workspaceId);
@@ -846,6 +847,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       });
       let nativeAutoFix: "absent" | "enabled" | "disabled" | "unknown" | undefined;
       let nativeAutoMerge: "absent" | "enabled" | "disabled" | "unknown" | undefined;
+      let nativeAutoArchive: "absent" | "enabled" | "disabled" | "unknown" | undefined;
       const nativeDetectorAvailable = Boolean(serviceContext?.getCron) || Boolean(deps.readNativeAutoFix);
       if (nativeDetectorAvailable) {
         try {
@@ -854,9 +856,11 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
             ? await deps.readNativeAutoFix({ workspaceId, ticketId: card.id })
             : nativeState.autoFix.state;
           nativeAutoMerge = serviceContext?.getCron ? nativeState.autoMerge.state : undefined;
+          nativeAutoArchive = serviceContext?.getCron ? nativeState.autoArchive.state : undefined;
         } catch (error) {
           nativeAutoFix = "unknown";
           nativeAutoMerge = "unknown";
+          nativeAutoArchive = "unknown";
           log(`factory scheduler: ${card.id}: native PR automation read failed: ${String(error)}`);
         }
         if (nativeAutoFix) {
@@ -898,6 +902,15 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
             now: currentMs,
           });
         }
+        if (nativeAutoArchive && observations.recordNativeAutoArchive) {
+          entry = await observations.recordNativeAutoArchive({
+            workspaceId,
+            ticketId: card.id,
+            pullRequestUrl: publication.pullRequestUrl,
+            nativeAutoArchive,
+            now: currentMs,
+          });
+        }
       }
       const nextPollAt = entry ? Date.parse(entry.nextPollAt) : currentMs;
       if (nextPollAt <= currentMs) {
@@ -907,6 +920,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
           nextPollAt,
           ...(nativeAutoFix ? { nativeAutoFix } : {}),
           ...(nativeAutoMerge ? { nativeAutoMerge } : {}),
+          ...(nativeAutoArchive ? { nativeAutoArchive } : {}),
         });
       }
     }

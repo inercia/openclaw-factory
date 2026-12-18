@@ -6,6 +6,7 @@ import type { FactoryRepository } from "../store/repository.ts";
 import type { FactoryPluginConfig } from "./config.ts";
 import type { FactoryPluginHost } from "./host.ts";
 import { readAgentIds, readLiveArchivePolicy } from "./scheduler-composition.ts";
+import { recordNativePrAutomationBlockReason } from "../delivery/native-pr-automation-status.ts";
 
 /** Compose the native sessions-tool archive guard from live backend dependencies. */
 export function composeFactoryNativeSessionArchiveGuard(input: {
@@ -47,6 +48,7 @@ export function composeFactoryNativeSessionArchiveGuard(input: {
           ? settings.sessions.archiveOnDepartureIdleMs
           : live.idleMs;
       },
+      recordBlockReason: recordNativePrAutomationBlockReason,
     },
   });
 }

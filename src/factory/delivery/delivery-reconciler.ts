@@ -37,6 +37,7 @@ export interface ReconcilerConfirmationFact {
 
 export type NativeAutoFixState = "absent" | "enabled" | "disabled" | "unknown";
 export type NativeAutoMergeState = NativeAutoFixState;
+export type NativeAutoArchiveState = NativeAutoFixState;
 
 /** Facts already resolved by the delivery/readiness authority. */
 export interface ReconcilerFacts {
