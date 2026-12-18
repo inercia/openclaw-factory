@@ -14,6 +14,8 @@ import { progressMarkerSource } from "./progress-marker.ts";
  *   PROGRESS: BLOCKED: TEXT: <body>
  *   PROGRESS: BLOCKED: QUESTION: <body>
  *   PROGRESS: BLOCKED: ANSWER: <n>: <body>
+ *   PROGRESS: BLOCKED: ON-TICKETS: <ticket-id>, <ticket-id>
+ *   PROGRESS: BLOCKED: RELEASED: <source-comment-id>
  *
  * The longest matching prefix is stripped and the rest is the readable body.
  * A comment without a recognised marker is not a progress report.
@@ -24,6 +26,8 @@ export type ProgressKind =
   | "blocked-text"
   | "blocked-question"
   | "blocked-answer"
+  | "blocked-on-tickets"
+  | "blocked-released"
   | "check"
   | "review"
   | "delivery"
@@ -45,6 +49,12 @@ export interface ProgressEntry {
   readonly checks?: string;
   readonly limitations?: string;
   readonly verificationResult?: string;
+  /** Normalized ticket IDs for a valid `blocked-on-tickets` record. */
+  readonly ticketIds?: readonly string[];
+  /** Source ON-TICKETS comment named by a valid `blocked-released` record. */
+  readonly sourceCommentId?: string;
+  /** Stable explanation for a malformed marker that must not become fallback text. */
+  readonly diagnostic?: "blocked_on_tickets_invalid" | "blocked_released_invalid";
 }
 
 interface Rule {
@@ -54,7 +64,30 @@ interface Rule {
 }
 
 const INLINE_BLOCKED_MARKER =
-  /progress:\s*blocked:\s*(?:answer:\s*\d+\s*:|text:|question:)\s*/gi;
+  /progress:\s*blocked:\s*(?:answer:\s*\d+\s*:|text:|question:|on-tickets:|released:)\s*/gi;
+
+const TICKET_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const MAX_BLOCKED_TICKET_IDS = 64;
+
+function parseBlockedTicketIds(body: string): readonly string[] | undefined {
+  const parts = body.split(",");
+  if (parts.length === 0 || parts.length > MAX_BLOCKED_TICKET_IDS) return undefined;
+  const normalized: string[] = [];
+  for (const part of parts) {
+    const ticketId = part.trim();
+    if (!ticketId || !TICKET_ID.test(ticketId)) return undefined;
+    const canonical = ticketId.toLowerCase();
+    if (!normalized.includes(canonical)) normalized.push(canonical);
+  }
+  return normalized.length > 0 ? normalized.sort() : undefined;
+}
+
+function malformedBlockedRecord(
+  source: string,
+  diagnostic: NonNullable<ProgressEntry["diagnostic"]>,
+): ProgressEntry {
+  return { kind: "malformed-record", body: source.trim(), diagnostic };
+}
 
 // Ordered longest-first: the answer form carries a number before its body.
 const RULES: readonly Rule[] = [
@@ -63,6 +96,8 @@ const RULES: readonly Rule[] = [
     pattern: /^progress:\s*blocked:\s*answer:\s*(\d+)\s*:\s*/i,
     numbered: true,
   },
+  { kind: "blocked-released", pattern: /^progress:\s*blocked:\s*released:\s*/i },
+  { kind: "blocked-on-tickets", pattern: /^progress:\s*blocked:\s*on-tickets:\s*/i },
   { kind: "blocked-text", pattern: /^progress:\s*blocked:\s*text:\s*/i },
   { kind: "blocked-question", pattern: /^progress:\s*blocked:\s*question:\s*/i },
   { kind: "progress", pattern: /^progress:\s*text:\s*/i },
@@ -97,6 +132,17 @@ export function parseProgressComment(text: string): ProgressEntry | undefined {
   if (!found) return undefined;
   const source = found.source;
   const body = source.slice(found.match[0].length).trim();
+  if (found.rule.kind === "blocked-on-tickets") {
+    const ticketIds = parseBlockedTicketIds(body);
+    return ticketIds
+      ? { kind: found.rule.kind, body, ticketIds }
+      : malformedBlockedRecord(source, "blocked_on_tickets_invalid");
+  }
+  if (found.rule.kind === "blocked-released") {
+    return body && TICKET_ID.test(body)
+      ? { kind: found.rule.kind, body, sourceCommentId: body }
+      : malformedBlockedRecord(source, "blocked_released_invalid");
+  }
   if (!body) return undefined;
   const number = found.rule.numbered ? Number(found.match[1]) : undefined;
   return {
@@ -188,17 +234,8 @@ export function parseProgressEntries(text: string): ProgressEntry[] {
   // that carry no marker belong to its body rather than being dropped.
   const found = matchMarker(text);
   if (!found) return perLine;
-  const source = found.source;
-  const body = source.slice(found.match[0].length).trim();
-  if (!body) return perLine;
-  const number = found.rule.numbered ? Number(found.match[1]) : undefined;
-  return [
-    {
-      kind: found.rule.kind,
-      body,
-      ...(number !== undefined && Number.isFinite(number) ? { number } : {}),
-    },
-  ];
+  const entry = parseProgressComment(text);
+  return entry ? [entry] : perLine;
 }
 
 /**

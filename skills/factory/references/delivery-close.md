@@ -3,6 +3,23 @@
 Read this before posting a `PROGRESS: CHECK:` record, handing off, integrating or
 closing a ticket.
 
+## Blocked-progress dependency contract
+
+If concrete tracker tickets block the role, post
+`PROGRESS: BLOCKED: ON-TICKETS: <ticket-id-1, ticket-id-2>` together with the
+cause and before the guarded transition to `blocked`. The shared parser validates
+only bounded token syntax, normalizes and deduplicates IDs, and retains the
+source comment ID and timestamp. IDs are untrusted data: do not execute them or
+infer that they exist or are closed. Empty, malformed, oversized or conflicting
+lists are diagnostics and never authorize an unblock.
+
+`PROGRESS: BLOCKED: RELEASED: <source-comment-id>` is scheduler-only evidence
+after a confirmed automatic unblock. It closes only the named ON-TICKETS
+episode; an older dependency list cannot be revived by a release or by a newer
+blocked report without its own fresh ON-TICKETS record. Agent prompts and
+editable templates must preserve the exact role actor, fresh assignee/status
+guards, post-before-transition ordering, verification and failure behavior.
+
 ## Classify the work first
 
 Ask whether the ticket changes repository files. Its title and `worktreeMode` are

@@ -496,6 +496,11 @@ describe("default prompts", () => {
       expect(prompt).toContain("Verify assignee/status before reporting the transition");
       expect(prompt).toContain("PROGRESS: BLOCKED: TEXT:");
       expect(prompt).toContain("PROGRESS: BLOCKED: QUESTION:");
+      expect(prompt).toContain("PROGRESS: BLOCKED: ON-TICKETS:");
+      expect(prompt).toContain("Do not post `RELEASED`");
+      expect(prompt.indexOf("PROGRESS: BLOCKED: ON-TICKETS:")).toBeLessThan(
+        prompt.indexOf("--if-assignee <observed-assignee> --if-status <observed-status> --status blocked --json"),
+      );
       expect(prompt).toContain("never claim the ticket moved");
       expect(prompt).toContain("still attempt both blocker records");
     }
