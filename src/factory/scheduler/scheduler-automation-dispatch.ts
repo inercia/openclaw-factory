@@ -202,6 +202,7 @@ export function cardsFromSnapshot(payload: unknown): {
     ...(typeof row.priority === "number" ? { priorityValue: row.priority } : {}),
     ...(textOf(row.schedulerToken) ? { schedulerToken: textOf(row.schedulerToken) } : {}),
     ...(textOf(row.sessionKey) ? { sessionKey: textOf(row.sessionKey) } : {}),
+    ...(textOf(row.revision) ? { revision: textOf(row.revision) } : {}),
     ...(textOf(row.issueType) ? { type: textOf(row.issueType) } : {}),
     ...(boardId ? { boardId } : {}),
     ...(textOf(row.parentId) ? { parentId: textOf(row.parentId) } : {}),

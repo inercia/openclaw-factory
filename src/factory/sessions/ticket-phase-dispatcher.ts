@@ -518,8 +518,13 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
           (session.link.role ?? "primary") === role,
         );
         const retainedPrimary = ticket.delivery?.primarySession?.sessionKey;
+        const resumesSchedulerRetainedPrimary = request.initiator === "scheduler" &&
+          request.phase === "implementation" && Boolean(retainedPrimary) && Boolean(
+            ticket.repository || ticket.worktree || ticket.delivery?.worktreePath || hasCodeEvidence(ticket),
+          );
         const resumesRetainedPrimary = request.phase === "resume" || request.phase === "unblock" ||
-          (request.phase === "recovery" && request.recovery?.phase === "blocked_answer");
+          (request.phase === "recovery" && request.recovery?.phase === "blocked_answer") ||
+          resumesSchedulerRetainedPrimary;
         if (resumesRetainedPrimary && (scan.incomplete || scan.unknownRows.length > 0)) {
           throw Object.assign(new Error("The retained session listing is incomplete or contains unreadable rows; no replacement session was created"), {
             code: "LINK_UNKNOWN",
@@ -532,6 +537,11 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
           throw Object.assign(new Error("The retained primary session is missing; Resume does not create a replacement session"), {
             code: "SESSION_MISSING",
           });
+        }
+        if (resumesSchedulerRetainedPrimary && exactRole.length === 0) {
+          throw Object.assign(new Error(
+            `The scheduler could not resolve retained primary session ${retainedPrimary} for ${ticket.id}; no replacement session was created`,
+          ), { code: "SESSION_MISSING" });
         }
         if (resumesRetainedPrimary && !retainedPrimary && !manualPrimaryRecovery) {
           throw Object.assign(new Error("The retained primary session evidence is missing; no answer was dispatched"), {

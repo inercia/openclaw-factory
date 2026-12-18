@@ -64,7 +64,12 @@ import {
   type TicketSessionLink,
   type LinkedSession,
 } from "../../shared/session-link.ts";
-import { runTicketDrivenPass, type PassCard, type PassResult } from "../../shared/scheduler-pass.ts";
+import {
+  runTicketDrivenPass,
+  type PassCard,
+  type PassResult,
+  type SchedulerAdmissionStatus,
+} from "../../shared/scheduler-pass.ts";
 import {
   DEFAULT_DEPARTURE_ARCHIVE_POLICY,
   launchTicket,
@@ -132,6 +137,16 @@ import {
   withLifecycleTimeout,
 } from "./scheduler-service-support.ts";
 import { createSchedulerDeliveryProjection } from "./scheduler-delivery-projection.ts";
+
+function recoveryAdmissions(
+  plans: readonly (RecoveryPlan | ProviderRecoveryPlan)[],
+): SchedulerAdmissionStatus[] {
+  return plans.flatMap((plan) =>
+    plan.action === "pending" && /(?:phase|provider) (?:recovery )?prompt accepted|missing session created and phase prompt accepted/.test(plan.reason)
+      ? [{ id: plan.ticketId, state: "nudged" as const, reason: plan.reason }]
+      : [],
+  );
+}
 import {
   configureNativePrAutomations,
   freshNativePrAutomations,
@@ -1630,6 +1645,10 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         pending: plan.pending.length,
         availableSlots: plan.slots,
         heldByOtherInstances: plan.otherCount,
+        ...(() => {
+          const admissions = [...plan.admissions, ...recoveryAdmissions(recovery.plans)];
+          return admissions.length ? { admissions } : {};
+        })(),
         reservations: liveReservations([...reservations.values()], now()).length,
         launches,
         failures,
@@ -1741,6 +1760,10 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       pending: result.selected,
       availableSlots: free,
       heldByOtherInstances: result.heldByOtherInstances,
+      ...(() => {
+        const admissions = [...result.admissions ?? [], ...recoveryAdmissions(recovery.plans)];
+        return admissions.length ? { admissions } : {};
+      })(),
       reservations: liveReservations([...reservations.values()], now()).length,
       launches,
       failures,

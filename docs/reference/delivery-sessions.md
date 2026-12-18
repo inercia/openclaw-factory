@@ -347,6 +347,16 @@ or repoints the shared session. Unreadable results retain a bounded diagnostic
 and retry without consuming an implementation slot. Legacy tracked rows without
 launch provenance are reconciled on the next pass.
 
+Initial eligibility and retained-session admission are separate stages. An
+`open` ticket remains rankable when it has a primary link. After selection, the
+admission path creates one session only when no valid link exists, resumes the
+exact retained primary when it is idle or completed, restores an archived link
+with an observed session id, and counts an active run against capacity without
+duplicating it. Ambiguous, unreadable or re-pointed lineage is reported as a
+recovery blocker rather than hidden or replaced. This path uses the injected
+ticket, policy and session projections; it does not call back into Factory's own
+Gateway read methods.
+
 The scheduler, automation report and Control UI expose the same bounded store
 projection: workspace, verified store project identity, snapshot generation and
 capture times, plus authoritative `open` and `in_progress` counts. Scheduler
@@ -367,7 +377,6 @@ ticket from fresh readiness:
 
 | Observed condition | Phase | Role |
 | --- | --- | --- |
-| `open` with a linked primary | `implementation` | primary |
 | `blocked` with an answered question | `blocked_answer` | primary |
 | `blocked` with a retryable delivery blocker | `blocked_delivery` | retained role |
 | CHECK missing or for another SHA | `evidence` | primary |

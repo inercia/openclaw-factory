@@ -597,6 +597,53 @@ describe("ticket sessions discovered on session rows (ob-3i5.34.1)", () => {
     expect(result.launched.map((record) => record.id)).toEqual(["fresh"]);
   });
 
+  it("routes an eligible quiet linked ticket through the retained session", async () => {
+    const quiet = new Map(links);
+    quiet.set("alpha\u0000manual", {
+      ...quiet.get("alpha\u0000manual")!,
+      status: "done",
+      hasActiveRun: false,
+    });
+    const dispatches: Array<Record<string, unknown>> = [];
+    const harness = pass({
+      cards: [card({ id: "manual" })],
+      links: quiet,
+      capacity: 1,
+      dispatchPhase: async (request) => {
+        dispatches.push(request);
+        return { state: "accepted", sessionKey: "agent:writer:manual", resolution: "resumed" };
+      },
+    });
+    const result = await harness.run();
+    expect(result.launched).toEqual([expect.objectContaining({
+      id: "manual",
+      sessionKey: "agent:writer:manual",
+      resolution: "resumed",
+    })]);
+    expect(dispatches).toHaveLength(1);
+    expect(harness.calls.filter((call) => call.method === "sessions.create")).toHaveLength(0);
+    expect(result.admissions).toContainEqual(expect.objectContaining({ id: "manual", state: "resuming" }));
+  });
+
+  it("counts an active retained primary without selecting or duplicating it", async () => {
+    const active = new Map(links);
+    active.set("alpha\u0000manual", {
+      ...active.get("alpha\u0000manual")!,
+      status: "running",
+      hasActiveRun: true,
+    });
+    const harness = pass({
+      cards: [card({ id: "manual" }), card({ id: "fresh", createdAt: 2_000 })],
+      links: active,
+      capacity: 1,
+    });
+    const result = await harness.run();
+    expect(result.launched).toEqual([]);
+    expect(result.slots).toBe(0);
+    expect(result.heldByOtherInstances).toBe(1);
+    expect(result.admissions).toContainEqual(expect.objectContaining({ id: "manual", state: "active" }));
+  });
+
   it("launches a ticket whose only linked session is archived", async () => {
     // Archiving is how a dead attempt is retired; the ticket must become
     // selectable again instead of being blocked by its transcript link.

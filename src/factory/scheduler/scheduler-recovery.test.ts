@@ -202,7 +202,7 @@ describe("phase-aware recovery planning", () => {
     }
   });
 
-  it("nudges an idle retained primary only for an accepted scheduler dispatch", () => {
+  it("leaves open retained primaries to scheduler admission instead of recovery nudges", () => {
     const token = "scheduler:current";
     const primary = session("primary", {
       key: "agent:programador:factory:open",
@@ -230,18 +230,22 @@ describe("phase-aware recovery planning", () => {
     };
     const open = card("open", { revision: "ticket:1", schedulerToken: token });
     expect(plan({ card: open, sessions: links(primary), schedulerToken: token, launchReceipts: [receipt] }))
-      .toMatchObject([{ action: "nudge", phase: "implementation", role: "primary", sessionKey: primary.key }]);
+      .toMatchObject([{
+        action: "pending",
+        phase: "implementation",
+        reason: "open work is routed through scheduler selection and retained-session admission",
+      }]);
 
     expect(plan({ card: open, sessions: links(primary), schedulerToken: token })[0])
-      .toMatchObject({ action: "pending", reason: expect.stringContaining("accepted initial scheduler receipt") });
+      .toMatchObject({ action: "pending", reason: expect.stringContaining("scheduler selection") });
     expect(plan({ card: open, sessions: new Map(), schedulerToken: token, launchReceipts: [receipt] })[0])
-      .toMatchObject({ action: "pending", reason: expect.stringContaining("initial scheduler dispatch") });
+      .toMatchObject({ action: "pending", reason: expect.stringContaining("scheduler selection") });
     expect(plan({
       card: open,
       sessions: links({ ...primary, link: { ...primary.link, schedulerToken: "scheduler:old" } }),
       schedulerToken: token,
       launchReceipts: [receipt],
-    })[0]).toMatchObject({ action: "pending", reason: expect.stringContaining("receipt") });
+    })[0]).toMatchObject({ action: "pending", reason: expect.stringContaining("scheduler selection") });
   });
 
   it("fails closed for unsafe or recent open-dispatch sessions", () => {

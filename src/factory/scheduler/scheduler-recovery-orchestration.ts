@@ -102,7 +102,7 @@ export async function runSchedulerRecoveryOrchestration(
   readonly escalations: number;
   readonly summaries: readonly RecoveryTicketSummary[];
 }> {
-  const { workspaceId, cards, links, hostSend, exclusiveOwnerId, token, tracked, reservations, parked, deliveryReceipts, recoveryRecords, launchReceipts } = input;
+  const { workspaceId, cards, links, hostSend, exclusiveOwnerId, token, tracked, reservations, parked, deliveryReceipts, recoveryRecords } = input;
 
     const policyState = await input.readPolicy(workspaceId);
     const capacityAvailable = input.capacity > 0;
@@ -153,8 +153,6 @@ export async function runSchedulerRecoveryOrchestration(
       policyState: state,
       deliveryReceipts: [...deliveryReceipts.values()],
       records: recoveryRecords,
-      schedulerToken: token,
-      launchReceipts: [...launchReceipts.values()],
       config: nudgeConfig,
       autoBlockOnExhaustion: input.autoBlockOnExhaustion,
       ...(nudgeTemplate ? { promptTemplate: nudgeTemplate } : {}),
