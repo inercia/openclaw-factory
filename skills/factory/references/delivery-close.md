@@ -19,6 +19,11 @@ episode; an older dependency list cannot be revived by a release or by a newer
 blocked report without its own fresh ON-TICKETS record. Agent prompts and
 editable templates must preserve the exact role actor, fresh assignee/status
 guards, post-before-transition ordering, verification and failure behavior.
+The latest report wins, and the source comment ID—not reordered or deduplicated
+ID-list text—identifies one consumable episode. An automatic move to `open`
+does not launch or resume work; normal readiness, capacity, assignment and
+retained-session rules still apply. A later block needs a new comment ID even
+when the same normalized blocker IDs are repeated.
 
 ## Classify the work first
 

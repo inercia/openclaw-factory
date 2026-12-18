@@ -243,7 +243,7 @@ export async function reconcileDependencyUnblocks(input: {
     };
     input.records.set(id, reservation);
     try {
-      await input.persist(true);
+      if (!await input.persist(true)) throw new Error("reservation persistence did not confirm durability");
     } catch (error) {
       input.records.delete(id);
       mutable.failed++;

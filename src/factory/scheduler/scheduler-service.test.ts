@@ -4861,6 +4861,24 @@ it("runs dependency-unblock reconciliation once and exposes its pass counts", as
   await service.stopService();
 });
 
+it("does not overwrite scheduler state or unblock after a state-read failure", async () => {
+  const store = memoryStore();
+  store.read = async () => {
+    throw new Error("state backend unavailable");
+  };
+  const service = await withService(createFactorySchedulerService(deps({
+    store,
+    unblockWhenDependenciesClosedFor: () => true,
+  })));
+  const status = await service.start({ workspaceId: "openclaw-factory", boardFilter: "selected" });
+  expect(status.state).toBe("error");
+  expect(status.reason).toContain("not durable");
+  expect(store.writes).toBe(0);
+  await service.tick();
+  expect(store.writes).toBe(0);
+  await service.stopService();
+});
+
 describe("last scan summary", () => {
   it("records a service scan, merges an automation report and survives restart", async () => {
     const store = memoryStore();

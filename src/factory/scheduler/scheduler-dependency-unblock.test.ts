@@ -92,7 +92,7 @@ function fixture(options: {
     now: () => 1_700_000_000_000,
     log: vi.fn(),
   });
-  return { run, records, statuses, readFresh, readComments, write, persist };
+  return { run, records, statuses, targets, comments, readFresh, readComments, write, persist };
 }
 
 it("reserves durably, performs one guarded open transition, and records release", async () => {
@@ -158,6 +158,99 @@ it("re-reads an uncertain status write before classifying it", async () => {
   await unknown.run();
   expect(unknown.records.get(id)?.state).toBe("unresolved");
   expect(unknown.statuses.get("ob-1")).toBe("blocked");
+});
+
+it("authorizes only distinct fresh comment episodes across a complete loop", async () => {
+  const f = fixture();
+  await f.run();
+  expect(f.statuses.get("ob-1")).toBe("open");
+
+  f.statuses.set("ob-1", "blocked");
+  await f.run();
+  expect(f.statuses.get("ob-1")).toBe("blocked");
+  expect(f.write.mock.calls.filter(([, request]) => request.kind === "status")).toHaveLength(1);
+
+  f.comments.set("ob-1", [
+    comment("zz-human-report", "PROGRESS: BLOCKED: TEXT: waiting for a person"),
+    comment("ob-1-comment", "PROGRESS: BLOCKED: ON-TICKETS: ob-2"),
+  ]);
+  await f.run();
+  expect(f.statuses.get("ob-1")).toBe("blocked");
+
+  f.comments.set("ob-1", [
+    comment("zzz-new-dependency-report", "PROGRESS: BLOCKED: ON-TICKETS: ob-2, OB-2"),
+    comment("zz-human-report", "PROGRESS: BLOCKED: TEXT: waiting for a person"),
+    comment("ob-1-comment", "PROGRESS: BLOCKED: ON-TICKETS: ob-2"),
+  ]);
+  await f.run();
+  expect(f.statuses.get("ob-1")).toBe("open");
+  expect(f.write.mock.calls.filter(([, request]) => request.kind === "status")).toHaveLength(2);
+  expect(f.records.get(dependencyUnblockEpisodeId("store", "ob-1", "zzz-new-dependency-report"))?.state)
+    .toBe("consumed");
+});
+
+it.each(["pinned", "open", "in_progress", "deferred", "missing"])(
+  "does not treat a %s blocker as closed",
+  async (status) => {
+    const f = fixture({ targets: status === "missing" ? [] : [{ id: "ob-2", status }] });
+    const summary = await f.run();
+    expect(summary.waiting).toBe(1);
+    expect(f.write).not.toHaveBeenCalled();
+    expect(f.statuses.get("ob-1")).toBe("blocked");
+  },
+);
+
+it("fails closed when comments, reservation persistence, or the final guard fail", async () => {
+  const unreadable = fixture();
+  unreadable.readFresh.mockImplementation(async (_workspaceId, request) => {
+    if (request.command === "comments") throw new Error("comments unavailable");
+    return ok(request.command === "list" ? [] : [row("ob-1")]);
+  });
+  expect((await unreadable.run()).failed).toBe(1);
+  expect(unreadable.write).not.toHaveBeenCalled();
+
+  for (const failure of [false, new Error("state write failed")]) {
+    const persistence = fixture();
+    if (failure === false) persistence.persist.mockResolvedValueOnce(false);
+    else persistence.persist.mockRejectedValueOnce(failure);
+    expect((await persistence.run()).failed).toBe(1);
+    expect(persistence.write).not.toHaveBeenCalled();
+    expect(persistence.records.size).toBe(0);
+  }
+
+  const conflicted = fixture();
+  conflicted.write.mockImplementationOnce(async () => ({
+    ok: false as const,
+    error: new FactoryReadError("conflict", "another scheduler won"),
+    durationMs: 1,
+  }));
+  const summary = await conflicted.run();
+  expect(summary.conflicted).toBe(1);
+  expect(conflicted.statuses.get("ob-1")).toBe("blocked");
+  expect(conflicted.write.mock.calls.filter(([, request]) => request.kind === "status")).toHaveLength(1);
+});
+
+it("does not retry a confirmed transition when release-comment persistence fails", async () => {
+  const f = fixture();
+  f.write.mockImplementation(async (_workspaceId, request) => {
+    if (request.kind === "status") {
+      f.statuses.set(request.id, request.status);
+      return ok({});
+    }
+    return {
+      ok: false as const,
+      error: new FactoryReadError("write_failed", "release unavailable"),
+      durationMs: 1,
+    };
+  });
+  const summary = await f.run();
+  expect(summary.released).toBe(1);
+  expect(f.records.get(dependencyUnblockEpisodeId("store", "ob-1", "ob-1-comment"))?.state)
+    .toBe("consumed");
+
+  f.statuses.set("ob-1", "blocked");
+  await f.run();
+  expect(f.write.mock.calls.filter(([, request]) => request.kind === "status")).toHaveLength(1);
 });
 
 it("does not write for active sessions, cycles, self references, or non-closed targets", async () => {

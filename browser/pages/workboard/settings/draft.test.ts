@@ -76,6 +76,18 @@ describe("dashboard settings drafts", () => {
     });
   });
 
+  it("resets an inherited dependency-unblock authorization without changing defaults", () => {
+    expect(buildSchedulingDraft({
+      ...schedulingInput(),
+      settings: {
+        sources: { "scheduler.unblockWhenDependenciesClosed": "store" },
+      } as never,
+      resetUnblockWhenDependenciesClosed: true,
+    })).toEqual({
+      scheduler: { unblockWhenDependenciesClosed: null },
+    });
+  });
+
   it("characterizes the section validation bounds", () => {
     expect(validateSessionsDraft(0)).toBeUndefined();
     expect(validateSessionsDraft(-1)).toBe("archive_idle");
