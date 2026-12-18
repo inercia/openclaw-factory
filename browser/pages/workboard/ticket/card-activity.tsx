@@ -247,6 +247,7 @@ const PROMPT_SUMMARY_CLASSES: readonly PromptClass[] = [
   "VERIFY",
   "REVIEW",
   "INTEGRATE",
+  "RECONCILE",
 ];
 const PROMPT_SUMMARY_INITIATORS: readonly PromptInitiator[] = ["user", "system"];
 

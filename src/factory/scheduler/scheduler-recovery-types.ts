@@ -52,6 +52,7 @@ export type RecoveryPlan =
       readonly actionableAt: string;
       readonly message: string;
       readonly reason: string;
+      readonly reconcileOnly?: boolean;
     }
   | {
       readonly action: "escalate";

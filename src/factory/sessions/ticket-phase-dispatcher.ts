@@ -313,6 +313,7 @@ function phaseIdempotencyKey(
     request.workspaceId,
     request.ticketId,
     episode,
+    request.phase === "integration" && request.reconcileOnly ? "reconcile_only" : "normal",
     role,
     agentId,
   ].map((part) => encodeURIComponent(part)).join(":")}`;

@@ -38,7 +38,12 @@ export interface SchedulerDeliveryOrchestrationInput {
   readonly runStateOf: (links: SessionLinkIndex) => (key: string) => boolean | undefined;
   readonly persist: (required?: boolean) => Promise<boolean>;
   readonly recordFailure: (reason: string) => void;
-  readonly recordPhasePrompt: (workspaceId: string, ticketId: string, phase: DeliveryPhasePlan["phase"]) => Promise<void>;
+  readonly recordPhasePrompt: (
+    workspaceId: string,
+    ticketId: string,
+    phase: DeliveryPhasePlan["phase"],
+    reconcileOnly: boolean,
+  ) => Promise<void>;
   readonly recordIntegrationReceipt: (input: {
     readonly id: string;
     readonly workspaceId: string;
@@ -237,7 +242,9 @@ export async function runSchedulerDeliveryOrchestration(
         ? `pr_changes:${revalidated.episode}:${idsHash}`
         : revalidated.phase === "pr_checks_failed"
           ? `pr_checks_failed:${revalidated.episode}:${idsHash || "none"}`
-          : `delivery:${workspaceId}:${card.id}:${revalidated.episode}`;
+          : revalidated.phase === "integration"
+            ? `delivery:${workspaceId}:${card.id}:${revalidated.episode}:${revalidated.reconcileOnly ? "reconcile_only" : "integrate"}`
+            : `delivery:${workspaceId}:${card.id}:${revalidated.episode}`;
       const effectiveReview = card.delivery?.effectiveReview;
       const humanReview = card.delivery?.humanReview;
       const decisionSource = effectiveReview?.commentId && effectiveReview.commentId === humanReview?.commentId
@@ -250,6 +257,11 @@ export async function runSchedulerDeliveryOrchestration(
         phase: revalidated.phase,
         episode: revalidated.episode,
         role: revalidated.role,
+        ...(revalidated.policyRevision ? { policyRevision: revalidated.policyRevision } : {}),
+        ...(revalidated.sourceSha ? { sourceSha: revalidated.sourceSha } : {}),
+        ...(revalidated.phase === "integration"
+          ? { purpose: revalidated.reconcileOnly ? "reconcile_only" as const : "integrate" as const }
+          : {}),
         sentAt: new Date(input.now()).toISOString(),
         ...(revalidated.reconcileOnly ? { reconcileOnly: true } : {}),
         ...(decisionSource ? { decisionSource } : {}),
@@ -345,7 +357,7 @@ export async function runSchedulerDeliveryOrchestration(
             input.recordFailure(`${card.id}: handled PR finding ids could not be recorded after send: ${String(error)}`);
           }
         }
-        await input.recordPhasePrompt(workspaceId, card.id, revalidated.phase);
+        await input.recordPhasePrompt(workspaceId, card.id, revalidated.phase, revalidated.reconcileOnly === true);
         if (revalidated.phase === "integration") {
           try {
             await input.recordIntegrationReceipt({

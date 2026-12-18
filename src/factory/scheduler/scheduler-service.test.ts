@@ -630,13 +630,22 @@ describe("readPersistedState", () => {
         ticketId: "ob-1",
         phase: "integration",
         episode: "episode:1",
+        policyRevision: "policy:1",
+        sourceSha: "a".repeat(40),
+        purpose: "reconcile_only",
         sessionKey: "agent:programador:primary",
-        role: "primary",
+        role: "integrator",
         sentAt: "2026-11-19T00:00:01.000Z",
       }],
     });
     expect(state?.deliveryReceipts).toHaveLength(1);
-    expect(state?.deliveryReceipts?.[0]?.episode).toBe("episode:1");
+    expect(state?.deliveryReceipts?.[0]).toMatchObject({
+      episode: "episode:1",
+      policyRevision: "policy:1",
+      sourceSha: "a".repeat(40),
+      purpose: "reconcile_only",
+      role: "integrator",
+    });
   });
 
   it("restores failed delivery attempts without a session key but drops keyless accepted receipts", () => {

@@ -162,6 +162,11 @@ function readDeliveryReceipts(raw: unknown): DeliveryPhaseReceipt[] {
     if (!sessionKey && entry.failed !== true) continue;
     receipts.push({
       id, workspaceId, ticketId, episode, sentAt, phase: entry.phase, role: entry.role,
+      ...(typeof entry.policyRevision === "string" ? { policyRevision: entry.policyRevision } : {}),
+      ...(typeof entry.sourceSha === "string" ? { sourceSha: entry.sourceSha } : {}),
+      ...(entry.purpose === "integrate" || entry.purpose === "reconcile_only"
+        ? { purpose: entry.purpose }
+        : {}),
       ...(sessionKey ? { sessionKey } : {}),
       ...(entry.reconcileOnly === true ? { reconcileOnly: true } : {}),
       ...(entry.state === "pending" || entry.state === "sent" || entry.state === "failed"

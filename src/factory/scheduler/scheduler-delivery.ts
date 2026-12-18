@@ -29,6 +29,10 @@ export interface DeliveryPhaseReceipt {
   readonly ticketId: string;
   readonly phase: "review" | "publication" | "pr_changes" | "pr_checks_failed" | "integration";
   readonly episode: string;
+  /** Stable delivery intent facts. Older receipts recover them from episode. */
+  readonly policyRevision?: string;
+  readonly sourceSha?: string;
+  readonly purpose?: "integrate" | "reconcile_only";
   /** Absent only for a failed attempt that could not establish a role session. */
   readonly sessionKey?: string;
   readonly role: DeliveryPhaseRole;
@@ -71,6 +75,8 @@ interface DeliveryPhasePlanBase {
   readonly episode: string;
   readonly reconcileOnly?: boolean;
   readonly attempt?: number;
+  readonly sourceSha?: string;
+  readonly policyRevision?: string;
   readonly role: DeliveryPhaseRole;
   readonly reason: string;
   readonly sessionKey?: string;
@@ -206,6 +212,31 @@ export function deliveryEpisodeOf(
     : currentSha;
   const target = phase === "integration" && delivery?.targetSha ? `@${delivery.targetSha}` : "";
   return `${card.status}@${policyRevision}@${work}${target}`;
+}
+
+function episodeLeaseOf(episode: string): {
+  readonly status: string;
+  readonly policyRevision: string;
+  readonly sourceSha: string;
+} | undefined {
+  const [status, policyRevision, sourceSha, _targetSha, extra] = episode.split("@");
+  if (!status || !policyRevision || !sourceSha || extra !== undefined) return undefined;
+  // Integration episodes optionally append the observed target. Delivery intent
+  // is the status, policy revision and source; target motion is an observation.
+  return { status, policyRevision, sourceSha };
+}
+
+function receiptMatchesIntegrationLease(
+  receipt: DeliveryPhaseReceipt,
+  expected: { readonly status: string; readonly policyRevision: string; readonly sourceSha: string },
+): boolean {
+  const episode = episodeLeaseOf(receipt.episode);
+  const status = receipt.episode.split("@", 1)[0];
+  const policyRevision = receipt.policyRevision ?? episode?.policyRevision;
+  const sourceSha = receipt.sourceSha ?? episode?.sourceSha;
+  return policyRevision === expected.policyRevision &&
+    sourceSha?.toLowerCase() === expected.sourceSha.toLowerCase() &&
+    status === expected.status;
 }
 
 /** Agent id embedded in a role session key (`agent:<agentId>:factory:…`). */
@@ -712,15 +743,26 @@ export function planDeliveryPhases(input: PlanDeliveryPhasesInput): DeliveryPhas
       entry.workspaceId === input.workspaceId && entry.ticketId === card.id &&
       entry.phase === "integration" && entry.episode === episode && entry.role === integrationRole,
     );
-    const accepted = attempts.findLast((entry) => !entry.failed && (!reconcileOnly || entry.reconcileOnly));
+    const lease = {
+      status: card.status,
+      policyRevision: input.policyState.revision,
+      sourceSha: currentSha,
+    };
+    const leaseReceipts = input.receipts.filter((entry) =>
+      entry.workspaceId === input.workspaceId && entry.ticketId === card.id &&
+      entry.phase === "integration" && entry.role === integrationRole &&
+      !entry.failed && receiptMatchesIntegrationLease(entry, lease),
+    );
+    const acceptedNormal = leaseReceipts.findLast((entry) =>
+      (entry.purpose ?? (entry.reconcileOnly ? "reconcile_only" : "integrate")) === "integrate");
+    const acceptedReconcile = leaseReceipts.findLast((entry) =>
+      (entry.purpose ?? (entry.reconcileOnly ? "reconcile_only" : "integrate")) === "reconcile_only");
+    const accepted = reconcileOnly ? acceptedReconcile : acceptedNormal;
     // Legacy primary receipts never satisfy the dedicated-role episode. An
     // accepted integrator link, however, remains exact and cannot be swapped.
     const expectedSessionKey = integratorSession?.key;
-    const changedSession = expectedSessionKey !== undefined && input.receipts.some((entry) =>
-      entry.workspaceId === input.workspaceId && entry.ticketId === card.id &&
-      entry.phase === "integration" && entry.role === integrationRole &&
-      !entry.failed && entry.sessionKey !== expectedSessionKey,
-    );
+    const changedSession = expectedSessionKey !== undefined &&
+      leaseReceipts.some((entry) => entry.sessionKey !== expectedSessionKey);
     if (changedSession) {
       plans.push(pending(card, "integration", episode, integrationRole,
         `the ${integrationRole} session changed after an accepted integration prompt; explicit recovery is required`));
@@ -731,6 +773,19 @@ export function planDeliveryPhases(input: PlanDeliveryPhasesInput): DeliveryPhas
     if (attemptCount >= MAX_INTEGRATION_ATTEMPTS) {
       plans.push(pending(card, "integration", episode, integrationRole,
         `integration attempt limit reached (${MAX_INTEGRATION_ATTEMPTS}) for this source and target; explicit recovery is required`));
+      continue;
+    }
+    const integratorRun = integratorSession ? linkedRunState(integratorSession) : undefined;
+    if (acceptedNormal && integratorSession?.key === acceptedNormal.sessionKey &&
+        (integratorRun === "active" || integratorRun === "unknown") &&
+        (reconcileOnly || episode !== acceptedNormal.episode)) {
+      plans.push(pending(card, "integration", episode, integrationRole,
+        "the accepted integration for this source is still active or uncertain; no duplicate prompt is sent after target movement"));
+      continue;
+    }
+    if (!reconcileOnly && delivery.blockerCodes?.includes("target_advanced")) {
+      plans.push(pending(card, "integration", episode, integrationRole,
+        "the target advanced before a verified integration receipt; revalidate the new target before any integration effect"));
       continue;
     }
     const planned = sessionPlan({
@@ -759,7 +814,14 @@ export function planDeliveryPhases(input: PlanDeliveryPhasesInput): DeliveryPhas
         reason: `integration for ${card.id} is already scheduled in this pass for this repository and target`,
       });
     }
-    plans.push({ ...planned, parentSession, reconcileOnly, attempt: attemptCount + 1 });
+    plans.push({
+      ...planned,
+      parentSession,
+      reconcileOnly,
+      attempt: attemptCount + 1,
+      sourceSha: currentSha,
+      policyRevision: input.policyState.revision,
+    });
   }
   return plans;
 }

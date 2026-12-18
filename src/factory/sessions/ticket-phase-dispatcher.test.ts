@@ -543,6 +543,29 @@ describe("authoritative ticket phase dispatcher", () => {
     expect(String(second.sends[0]?.idempotencyKey)).toBe(String(first.sends[0]?.idempotencyKey));
   });
 
+  it("separates close-only reconciliation idempotency from a normal integration", async () => {
+    const normal = fixture();
+    const reconciliation = fixture();
+    await normal.dispatcher.dispatch({
+      workspaceId: "main",
+      ticketId: "ob-1",
+      phase: "integration",
+      initiator: "scheduler",
+      schedulerToken: "scheduler:1",
+    });
+    await reconciliation.dispatcher.dispatch({
+      workspaceId: "main",
+      ticketId: "ob-1",
+      phase: "integration",
+      initiator: "scheduler",
+      schedulerToken: "scheduler:1",
+      reconcileOnly: true,
+    });
+    expect(String(reconciliation.sends[0]?.idempotencyKey))
+      .not.toBe(String(normal.sends[0]?.idempotencyKey));
+    expect(String(reconciliation.sends[0]?.idempotencyKey)).toContain("reconcile_only");
+  });
+
   it("scopes create and send idempotency by workspace and ticket", async () => {
     const first = fixture({ mutateTicket: (ticket) => {
       ticket.id = "ob-1";

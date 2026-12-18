@@ -38,6 +38,7 @@ export const PROMPT_CLASSES = [
   "VERIFY",
   "REVIEW",
   "INTEGRATE",
+  "RECONCILE",
 ] as const;
 
 export type PromptClass = (typeof PROMPT_CLASSES)[number];

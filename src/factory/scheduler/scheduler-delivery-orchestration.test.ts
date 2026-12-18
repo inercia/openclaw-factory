@@ -195,3 +195,107 @@ describe("PR correction delivery orchestration", () => {
     })]);
   });
 });
+
+describe("direct-merge integration delivery orchestration", () => {
+  it("persists close-only purpose and classifies its prompt separately", async () => {
+    const primary: LinkedSession = {
+      key: "agent:programador:factory:primary",
+      hasActiveRun: false,
+      link: {
+        schemaVersion: 1,
+        workspaceId: "alpha",
+        ticketId: "ob-1",
+        launchSource: "manual",
+        role: "primary",
+        startedAt: "2026-12-01T00:00:00.000Z",
+      },
+    };
+    const integrator: LinkedSession = {
+      key: "agent:programador:factory:integrator",
+      hasActiveRun: false,
+      link: {
+        schemaVersion: 1,
+        workspaceId: "alpha",
+        ticketId: "ob-1",
+        launchSource: "scheduler",
+        role: "integrator",
+        startedAt: "2026-12-01T00:00:00.000Z",
+      },
+    };
+    const links: SessionLinkIndex = new Map([
+      [linkKey("alpha", "ob-1", "primary"), primary],
+      [linkKey("alpha", "ob-1", "integrator"), integrator],
+    ]);
+    const card: PassCard = {
+      id: "ob-1",
+      title: "Close merged work",
+      status: "ready_to_integrate",
+      agentId: "programador",
+      delivery: {
+        status: "valid",
+        revision: "evidence:1",
+        repositoryId: "github.com/acme/repo",
+        targetBranch: "main",
+        implementationSha: "a".repeat(40),
+        headSha: "a".repeat(40),
+        targetSha: "b".repeat(40),
+        worktreePath: "/worktrees/ob-1",
+        primarySession: { sessionKey: primary.key, agentId: "programador" },
+        check: { sha: "a".repeat(40), result: "OK", text: "verified" },
+        blockerCodes: ["nothing_to_integrate"],
+      },
+    };
+    const directPolicy: DeliveryPolicyState = {
+      ...policyState,
+      policy: {
+        ...policyState.policy,
+        integrationMode: "direct_merge",
+      },
+    };
+    const dispatch = vi.fn(async () => ({
+      state: "accepted" as const,
+      workspaceId: "alpha",
+      ticketId: card.id,
+      phase: "integration" as const,
+      episode: `ready_to_integrate@policy:1@${"a".repeat(40)}@${"b".repeat(40)}`,
+      role: "integrator" as const,
+      sessionKey: integrator.key,
+    }));
+    const recordPhasePrompt = vi.fn(async () => undefined);
+    const receipts = new Map<string, DeliveryPhaseReceipt>();
+
+    await runSchedulerDeliveryOrchestration({
+      workspaceId: "alpha",
+      cards: [card],
+      links,
+      backendLaunch: true,
+      token: "scheduler:1",
+      receipts,
+      knownAgentIds: ["programador"],
+      agentAccess: () => ({ filesystem: "write", exec: true }),
+      readPolicy: async () => directPolicy,
+      readCards: async () => [card],
+      readLinks: async () => links,
+      cardsWithDeliveryRecords: async (_workspaceId, rows) => rows,
+      client: () => ({ request: async () => undefined }),
+      phaseDispatcher: { dispatch },
+      runStateOf: () => () => false,
+      persist: vi.fn(async () => true),
+      recordFailure: vi.fn(),
+      recordPhasePrompt,
+      recordIntegrationReceipt: vi.fn(async () => undefined),
+      now: () => Date.parse("2026-12-01T00:01:00.000Z"),
+      log: vi.fn(),
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ reconcileOnly: true }));
+    expect(recordPhasePrompt).toHaveBeenCalledWith("alpha", "ob-1", "integration", true);
+    expect([...receipts.values()][0]).toMatchObject({
+      phase: "integration",
+      reconcileOnly: true,
+      purpose: "reconcile_only",
+      sourceSha: "a".repeat(40),
+      policyRevision: "policy:1",
+    });
+  });
+});
