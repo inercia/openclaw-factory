@@ -46,6 +46,7 @@ export interface DashboardSettings {
   readonly schedulerCleanupOrphanSessions?: boolean;
   readonly schedulerAutoCloseCompletedEpics?: boolean;
   readonly schedulerAutoIntegrate: boolean;
+  readonly schedulerUnblockWhenDependenciesClosed: boolean;
   /** Board timing overrides; enable, cooldown and the cap stay global. */
   readonly nudge?: {
     readonly idleMinutes?: number;
@@ -78,6 +79,7 @@ export interface DashboardSettingsPatch {
     readonly cleanupOrphanSessions?: boolean | null;
     readonly autoCloseCompletedEpics?: boolean | null;
     readonly autoIntegrate?: boolean | null;
+    readonly unblockWhenDependenciesClosed?: boolean | null;
     readonly nudgeIdleMinutes?: number | null;
     readonly nudgeInProgressMinutes?: number | null;
   } | null;
@@ -131,6 +133,7 @@ function parse(value: unknown): DashboardSettings {
     schedulerCleanupOrphanSessions: value.schedulerCleanupOrphanSessions === true,
     schedulerAutoCloseCompletedEpics: value.schedulerAutoCloseCompletedEpics === true,
     schedulerAutoIntegrate: value.schedulerAutoIntegrate !== false,
+    schedulerUnblockWhenDependenciesClosed: value.schedulerUnblockWhenDependenciesClosed === true,
     ...(typeof value.schedulerCapacity === "number"
       ? { schedulerCapacity: value.schedulerCapacity }
       : {}),

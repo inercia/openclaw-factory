@@ -861,7 +861,7 @@ export function buildWriteArguments(request: FactoryWriteRequest): string[] | Co
       // Dashboard settings carry prompt text and action lists, so they get the
       // larger value budget; the key shape stays an allowlist.
       const dashboardKey = isDashboardPromptConfigKey(request.key)
-        || /^custom\.openclaw\.dashboard\.(?:schemaVersion|sessions\.(?:group|wakeUpEnabled|archiveOnDeparture|archiveOnDepartureIdleMs|openAfterStart|worktree|worktreeBaseRef|worktreeName)|scheduler\.(?:capacity|cleanupOrphanSessions|autoCloseCompletedEpics)|deferrals\.autoWake)$/.test(request.key);
+        || /^custom\.openclaw\.dashboard\.(?:schemaVersion|sessions\.(?:group|wakeUpEnabled|archiveOnDeparture|archiveOnDepartureIdleMs|openAfterStart|worktree|worktreeBaseRef|worktreeName)|scheduler\.(?:capacity|cleanupOrphanSessions|autoCloseCompletedEpics|unblockWhenDependenciesClosed)|deferrals\.autoWake)$/.test(request.key);
       const key = storeKey || dashboardKey ? request.key : assertDeliveryPolicyConfigKey(request.key);
       if (request.action === "unset") return ["config", "unset", key, "--json"];
       if (storeKey || dashboardKey) {

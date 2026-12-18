@@ -1737,6 +1737,8 @@
       "dashboardSettingsArchiveIdleMs": "Archivar tras inactividad (ms)",
       "dashboardSettingsAutoCloseCompletedEpics": "Cerrar automáticamente las épicas completadas",
       "dashboardSettingsAutoCloseCompletedEpicsHelp": "Mientras el planificador esté activo, cierra las épicas de los tableros seleccionados que tengan al menos un hijo y cuyos hijos directos estén todos cerrados.",
+      "dashboardSettingsUnblockWhenDependenciesClosed": "Desbloquear ticket al resolverse las dependencias",
+      "dashboardSettingsUnblockWhenDependenciesClosedHelp": "Mueve a abierto un ticket bloqueado cuando todos los bloqueadores explícitos estén cerrados. La preparación normal de dependencias sigue aplicándose.",
       "dashboardSettingsCleanupOrphanSessions": "Eliminar sesiones cuyos tickets ya no existen",
       "dashboardSettingsCleanupOrphanSessionsHelp": "Mientras el planificador esté activo, elimina las sesiones inactivas de Factory de este tablero solo si sus tickets vinculados ya no existen.",
       "dashboardSettingsCapacity": "Lanzamientos simultáneos",

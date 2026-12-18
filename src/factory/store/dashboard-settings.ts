@@ -85,6 +85,7 @@ export type DashboardSettingKey =
   | "scheduler.cleanupOrphanSessions"
   | "scheduler.autoCloseCompletedEpics"
   | "scheduler.autoIntegrate"
+  | "scheduler.unblockWhenDependenciesClosed"
   | "scheduler.capacity"
   | "scheduler.nudgeIdleMinutes"
   | "scheduler.nudgeInProgressMinutes"
@@ -98,6 +99,7 @@ export interface DashboardSettingsResolution {
   readonly schedulerCleanupOrphanSessions: boolean;
   readonly schedulerAutoCloseCompletedEpics: boolean;
   readonly schedulerAutoIntegrate: boolean;
+  readonly schedulerUnblockWhenDependenciesClosed: boolean;
   readonly prompts?: DashboardPrompts;
   readonly sessions?: DashboardSessions;
   readonly schedulerCapacity?: number;
@@ -133,6 +135,7 @@ export interface DashboardSettingsPatch {
         readonly cleanupOrphanSessions?: boolean | null;
         readonly autoCloseCompletedEpics?: boolean | null;
         readonly autoIntegrate?: boolean | null;
+        readonly unblockWhenDependenciesClosed?: boolean | null;
         readonly nudgeIdleMinutes?: number | null;
         readonly nudgeInProgressMinutes?: number | null;
       }
@@ -158,6 +161,7 @@ const KEYS = {
   schedulerCleanupOrphanSessions: `${DASHBOARD_CONFIG_PREFIX}scheduler.cleanupOrphanSessions`,
   schedulerAutoCloseCompletedEpics: `${DASHBOARD_CONFIG_PREFIX}scheduler.autoCloseCompletedEpics`,
   schedulerAutoIntegrate: `${DASHBOARD_CONFIG_PREFIX}scheduler.autoIntegrate`,
+  schedulerUnblockWhenDependenciesClosed: `${DASHBOARD_CONFIG_PREFIX}scheduler.unblockWhenDependenciesClosed`,
   schedulerCapacity: `${DASHBOARD_CONFIG_PREFIX}scheduler.capacity`,
   schedulerNudgeIdleMinutes: `${DASHBOARD_CONFIG_PREFIX}scheduler.nudgeIdleMinutes`,
   schedulerNudgeInProgressMinutes: `${DASHBOARD_CONFIG_PREFIX}scheduler.nudgeInProgressMinutes`,
@@ -180,6 +184,7 @@ const KEY_OF: Readonly<Record<DashboardSettingKey, string>> = {
   "sessions.worktreeBaseRef": KEYS.sessionsWorktreeBaseRef,
   "sessions.worktreeName": KEYS.sessionsWorktreeName,
   "scheduler.autoIntegrate": KEYS.schedulerAutoIntegrate,
+  "scheduler.unblockWhenDependenciesClosed": KEYS.schedulerUnblockWhenDependenciesClosed,
   "scheduler.capacity": KEYS.schedulerCapacity,
   "scheduler.cleanupOrphanSessions": KEYS.schedulerCleanupOrphanSessions,
   "scheduler.autoCloseCompletedEpics": KEYS.schedulerAutoCloseCompletedEpics,
@@ -203,6 +208,7 @@ type ParsedValue =
   | { readonly type: "cleanup"; readonly value: boolean }
   | { readonly type: "autoClose"; readonly value: boolean }
   | { readonly type: "autoIntegrate"; readonly value: boolean }
+  | { readonly type: "dependencyUnblock"; readonly value: boolean }
   | { readonly type: "deferrals"; readonly field: "autoWake"; readonly value: boolean };
 
 /** Builds the one per-dashboard settings seam shared by read and update. */
@@ -266,6 +272,7 @@ export function parseDashboardSettings(
       schedulerCleanupOrphanSessions: false,
       schedulerAutoCloseCompletedEpics: false,
       schedulerAutoIntegrate: true,
+      schedulerUnblockWhenDependenciesClosed: false,
       ...(plugin.prompts ? { prompts: plugin.prompts } : {}),
       ...(plugin.sessions ? { sessions: plugin.sessions } : {}),
       ...(plugin.schedulerCapacity !== undefined
@@ -289,6 +296,7 @@ export function parseDashboardSettings(
   let schedulerCleanupOrphanSessions = false;
   let schedulerAutoCloseCompletedEpics = false;
   let schedulerAutoIntegrate = true;
+  let schedulerUnblockWhenDependenciesClosed = false;
   let schedulerCapacity = plugin.schedulerCapacity;
   const nudge: Record<string, unknown> = { ...(plugin.nudge ?? {}) };
   const deferrals: Record<string, unknown> = { ...(plugin.deferrals ?? {}) };
@@ -316,6 +324,9 @@ export function parseDashboardSettings(
     else if (parsed.value.type === "cleanup") schedulerCleanupOrphanSessions = parsed.value.value;
     else if (parsed.value.type === "autoClose") schedulerAutoCloseCompletedEpics = parsed.value.value;
     else if (parsed.value.type === "autoIntegrate") schedulerAutoIntegrate = parsed.value.value;
+    else if (parsed.value.type === "dependencyUnblock") {
+      schedulerUnblockWhenDependenciesClosed = parsed.value.value;
+    }
     else schedulerCapacity = parsed.value.value;
     sources[key] = "store";
   }
@@ -333,6 +344,7 @@ export function parseDashboardSettings(
     schedulerCleanupOrphanSessions,
     schedulerAutoCloseCompletedEpics,
     schedulerAutoIntegrate,
+    schedulerUnblockWhenDependenciesClosed,
     ...(hasCapacity && schedulerCapacity !== undefined ? { schedulerCapacity } : {}),
     ...(hasNudge ? { nudge: nudge as NudgeTimingOverrides } : {}),
     ...(hasDeferrals ? { deferrals: deferrals as unknown as DashboardDeferrals } : {}),
@@ -445,6 +457,7 @@ export function planDashboardSettingsUpdate(
       "cleanupOrphanSessions",
       "autoCloseCompletedEpics",
       "autoIntegrate",
+      "unblockWhenDependenciesClosed",
       "nudgeIdleMinutes",
       "nudgeInProgressMinutes",
     ], "scheduler");
@@ -457,6 +470,11 @@ export function planDashboardSettingsUpdate(
     setKey("scheduler.autoIntegrate", patch.scheduler.autoIntegrate, (value) =>
       typeof value === "boolean" ? { value: String(value) } : { error: "scheduler.autoIntegrate must be a boolean" },
     );
+    setKey("scheduler.unblockWhenDependenciesClosed", patch.scheduler.unblockWhenDependenciesClosed, (value) =>
+      typeof value === "boolean"
+        ? { value: String(value) }
+        : { error: "scheduler.unblockWhenDependenciesClosed must be a boolean" },
+    );
     setKey("scheduler.capacity", patch.scheduler.capacity, serializeCapacity);
     setKey("scheduler.nudgeIdleMinutes", patch.scheduler.nudgeIdleMinutes, (value) =>
       serializeNudgeMinutes(validators, "idleMinutes", value),
@@ -468,6 +486,7 @@ export function planDashboardSettingsUpdate(
     setKey("scheduler.cleanupOrphanSessions", null, () => ({}));
     setKey("scheduler.autoCloseCompletedEpics", null, () => ({}));
     setKey("scheduler.autoIntegrate", null, () => ({}));
+    setKey("scheduler.unblockWhenDependenciesClosed", null, () => ({}));
     setKey("scheduler.capacity", null, () => ({}));
     setKey("scheduler.nudgeIdleMinutes", null, () => ({}));
     setKey("scheduler.nudgeInProgressMinutes", null, () => ({}));
@@ -534,6 +553,11 @@ function parseStoreValue(
     return stored === "true" || stored === "false"
       ? { value: { type: "autoIntegrate", value: stored === "true" } }
       : { error: 'scheduler.autoIntegrate must be "true" or "false"' };
+  }
+  if (key === "scheduler.unblockWhenDependenciesClosed") {
+    return stored === "true" || stored === "false"
+      ? { value: { type: "dependencyUnblock", value: stored === "true" } }
+      : { error: 'scheduler.unblockWhenDependenciesClosed must be "true" or "false"' };
   }
   if (key === "scheduler.capacity") {
     const parsed = serializeCapacity(stored);

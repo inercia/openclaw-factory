@@ -28,6 +28,7 @@ const schedulingInput = (): SchedulingDraftInput => ({
   cleanupOrphanSessions: false,
   autoCloseCompletedEpics: false,
   autoIntegrate: true,
+  unblockWhenDependenciesClosed: false,
   capacity: "",
   nudgeIdleMinutes: 15,
   nudgeInProgressMinutes: 30,
@@ -36,6 +37,7 @@ const schedulingInput = (): SchedulingDraftInput => ({
   resetNudgeIdleMinutes: false,
   resetNudgeInProgressMinutes: false,
   resetAutoWake: false,
+  resetUnblockWhenDependenciesClosed: false,
 });
 
 describe("dashboard settings drafts", () => {
@@ -60,12 +62,14 @@ describe("dashboard settings drafts", () => {
       ...schedulingInput(),
       capacity: "8",
       autoIntegrate: false,
+      unblockWhenDependenciesClosed: true,
       nudgeIdleMinutes: 45,
       resetAutoWake: true,
     })).toEqual({
       scheduler: {
         capacity: 8,
         autoIntegrate: false,
+        unblockWhenDependenciesClosed: true,
         nudgeIdleMinutes: 45,
       },
       deferrals: { autoWake: null },

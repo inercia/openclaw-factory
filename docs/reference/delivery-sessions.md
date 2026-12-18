@@ -3744,6 +3744,7 @@ The board snapshot uses the same closed-leaf rule:
 - `{{board.scheduler.cleanupOrphanSessions}}`
 - `{{board.scheduler.autoCloseCompletedEpics}}`
 - `{{board.scheduler.autoIntegrate}}`
+- `{{board.scheduler.unblockWhenDependenciesClosed}}`
 - `{{board.nudge.enabled}}`
 - `{{board.nudge.idleMinutes}}`
 - `{{board.nudge.inProgressMinutes}}`
@@ -3792,6 +3793,7 @@ The board snapshot uses the same closed-leaf rule:
 - `{{board.sources.schedulerCleanupOrphanSessions}}`
 - `{{board.sources.schedulerAutoCloseCompletedEpics}}`
 - `{{board.sources.schedulerAutoIntegrate}}`
+- `{{board.sources.schedulerUnblockWhenDependenciesClosed}}`
 - `{{board.sources.schedulerCapacity}}`
 - `{{board.sources.schedulerNudgeIdle}}`
 - `{{board.sources.schedulerNudgeInProgress}}`

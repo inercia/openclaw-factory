@@ -231,6 +231,43 @@ describe("dashboard settings", () => {
     expect((await service.read("store")).schedulerAutoCloseCompletedEpics).toBe(false);
   });
 
+  it("persists the dependency-unblock opt-in and resets it to the default", async () => {
+    const state = repositoryWith({});
+    const service = createDashboardSettingsService({ repository: state.repository, plugin, validators });
+    expect((await service.read("store")).schedulerUnblockWhenDependenciesClosed).toBe(false);
+
+    await service.update("store", { scheduler: { unblockWhenDependenciesClosed: true } });
+    expect(state.configState["custom.openclaw.dashboard.scheduler.unblockWhenDependenciesClosed"])
+      .toBe("true");
+    expect((await service.read("store")).schedulerUnblockWhenDependenciesClosed).toBe(true);
+    expect((await service.read("store")).sources["scheduler.unblockWhenDependenciesClosed"])
+      .toBe("store");
+
+    const reset = await service.update("store", {
+      scheduler: { unblockWhenDependenciesClosed: null },
+    });
+    expect(reset.schedulerUnblockWhenDependenciesClosed).toBe(false);
+    expect(state.configState).not.toHaveProperty(
+      "custom.openclaw.dashboard.scheduler.unblockWhenDependenciesClosed",
+    );
+  });
+
+  it("diagnoses malformed dependency-unblock values without coercing them", () => {
+    const resolved = parseDashboardSettings(
+      { "custom.openclaw.dashboard.scheduler.unblockWhenDependenciesClosed": "yes" },
+      plugin,
+      validators,
+    );
+    expect(resolved.schedulerUnblockWhenDependenciesClosed).toBe(false);
+    expect(resolved.sources["scheduler.unblockWhenDependenciesClosed"]).toBe("default");
+    expect(resolved.diagnostics.join(" ")).toContain("scheduler.unblockWhenDependenciesClosed");
+    expect(() => planDashboardSettingsUpdate(
+      {},
+      { scheduler: { unblockWhenDependenciesClosed: "true" } } as never,
+      validators,
+    )).toThrow("scheduler.unblockWhenDependenciesClosed must be a boolean");
+  });
+
   it("defaults automatic integration on and persists explicit changes", async () => {
     const state = repositoryWith({});
     const service = createDashboardSettingsService({ repository: state.repository, plugin, validators });

@@ -470,6 +470,9 @@ export default {
     dashboardSettingsAutoCloseCompletedEpics: "Automatically close completed epics",
     dashboardSettingsAutoCloseCompletedEpicsHelp:
       "While the scheduler is running, close epics in the selected boards when they have children and all direct children are closed.",
+    dashboardSettingsUnblockWhenDependenciesClosed: "Unblock ticket when dependencies unblock",
+    dashboardSettingsUnblockWhenDependenciesClosedHelp:
+      "Move a blocked ticket to open when all explicitly declared ticket blockers are closed. Normal dependency readiness still applies.",
     dashboardSettingsCapacity: "Concurrent launches",
     dashboardSettingsCapacityHelp:
       "Effective capacity is the lower of this value and the plugin default.",
