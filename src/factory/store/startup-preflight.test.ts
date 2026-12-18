@@ -141,6 +141,43 @@ describe("FactoryStartupPreflight", () => {
     });
   });
 
+  it("reports an invalid configured store after prerequisites pass", async () => {
+    const input = fixture();
+    vi.mocked(input.reader.read).mockImplementation(async (_workspaceId, request) => {
+      if (request.command === "version") {
+        return { ok: true, value: `bd version ${FACTORY_PINNED_VERSION} (0123456)`, durationMs: 1 };
+      }
+      if (request.command === "where") {
+        return {
+          ok: true,
+          value: { path: join(input.root, ".beads"), database_path: join(input.root, ".beads", "dolt") },
+          durationMs: 1,
+        };
+      }
+      if (request.command === "context") {
+        return {
+          ok: true,
+          value: {
+            bd_version: FACTORY_PINNED_VERSION,
+            beads_dir: join(input.root, ".beads"),
+            is_redirected: true,
+            is_worktree: false,
+            dolt_mode: "server",
+            schema_version: 1,
+            project_id: "abcd1234-5678-90ab-cdef-1234567890ab",
+          },
+          durationMs: 1,
+        };
+      }
+      throw new Error(`Unexpected command ${request.command}`);
+    });
+
+    expect(await service(input).check("board")).toMatchObject({
+      ok: false,
+      error: { code: "store_invalid" },
+    });
+  });
+
   it("caches success, does not cache failure, and refreshes explicitly", async () => {
     const input = fixture();
     const dolt = vi.fn(async () => doltResult());

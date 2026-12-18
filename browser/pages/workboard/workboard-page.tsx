@@ -105,6 +105,12 @@ export function createFactoryPage(
     startupPreflight?: {
       check(workspaceId: string, refresh: boolean): Promise<FactoryStartupPreflightResult>;
     };
+    refreshCapabilities?: () => Promise<{
+      enabled: boolean;
+      allowDelete: boolean;
+      create: boolean;
+      repairAssignees?: boolean;
+    }>;
     canWrite?: boolean;
     canCreate?: boolean;
     canDelete?: boolean;
@@ -218,6 +224,18 @@ export function createFactoryPage(
     let storesAttempted = false;
     let storeError: string | null = null;
     let startupPreflightLoad: Promise<boolean> | null = null;
+    let advertisedCanWrite = options?.canWrite ?? host.connection.canWrite;
+    let advertisedCanCreate = options?.canCreate;
+    let advertisedCanDelete = options?.canDelete;
+    let advertisedCanRepairAssignees = options?.canRepairAssignees;
+    const refreshCapabilities = async () => {
+      if (!options?.refreshCapabilities) return;
+      const capability = await options.refreshCapabilities();
+      advertisedCanWrite = capability.enabled;
+      advertisedCanCreate = capability.create;
+      advertisedCanDelete = capability.allowDelete;
+      advertisedCanRepairAssignees = capability.repairAssignees === true;
+    };
     const issueIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
     const workspaceIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/;
     const routeLink = () => {
@@ -302,13 +320,24 @@ export function createFactoryPage(
       return true;
     };
 
+    const showMissingWorkspaceSetup = () => {
+      state.workspaceId = undefined;
+      state.startupPreflightStatus = "failed";
+      state.startupPreflightError =
+        "No Factory workspace is configured. Add an authorized workspace in Plugin settings, then refresh.";
+      state.startupPreflightHelpUrl = undefined;
+      storeError = null;
+    };
+
     const refreshStoreList = async (): Promise<boolean> => {
       if (!options?.stores) return true;
       try {
         const list = await options.stores.list(true);
+        if (options.refreshCapabilities) await refreshCapabilities();
         if (disposed) return false;
         reconcileStoreList(list);
-        storeError = null;
+        if (list.length) storeError = null;
+        else showMissingWorkspaceSetup();
         publishPresentation();
         return true;
       } catch (error: unknown) {
@@ -328,9 +357,16 @@ export function createFactoryPage(
       storesLoading = true;
       storesLoad = options.stores
         .list()
-        .then((list) => {
+        .then(async (list) => {
+          if (options.refreshCapabilities) await refreshCapabilities();
           if (disposed) return;
           state.stores = storeRows(list);
+          if (!list.length) {
+            resetFactoryStoreState(factory);
+            showMissingWorkspaceSetup();
+            storesReady = true;
+            return;
+          }
           const deepLink = routeLink();
           if (!deepLink.valid) throw Object.assign(new Error("The Factory link is malformed"), {
             code: "INVALID_REQUEST",
@@ -344,11 +380,6 @@ export function createFactoryPage(
             loadPersistedStore(viewStore, storeKey()),
             list.map((entry) => entry.id),
           );
-          if (!chosen && !list.length) {
-            throw Object.assign(new Error("No Factory workspace is configured"), {
-              code: "NO_WORKSPACE",
-            });
-          }
           if (chosen) {
             options!.stores!.select(chosen);
             state.workspaceId = chosen;
@@ -940,10 +971,10 @@ export function createFactoryPage(
         host: factory,
         client: connected ? client : null,
         connected,
-        canWrite: options?.canWrite ?? host.connection.canWrite,
-        canRepairAssignees: options?.canRepairAssignees === true,
+        canWrite: advertisedCanWrite,
+        canRepairAssignees: advertisedCanRepairAssignees === true,
         openAfterStart: options?.openAfterStart !== false,
-        ...(options?.canCreate === undefined ? {} : { canCreate: options.canCreate }),
+        ...(advertisedCanCreate === undefined ? {} : { canCreate: advertisedCanCreate }),
         ...(promptActionsFor(state.stores, state.workspaceId, options?.promptActions).length
           ? {
               promptActions: promptActionsFor(
@@ -1270,7 +1301,7 @@ export function createFactoryPage(
                     pageError={factoryErrorMessage(state, current().factoryProps.pageError)}
                     client={liveClient()}
                     canWrite={canWrite()}
-                    canDelete={options?.canDelete === true}
+                    canDelete={advertisedCanDelete === true}
                     onDeleted={() => {
                       boardDraft = null;
                       publishPresentation();

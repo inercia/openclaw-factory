@@ -212,11 +212,6 @@ export function createSnapshotCoordinator(options: SnapshotTransportOptions) {
             forgetSnapshot();
           }
         }
-        if (!list.length) {
-          throw Object.assign(new Error("No Factory workspace is configured"), {
-            code: "NO_WORKSPACE",
-          });
-        }
         workspaceList = list;
         return list;
       })
@@ -234,6 +229,11 @@ export function createSnapshotCoordinator(options: SnapshotTransportOptions) {
   const resolveWorkspace = async (): Promise<string> => {
     if (workspace) return workspace;
     const list = await loadWorkspaces();
+    if (!list.length) {
+      throw Object.assign(new Error("No Factory workspace is configured"), {
+        code: "NO_WORKSPACE",
+      });
+    }
     if (list.length === 1) {
       workspace = list[0]!.id;
       return workspace;
