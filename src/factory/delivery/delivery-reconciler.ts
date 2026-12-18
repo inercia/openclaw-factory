@@ -36,6 +36,7 @@ export interface ReconcilerConfirmationFact {
 }
 
 export type NativeAutoFixState = "absent" | "enabled" | "disabled" | "unknown";
+export type NativeAutoMergeState = NativeAutoFixState;
 
 /** Facts already resolved by the delivery/readiness authority. */
 export interface ReconcilerFacts {
@@ -61,6 +62,8 @@ export interface ReconcilerFacts {
   readonly githubBotAllowlist?: readonly string[];
   /** Live owner of PR correction work, when the detector is available. */
   readonly nativeAutoFix?: NativeAutoFixState;
+  /** Live owner of PR landing work, when the detector is available. */
+  readonly nativeAutoMerge?: NativeAutoMergeState;
   /** Whether Factory review is required independently of the provider review. */
   readonly reviewRequired?: boolean;
   /** Whether the bound published head is covered by the SHA-equivalence proof. */
@@ -454,6 +457,17 @@ function decidePullRequestObservation(facts: ReconcilerFacts): DeliveryReconcile
     };
   }
   if (approved && observation.mergeStateStatus.toUpperCase() === "CLEAN") {
+    if (facts.nativeAutoMerge === "enabled" || facts.nativeAutoMerge === "unknown") {
+      return {
+        action: "wait",
+        code: "delegated_to_native_auto_merge",
+        reason: facts.nativeAutoMerge === "enabled"
+          ? "native Auto-merge owns pull-request landing; GitHub auto-merge is not required"
+          : "native Auto-merge ownership is unknown; deferring GitHub auto-merge guidance",
+        ignoredReviewIds,
+        ignoredThreadIds,
+      };
+    }
     if (facts.pullRequestMerge === "automatic") {
       if (observation.autoMerge) {
         return {

@@ -820,6 +820,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       readonly pullRequestUrl: string;
       readonly nextPollAt: number;
       readonly nativeAutoFix?: "absent" | "enabled" | "disabled" | "unknown";
+      readonly nativeAutoMerge?: "absent" | "enabled" | "disabled" | "unknown";
     }[] = [];
     const currentMs = now();
     const policyState = await readPolicy(workspaceId);
@@ -844,15 +845,19 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         now: currentMs,
       });
       let nativeAutoFix: "absent" | "enabled" | "disabled" | "unknown" | undefined;
+      let nativeAutoMerge: "absent" | "enabled" | "disabled" | "unknown" | undefined;
       const nativeDetectorAvailable = Boolean(serviceContext?.getCron) || Boolean(deps.readNativeAutoFix);
       if (nativeDetectorAvailable) {
         try {
+          const nativeState = readNativePrAutomations(nativePrTicket(workspaceId, card, links));
           nativeAutoFix = deps.readNativeAutoFix
             ? await deps.readNativeAutoFix({ workspaceId, ticketId: card.id })
-            : readNativePrAutomations(nativePrTicket(workspaceId, card, links)).autoFix.state;
+            : nativeState.autoFix.state;
+          nativeAutoMerge = serviceContext?.getCron ? nativeState.autoMerge.state : undefined;
         } catch (error) {
           nativeAutoFix = "unknown";
-          log(`factory scheduler: ${card.id}: native Auto-fix read failed: ${String(error)}`);
+          nativeAutoMerge = "unknown";
+          log(`factory scheduler: ${card.id}: native PR automation read failed: ${String(error)}`);
         }
         if (nativeAutoFix) {
           const handedBack = entry?.nativeAutoFix === "enabled" &&
@@ -884,10 +889,25 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
             });
           }
         }
+        if (nativeAutoMerge && observations.recordNativeAutoMerge) {
+          entry = await observations.recordNativeAutoMerge({
+            workspaceId,
+            ticketId: card.id,
+            pullRequestUrl: publication.pullRequestUrl,
+            nativeAutoMerge,
+            now: currentMs,
+          });
+        }
       }
       const nextPollAt = entry ? Date.parse(entry.nextPollAt) : currentMs;
       if (nextPollAt <= currentMs) {
-        due.push({ card, pullRequestUrl: publication.pullRequestUrl, nextPollAt, ...(nativeAutoFix ? { nativeAutoFix } : {}) });
+        due.push({
+          card,
+          pullRequestUrl: publication.pullRequestUrl,
+          nextPollAt,
+          ...(nativeAutoFix ? { nativeAutoFix } : {}),
+          ...(nativeAutoMerge ? { nativeAutoMerge } : {}),
+        });
       }
     }
     due.sort((left, right) =>

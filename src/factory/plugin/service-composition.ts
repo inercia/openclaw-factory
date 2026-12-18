@@ -49,6 +49,7 @@ import { resolveFactoryPluginRoot } from "./artifact-revision.ts";
 import { createPromptBoardReader, createPromptPlanReader } from "./prompt-board-composition.ts";
 import { composeHumanReviewHost, humanReviewPrimaryRunState } from "./human-review-composition.ts";
 import { composeFactoryNativeSessionArchiveGuard } from "./native-session-archive-composition.ts";
+import { composeFactoryNativePullRequestMergeGuard } from "./native-pull-request-merge-composition.ts";
 export interface FactoryServiceOverrides extends FactoryTransportOverrides {
   readonly repository?: FactoryRepository;
   readonly authorizer?: FactoryViewerAuthorizer;
@@ -639,7 +640,7 @@ export function composeFactoryServices(input: {
       ignore: ({ workspaceId, fingerprint }) => discovery.ignore(workspaceId, fingerprint, "operator"),
       forget: ({ workspaceId }) => discovery.forget(workspaceId),
     },
-  });
+  }); composeFactoryNativePullRequestMergeGuard({ api, registry, snapshots, deliveryState: () => viewerDeliveryState, isCurrent: input.isActive });
   return registerFactoryLifecycle({ api, config, registry, doltServers, serveServers, provisionServe, allocator,
     endpointIdentities, httpReadClient, snapshots, authorizer, schedulerControl, repository,
     getDiscoveryRefresh: () => discoveryRefresh, stopJournalWatch, journalWatch, stopChanges: () => stopChanges(),

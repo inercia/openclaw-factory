@@ -3,6 +3,7 @@ import {
   decideDeliveryReconciler,
   type DeliveryReconcilerDecision,
   type NativeAutoFixState,
+  type NativeAutoMergeState,
   type ReconcilerReview,
 } from "../delivery/delivery-reconciler.ts";
 import type { DeliveryPolicyState } from "../delivery/delivery-policy.ts";
@@ -15,6 +16,7 @@ interface SchedulerProviderDeliveryStatus {
   readonly handledThreadIds?: readonly string[];
   readonly publicationHeadCovered?: boolean;
   readonly nativeAutoFix?: NativeAutoFixState;
+  readonly nativeAutoMerge?: NativeAutoMergeState;
 }
 
 export interface SchedulerReconcilerReceipt {
@@ -132,6 +134,7 @@ export function planSchedulerReconciler(input: {
       githubBotAllowlist: input.githubBotAllowlist ?? [],
       reviewRequired: policy.review.required,
       ...(deliveryStatus?.nativeAutoFix ? { nativeAutoFix: deliveryStatus.nativeAutoFix } : {}),
+      ...(deliveryStatus?.nativeAutoMerge ? { nativeAutoMerge: deliveryStatus.nativeAutoMerge } : {}),
       ...(input.activation ? { activation: input.activation } : {}),
       confirmedCommentIds: [...(input.confirmedCommentIds ?? [])].flatMap((entry) => {
         const prefix = `${card.id}\u0000`;

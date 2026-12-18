@@ -302,6 +302,22 @@ describe("PrObservationStore", () => {
     expect(handedBack.handledThreadIds).toEqual(["thread-old"]);
   });
 
+  it("records native Auto-merge ownership independently", async () => {
+    const store = createPrObservationStore(memoryStore());
+    await store.recordNativeAutoFix({
+      ...identity, pullRequestUrl: observation().url, nativeAutoFix: "enabled", now,
+    });
+    const entry = await store.recordNativeAutoMerge({
+      ...identity, pullRequestUrl: observation().url, nativeAutoMerge: "enabled", now,
+    });
+    expect(entry.nativeAutoFix).toBe("enabled");
+    expect(entry.nativeAutoMerge).toBe("enabled");
+    await expect(store.read(identity)).resolves.toMatchObject({
+      nativeAutoFix: "enabled",
+      nativeAutoMerge: "enabled",
+    });
+  });
+
   it("records handled review and thread ids append-only and idempotently", async () => {
     const store = createPrObservationStore(memoryStore());
     const pullRequest = observation();

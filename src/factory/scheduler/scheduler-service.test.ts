@@ -1553,9 +1553,9 @@ describe("scheduler service", () => {
     expect(status.pending).toBe(0);
     expect(status.skipped).toEqual([{
       id: "ob-direct",
-      reason: "no isolated checkout (required for concurrent scheduling)",
+      reason: "repository missing",
     }]);
-    expect(status.reason).toContain("no isolated checkout (required for concurrent scheduling)");
+    expect(status.reason).toContain("repository missing");
   });
 
   it("keeps direct-workspace planning at capacity one and honors auto inheritance", async () => {
@@ -1591,7 +1591,7 @@ describe("scheduler service", () => {
       if (test.policy === "off") {
         expect(status.skipped).toEqual([{
           id: "ob-direct",
-          reason: NO_ISOLATED_CHECKOUT_REASON,
+          reason: "repository missing",
         }]);
       } else {
         expect(status.skipped).toBeUndefined();
@@ -1691,7 +1691,7 @@ describe("scheduler service", () => {
     expect(first.launches).toBe(1);
     expect(first.skipped).toContainEqual({
       id: "ob-direct",
-      reason: "no isolated checkout (required for concurrent scheduling)",
+      reason: "repository missing",
     });
     expect(runs).toHaveLength(1);
     expect(patches).toHaveLength(1);

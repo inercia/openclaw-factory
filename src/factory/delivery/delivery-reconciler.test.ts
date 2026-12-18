@@ -351,6 +351,32 @@ describe("decideDeliveryReconciler pull-request observations", () => {
     });
   });
 
+  it.each(["enabled", "unknown"] as const)(
+    "does not recommend GitHub auto-merge when native Auto-merge is %s",
+    (nativeAutoMerge) => {
+      expect(decideDeliveryReconciler(pullRequestFacts({
+        pullRequestMerge: "automatic",
+        nativeAutoMerge,
+      }))).toMatchObject({
+        action: "wait",
+        code: "delegated_to_native_auto_merge",
+      });
+    },
+  );
+
+  it.each(["absent", "disabled"] as const)(
+    "preserves GitHub auto-merge guidance when native Auto-merge is %s",
+    (nativeAutoMerge) => {
+      expect(decideDeliveryReconciler(pullRequestFacts({
+        pullRequestMerge: "automatic",
+        nativeAutoMerge,
+      }))).toMatchObject({
+        action: "wait",
+        code: "auto_merge_enable_required",
+      });
+    },
+  );
+
   it.each(["FAILURE", "ERROR"])("dispatches investigation for a required check with %s", (conclusion) => {
     const decision = decideDeliveryReconciler(pullRequestFacts({
       pullRequestObservation: { ok: true, revision: "pr-2", observation: observation({

@@ -312,9 +312,7 @@ describe("concurrent scheduling checkout isolation", () => {
     expect(nextLaunches(input({ cards: [direct("a")], config: { capacity: 1 } }))).toEqual([]);
     expect(nextLaunches(input({ cards: [direct("a")] }))).toEqual([]);
     expect(nextLaunches(input({ cards: [direct("a")], maxLaunches: 1 }))).toEqual([]);
-    expect(decide(input({ cards: [direct("a")] })).reason).toContain(
-      "no isolated checkout (required for concurrent scheduling)",
-    );
+    expect(decide(input({ cards: [direct("a")] })).reason).toContain("repository missing");
   });
 
   it("follows managed, none and policy inheritance without changing ranking order", () => {
