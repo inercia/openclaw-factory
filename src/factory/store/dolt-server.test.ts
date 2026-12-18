@@ -171,6 +171,34 @@ describe("managed Dolt server provisioning", () => {
     expect(listener.pid && isProcessAlive(listener.pid)).toBe(true);
   });
 
+  it("ignores a zero status port and reuses the valid port persisted by bd", async () => {
+    const root = workspace();
+    const port = await freePort();
+    await listenerOn(port);
+    const runner: DoltRunner = {
+      async run(executable, args, options) {
+        if (executable === FAKE_DOLT) return spawnDoltRunner.run(executable, args, options);
+        if (args[0] === "dolt" && args[1] === "status") {
+          return { exitCode: 0, stdout: JSON.stringify({ port: 0 }), stderr: "" };
+        }
+        if (args[0] === "dolt" && args[1] === "start") {
+          writeFileSync(join(root, ".beads", "dolt-server.port"), String(port));
+          return { exitCode: 0, stdout: JSON.stringify({ port: 0 }), stderr: "" };
+        }
+        return { exitCode: 0, stdout: "true", stderr: "" };
+      },
+    };
+    const supervisor = supervisorFor(root, { runner });
+
+    await expect(supervisor.start()).resolves.toMatchObject({
+      phase: "running",
+      owned: true,
+      port,
+    });
+    expect(supervisor.state().port).not.toBe(0);
+    expect(readFileSync(join(root, ".beads", "dolt-server.port"), "utf8")).toBe(String(port));
+  });
+
   it.runIf(process.env.FACTORY_TEST_REAL_DOLT === "1")(
     "recovers an adopted local SQL server and preserves real ticket and policy reads",
     async () => {

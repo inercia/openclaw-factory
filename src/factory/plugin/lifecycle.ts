@@ -27,7 +27,7 @@ import { resolveFactoryPluginRoot } from "./artifact-revision.ts";
 import type { NativePrAutomationCoordinator } from "../delivery/native-pr-automations.ts";
 
 export interface FactoryPluginLifecycle {
-  readonly start: () => Promise<void>;
+  readonly start: (workspaceId?: string) => Promise<void>;
   readonly stop: () => Promise<void>;
   readonly nativePrAutomations?: NativePrAutomationCoordinator;
 }
@@ -74,7 +74,7 @@ export function registerFactoryLifecycle(input: {
     }));
   }
 
-  let startManagedTransport: () => Promise<void> = async () => undefined;
+  let startManagedTransport: (workspaceId?: string) => Promise<void> = async () => undefined;
   if (typeof api.registerService === "function") {
     const pluginRoot = resolveFactoryPluginRoot(api);
     api.registerService({
@@ -153,7 +153,12 @@ export function registerFactoryLifecycle(input: {
       // Reload retires this registration, not an existing bd serve process.
       // The replacement runtime adopts the identity-checked endpoint.
       for (const server of serveServers.values()) server.dispose();
-      await Promise.all([...doltServers.values()].map((server) => server.stop()));
+      // Plugin config reloads replace this runtime without replacing the
+      // independently running databases. Detach supervision and let the next
+      // generation adopt the persisted pid/port. Stopping here both discards the
+      // endpoint and turns a temporary bd prerequisite failure into a Dolt
+      // outage.
+      for (const server of doltServers.values()) server.dispose();
     })();
     return stopped;
   };
@@ -163,43 +168,54 @@ export function registerFactoryLifecycle(input: {
   // plugin runtime. Never consult it while a replacement is only being
   // prepared: start servers after the service has activated this generation so
   // a retired runtime cannot mutate endpoint state or invalidate its successor.
-  let transportStart: Promise<void> | undefined;
-  startManagedTransport = () => {
+  const transportStarts = new Map<string, Promise<void>>();
+  startManagedTransport = (workspaceId?: string) => {
     if (!isCurrent()) return Promise.resolve();
-    transportStart ??= Promise.all([...doltServers].map(async ([workspaceId, server]) => {
-      try {
-        await server.start();
-        if (!isCurrent()) return;
-        const serve = await provisionServe(workspaceId);
-        if (!serve || !isCurrent()) return;
+    const entries = workspaceId === undefined
+      ? [...doltServers]
+      : (() => {
+          const server = doltServers.get(workspaceId);
+          return server ? [[workspaceId, server] as const] : [];
+        })();
+    return Promise.all(entries.map(async ([id, server]) => {
+      const existing = transportStarts.get(id);
+      if (existing) return existing;
+      const run = (async () => {
         try {
-          await serve.start();
+          await server.start();
           if (!isCurrent()) return;
-          const identity = endpointIdentities.get(workspaceId);
-          if (identity) await allocator?.confirm(identity);
-          if (!isCurrent()) return;
-          endpointErrors.delete(workspaceId);
-          httpReadClient?.invalidate(workspaceId);
+          const serve = await provisionServe(id);
+          if (!serve || !isCurrent()) return;
+          try {
+            await serve.start();
+            if (!isCurrent()) return;
+            const identity = endpointIdentities.get(id);
+            if (identity) await allocator?.confirm(identity);
+            if (!isCurrent()) return;
+            endpointErrors.delete(id);
+            httpReadClient?.invalidate(id);
+          } catch (error) {
+            if (!isCurrent()) return;
+            api.logger.warn(
+              "factory: bd serve for workspace " +
+                id +
+                " is unavailable: " +
+                (error instanceof Error ? error.message : String(error)),
+            );
+          }
         } catch (error) {
           if (!isCurrent()) return;
           api.logger.warn(
-            "factory: bd serve for workspace " +
-              workspaceId +
+            "factory: Dolt server for workspace " +
+              id +
               " is unavailable: " +
               (error instanceof Error ? error.message : String(error)),
           );
         }
-      } catch (error) {
-        if (!isCurrent()) return;
-        api.logger.warn(
-          "factory: Dolt server for workspace " +
-            workspaceId +
-            " is unavailable: " +
-            (error instanceof Error ? error.message : String(error)),
-        );
-      }
+      })().finally(() => transportStarts.delete(id));
+      transportStarts.set(id, run);
+      return run;
     })).then(() => undefined);
-    return transportStart;
   };
   return {
     start: startManagedTransport,

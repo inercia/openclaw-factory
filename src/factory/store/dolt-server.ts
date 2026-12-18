@@ -444,7 +444,10 @@ export class DoltServerSupervisor {
 
     const delegated = await this.startViaBd();
     if (delegated.ok) {
-      const port = delegated.port ?? this.port;
+      // A stopped bd store can report port 0. Treat it as absent and prefer the
+      // port bd persisted while starting before considering the in-memory
+      // value, which may have come from an earlier status response.
+      const port = delegated.port ?? this.readPortFile() ?? this.port;
       if (port === undefined) {
         throw this.fail(
           new DoltServerError(
@@ -623,7 +626,7 @@ export class DoltServerSupervisor {
     if (result.exitCode !== 0) return undefined;
     const parsed = parseJson(result.stdout);
     if (!isRecord(parsed)) return undefined;
-    return numberField(parsed, "port") ?? numberField(asRecord(parsed.server), "port");
+    return portField(parsed, "port") ?? portField(asRecord(parsed.server), "port");
   }
 
   /**
@@ -702,7 +705,7 @@ export class DoltServerSupervisor {
       const record = isRecord(parsed) ? parsed : {};
       const server = asRecord(record.server);
       const pid = numberField(record, "pid") ?? numberField(server, "pid");
-      const port = numberField(record, "port") ?? numberField(server, "port");
+      const port = portField(record, "port") ?? portField(server, "port");
       return { ok: true, ...(pid !== undefined ? { pid } : {}), ...(port !== undefined ? { port } : {}) };
     }
     const detail =
@@ -1041,6 +1044,11 @@ function asRecord(value: unknown): Record<string, unknown> {
 function numberField(record: Record<string, unknown>, key: string): number | undefined {
   const value = record[key];
   return typeof value === "number" && Number.isInteger(value) ? value : undefined;
+}
+
+function portField(record: Record<string, unknown>, key: string): number | undefined {
+  const value = numberField(record, key);
+  return value !== undefined && value > 0 && value <= 65_535 ? value : undefined;
 }
 
 function describeExit(result: DoltRunnerResult): string {

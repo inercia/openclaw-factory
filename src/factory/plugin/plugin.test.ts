@@ -414,6 +414,7 @@ describe("read-only plugin runtime", () => {
       doltServerFactory: () => ({
         start: vi.fn(async () => undefined),
         stop: vi.fn(async () => undefined),
+        dispose: vi.fn(),
         state: vi.fn(() => ({ phase: "running" })),
       }) as unknown as DoltServerSupervisor,
     });
@@ -456,6 +457,7 @@ describe("read-only plugin runtime", () => {
       doltServerFactory: () => ({
         start,
         stop: vi.fn(async () => undefined),
+        dispose: vi.fn(),
         state: vi.fn(() => ({ phase: "running" })),
       }) as unknown as DoltServerSupervisor,
     });
@@ -466,6 +468,75 @@ describe("read-only plugin runtime", () => {
     await service!.start({});
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     await runtime.stop();
+  });
+
+  it("retries failed managed transport startup from preflight without stopping a live server on reload", async () => {
+    const root = join(scratch, "recoverable-transport");
+    mkdirSync(join(root, ".beads"), { recursive: true });
+    const start = vi.fn()
+      .mockRejectedValueOnce(new Error("bd unavailable"))
+      .mockResolvedValue({ phase: "running", healthy: true, port: 37999 });
+    const stop = vi.fn(async () => undefined);
+    const dispose = vi.fn();
+    const checkHealth = vi.fn(async () => ({ healthy: true, port: 37999 }));
+    const client = {
+      transport: {
+        kind: "cli",
+        capabilities: { reads: true, writes: true, changeStream: false, concurrentAccess: false },
+      },
+      read: vi.fn(async <T,>(_workspaceId: string, request: FactoryReadRequest) => ({
+        ok: true as const,
+        value: (request.command === "version"
+          ? "bd version 1.3.4 (abcdef0)"
+          : request.command === "where"
+            ? { path: join(root, ".beads") }
+            : {
+                bd_version: "1.3.4",
+                beads_dir: join(root, ".beads"),
+                dolt_mode: "server",
+                is_redirected: false,
+                is_worktree: false,
+                project_id: "11111111-1111-4111-8111-111111111111",
+                schema_version: 1,
+              }) as T,
+        durationMs: 1,
+      })),
+      write: vi.fn(),
+      probe: vi.fn(),
+      close: vi.fn(async () => undefined),
+    } as unknown as FactoryStoreClient;
+    const host = new FakeHost();
+    host.pluginConfig = {
+      executable: "bd",
+      workspaces: { recoverable: root },
+      store: {
+        dolt: { executable: join(process.cwd(), "src/factory/test-support/fake-dolt.mjs") },
+      },
+    };
+    const runtime = registerFactoryPlugin(host, {
+      client,
+      doltServerFactory: () => ({
+        start,
+        stop,
+        dispose,
+        checkHealth,
+        state: vi.fn(() => ({ phase: "running", healthy: true, port: 37999 })),
+      }) as unknown as DoltServerSupervisor,
+    });
+
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    const preflight = await callMethod(host, "factory.viewer.startup.preflight", {
+      workspaceId: "recoverable",
+      refresh: true,
+    });
+    expect(preflight.ok).toBe(true);
+    expect(preflight.payload).toMatchObject({ ok: true, workspaceId: "recoverable" });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(checkHealth).toHaveBeenCalledWith(true);
+
+    await runtime.stop();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
   });
 
   it("opens retained reconciler confirmation state beside the scheduler store", () => {
@@ -584,6 +655,7 @@ describe("read-only plugin runtime", () => {
           doltServerFactory: () => ({
             start: vi.fn(async () => undefined),
             stop: vi.fn(async () => undefined),
+            dispose: vi.fn(),
             state: vi.fn(() => ({ phase: "running", healthy: true })),
           }) as unknown as DoltServerSupervisor,
         });
