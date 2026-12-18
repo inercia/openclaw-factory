@@ -490,56 +490,173 @@ brokering and the optional **CI monitoring** automations **Auto-fix CI & address
 comments**, **Auto-merge when ready** and **Auto-archive on merge or close**.
 Those automations are opt-in, target one exact session PR and continue while the
 browser is closed. Factory owns ticket policy, status and evidence, the retained
-primary/reviewer/integrator role sessions, correction dispatch for its bound PR,
-and verified integration and ticket closure.
+primary/reviewer/integrator role sessions, ticket evidence, and verified
+integration and ticket closure. Native PR jobs may replace Factory's repair,
+landing or archive action for one concern, but no native job acquires ticket
+authority.
 
-| Signal or effect | OpenClaw ownership | Factory ownership |
+##### Ownership model
+
+Ownership is derived per ticket and exact bound PR from the live native jobs,
+not from a saved preference on the Factory ticket:
+
+| Concern | Native job enabled | Native job absent or disabled |
 | --- | --- | --- |
-| Session PR discovery, summary and on-demand checks | Session-bound read projection and CI detail | None; Factory starts from an exact, ticket-bound publication |
-| GitHub reviews, threads, checks and PR state | Generic reader state and optional session automation input | Bounded provider observation for correction and delivery reconciliation |
-| Source edit and republish | Session/publication workspace and authorized broker action | Primary role owns ticket corrections and preserves the checked/reviewed source lineage |
-| Ticket CHECK/REVIEW, status, rounds and blockers | No authority | Beads and delivery policy are authoritative |
-| Merge and integration | Authorized operator or opt-in session automation for ordinary OpenClaw workflows | Dedicated integrator reconciles or lands the bound PR and proves integration before closure |
-| Session cleanup | Generic archive lifecycle and optional PR auto-archive | Retains the primary and worktrees until verified integration or authorized discard; gates native archive tool calls with that policy |
+| Review comments and failed-check repair | OpenClaw **Auto-fix CI & address comments** | Factory correction phases |
+| PR landing | OpenClaw **Auto-merge when ready**, still gated by Factory policy | Factory's manual or GitHub-native automatic merge policy |
+| Retained-session archival | OpenClaw **Auto-archive on merge or close**, still gated by Factory custody | Factory's archive policy |
+| Ticket status, CHECK/REVIEW, rounds, blockers, integration proof and closure | Always Factory | Always Factory |
 
-The following coexistence rules avoid two systems making competing decisions:
+OpenClaw's read-only PR rows, reader and checks view remain useful operator
+views, not Factory evidence. Factory's Bounded provider observation may run
+beside them. GitHub is authoritative for provider head, state, reviews, checks
+and merge result; the session owns its workspace and native job; Beads
+and Factory own delivery policy, ticket evidence and closure.
 
-- OpenClaw's read-only PR rows, GitHub reader and checks view may run alongside
-  Factory. They are useful operator views, not delivery evidence.
-- When a native **Auto-fix CI & address comments** job is enabled for the exact
-  bound session PR, it owns review and check corrections. Factory continues to
-  observe merge, close and publication-head state, but its reconciler waits with
-  `delegated_to_native_auto_fix` instead of dispatching `pr_changes` or
-  `pr_checks_failed`. Ownership is read again immediately before a correction
-  prompt, so enabling Auto-fix between planning and dispatch also suppresses the
-  send. Ambiguous native ownership is fail-safe and suppresses Factory's repair
-  loop; an older host that cannot have session PR jobs keeps the historical
-  Factory-owned behavior when the detector is unavailable.
-- Disabling or removing native Auto-fix hands correction ownership back to
-  Factory. On the first transition pass Factory records a handover comment and
-  baselines the review and thread ids in the current observation, so only new
-  feedback starts a later Factory round. Failed checks are not baselined: a
-  current-head failure can still dispatch `pr_checks_failed` immediately.
-- Factory-managed PRs must not enable **Auto-merge when ready**. The Factory
-  integrator owns the configured landing mode and verifies the exact result.
-  When Factory policy selects GitHub native auto-merge, GitHub is the landing
-  provider and Factory only verifies prerequisites and reconciles `MERGED`;
-  this is not the OpenClaw session auto-merge automation.
-- **Auto-archive on merge or close** may be enabled for a Factory ticket.
-  Factory registers a `before_tool_call` guard for the native `sessions` archive
-  patch. A Factory primary, reviewer or integrator session is blocked while its
-  ticket is unfinished, its link or ticket cannot be read, a run is active, or
-  the configured quiet window has not elapsed. The block names the retained
-  ticket and reason. Closed or no-longer-present tickets pass once the session is
-  idle; unrelated sessions pass through. Native automation therefore retries on
-  a later tick, and the first permitted tick after Factory closure can archive
-  the session. Factory scheduler archival calls the Gateway mutation directly,
-  outside the agent-tool hook, so its own behavior is unchanged. Archival is
-  reversible and remains idempotent; duplicate archive attempts do not require
-  a second special departure path.
-- Disable a competing OpenClaw PR automation before starting a Factory
-  correction or integration round. An automation success, no-op or archive is
-  never a Factory CHECK, REVIEW, handoff or integration proof.
+##### Live job detection and fail-safe ownership
+
+`src/factory/delivery/native-pr-automations.ts` reads the plugin service cron
+inventory with disabled jobs included. It starts from the retained primary link
+and verified publication binding, then mirrors the OpenClaw declaration
+identity: the agent and session, primary session id for Auto-archive, and the
+lower-cased repository owner/name plus PR number. The implementation derives a
+`session-pr:v1:<sha256>:<option>` declaration key and accepts an exact match
+only when the declaration, agent, session, owner, session target and payload
+kind agree. Auto-fix and Auto-merge target `session:<key>`; Auto-archive is
+isolated.
+
+This native declaration format is OpenClaw implementation detail, not a public
+contract. Factory therefore treats an exact single matching job as `enabled`,
+`disabled` or `unknown` from its live `enabled` field. A renamed job, a stale
+declaration version, a related key/name that cannot match exactly, duplicate
+matches or an ambiguous field yields the fail-safe `unknown` state. Cron
+unavailability or a failed/malformed inventory read yields `unknown` on a host
+where the service can exist; a legacy host without the native-job service keeps
+the historical Factory-owned path because that host cannot host one of these
+jobs. Factory never treats a failed read as proof of `absent`.
+
+The observer refreshes from `cron_changed` and scheduler passes. The exact
+source and acceptance logic are tested in
+`native-pr-automations.test.ts`; no prompt text, ticket description or PR comment
+is trusted to establish ownership.
+
+##### Auto-fix delegation, guidance and handover
+
+When Auto-fix is `enabled` or `unknown` for the bound PR, Factory continues to
+observe merge, close and publication-head changes but suppresses its
+`pr_changes` and `pr_checks_failed` dispatches. The reconciler reports a
+`wait` with code `delegated_to_native_auto_fix`; the reason distinguishes known
+OpenClaw ownership from unknown ownership. Scheduler orchestration performs a
+fresh ownership read immediately before dispatch as a race check, so enabling
+Auto-fix after a plan was computed still prevents a duplicate Factory turn.
+
+The retained primary remains the only ticket implementation and publication
+session. A matching native Auto-fix cron turn receives bounded guidance from
+`workflow-guidance.ts`: it identifies the ticket, primary actor, bound PR and
+retained workspace; requires a verified commit and exactly one current-HEAD
+`PROGRESS: CHECK:` before republishing; requires `github_publish` to update the
+same PR; and forbids a replacement PR, another checkout, force-push, direct
+`openclawDelivery` edits, REVIEW/status changes, closure and integration. The
+guidance includes the guarded `factory.write.delivery.publication` update for
+the broker receipt and new published head. It never replaces the native
+`prAutoFix` scratch receipt or `record_result` protocol. Matching is restricted
+to an enabled, uniquely identified Auto-fix cron turn in the retained primary
+session.
+
+After a matched native Auto-fix or Auto-merge job finishes, `cron_changed`
+marks the retained observation due and requests a scheduler pass, so a new
+head, merge or close is reconciled promptly instead of waiting for the periodic
+poll. A one-second per-ticket debounce prevents duplicate wake-ups.
+
+On handover from `enabled` to `disabled` or `absent`, Factory records exactly
+one `PROGRESS:` handover comment and baselines every currently observed review
+and thread id. Existing feedback is not replayed; new feedback can start a new
+Factory correction round. Failed checks are deliberately not baselined, so a
+still-failing check on the current head can dispatch `pr_checks_failed`
+immediately. If the handover comment cannot be recorded, ownership remains
+delegated and the pass retries safely.
+
+While delegated, successful provider observations use the longer configurable
+`delivery.github.delegatedPollIntervalMinutes` interval (15 minutes by
+default) instead of five minutes, with the post-run wake-up above. The
+observation store retains ownership, handled ids, observation and polling
+timestamps across reloads. See section 8.6 for the polling rules.
+
+##### Auto-merge, archive and custody gates
+
+OpenClaw **Auto-merge when ready** is supported for a Factory-bound PR, but it is
+an automatic landing request rather than authority to land. Its
+`github_publish(action="merge")` call passes through Factory's
+`before_tool_call` guard. The fresh read must prove all of the following: the
+ticket is not closed or blocked; the integration mode is `pull_request`;
+`integration.trigger` and `pull_request.merge` are both automatic; the expected
+head matches the retained current publication and binding; the current-head
+CHECK is OK; any required exact-head review is accepted; and no readiness
+blockers remain. A missing gate or an unreadable fact blocks with a concise
+reason beginning with `Factory merge deferred` and asks the automation not to
+retry in a tight loop. The exact logic is in
+`src/factory/delivery/native-pull-request-merge-guard.ts`; section 9 owns the
+policy details. A later permitted run may try again.
+
+The hook covers agent-tool calls to `github_publish`. It intentionally does not
+intercept a person merging in GitHub or GitHub-native auto-merge outside the
+OpenClaw tool hook. `exec`/`gh pr merge` is also outside the hook boundary and is
+a residual policy-bypass risk; Factory guidance therefore requires
+Factory-bound merges to use `github_publish` only. Regardless of how a supported
+merge lands, Factory reconciles the exact bound PR's authoritative `MERGED`
+state once.
+
+OpenClaw **Auto-archive on merge or close** may run on the Factory primary,
+reviewer or integrator session. Factory's `before_tool_call` guard applies to a
+`sessions` patch that sets `archived: true`, including single-session and
+multi-target calls. It permits unrelated sessions immediately. For a retained
+Factory session it reads the authoritative link, ticket and session facts and
+allows archival only when the ticket is closed or no longer present, no run is
+active, run state is known and the configured quiet window has elapsed. An
+unfinished ticket, ambiguous or unreadable link, ticket read failure, active
+run, unknown run state or insufficient quiet time blocks the whole request with
+per-target reasons. Native Auto-archive is expected to retry on a later tick;
+after Factory closure the first later permitted tick may archive. Factory's own
+scheduler archival uses its direct Gateway path and is unaffected. Archival is
+reversible, idempotent and never ticket evidence.
+
+##### Accepted limits and operator use
+
+The unified model deliberately accepts these limits:
+
+- Factory keeps a bounded, read-only PR observation for head, merge, close and
+  repair reconciliation. It cannot read or copy the native observer's internal
+  state, receipt or deduplication store.
+- While Auto-fix is delegated, OpenClaw's feedback rules replace Factory's
+  bot/account allowlist. On handover, existing findings are a handled baseline.
+- Native Auto-fix may repair a PR before Factory REVIEW. Publication, landing
+  and closure still require the Factory CHECK/review/policy gates.
+- Native job identity is internal and may change. Factory's exact matching plus
+  name/key fallback is intentionally conservative rather than contractual.
+- Native PR jobs can be created, enabled and removed only through OpenClaw's
+  UI. The plugin service inventory does not grant Factory the native trigger or
+  owner fields needed to create those jobs.
+
+Enable or disable the three jobs in the primary session's **Details → Pull
+requests → CI monitoring** UI. Choose the exact PR bound to the ticket; the jobs
+continue while the browser is closed. Do not create separate sessions or bind a
+replacement PR to hand ownership to OpenClaw. Factory has no toggle: it reads
+the live jobs and reports delegation in scheduler delivery facts, including
+`delegated_to_native_auto_fix` (and the corresponding Auto-merge wait) plus
+last/next observation timing. Handover is visible as the ticket `PROGRESS:`
+comment; blocked merge/archive attempts return their gate reason to the
+automation. A native automation success, no-op, blocked result or archive is
+never a Factory CHECK, REVIEW, handoff or integration proof.
+
+Implementation anchors are
+`src/factory/delivery/native-pr-automations.ts`,
+`src/factory/delivery/delivery-reconciler.ts`,
+`src/factory/scheduler/scheduler-delivery-orchestration.ts`,
+`src/factory/scheduler/scheduler-service.ts`,
+`src/factory/scheduler/pr-observation-store.ts`,
+`src/factory/delivery/workflow-guidance.ts`,
+`src/factory/delivery/native-pull-request-merge-guard.ts` and
+`src/factory/delivery/native-session-archive-guard.ts`.
 
 At each boundary, use the owning system's current facts: GitHub is authoritative
 for provider head/state/reviews/checks/merge result; the OpenClaw session owns
@@ -888,9 +1005,10 @@ Successful observations schedule the next poll five minutes later for
 Factory-owned corrections. A PR delegated to native Auto-fix keeps its
 read-only reconciliation poll but uses the longer configurable
 `delivery.github.delegatedPollIntervalMinutes` interval (15 minutes by
-default); native post-run work can still prompt an immediate pass. Provider
-failures apply exponential backoff, with `Retry-After` as a lower bound, up to
-60 minutes. The observation, native Auto-fix state, handled finding ids,
+default); native post-run work can still prompt an immediate pass. The
+ownership, handover and wake-up model is in section 4.5. Provider failures
+apply exponential backoff, with `Retry-After` as a lower bound, up to 60
+minutes. The observation, native Auto-fix state, handled finding ids,
 `lastObservedAt`, `nextPollAt` and failure count live in the retained
 PR-observation store, so a plugin reload or Gateway restart reuses the same poll
 schedule and receipt episode without another dispatch of handled findings. The
@@ -910,7 +1028,9 @@ pull_request.merge     manual | automatic     (default manual)
 pull_request.method    merge | squash | rebase
 ```
 
-Like every policy key, both are store-wide.
+Like every policy key, both are store-wide. Section 4.5 explains how an enabled
+OpenClaw native Auto-merge job becomes the landing owner without acquiring
+authority over Factory evidence or policy.
 
 **Manual.** A person merges, either from Factory (the operator selects the exact
 PR, expected head and method; the broker re-checks and merges or refuses) or
