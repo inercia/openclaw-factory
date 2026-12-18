@@ -145,3 +145,9 @@ as fixture-owned.
   invariants, but not network remotes or an operator's historical data.
 - The headless smoke matrix selects representative bootstrap, scheduler and UI
   scenarios. Run the full matrix before handoff when integration support changes.
+
+The full scheduler matrix also covers archived no-checkout recovery. It archives
+the linked primary, dispatches completion recovery, and requires the result to
+restore the exact same session identity with `resolution=restored`, one session
+row, no repository metadata and no worktree. The scenario does not treat
+successful archival recovery as permission to create a replacement session.

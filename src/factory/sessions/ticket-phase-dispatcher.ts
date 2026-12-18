@@ -565,6 +565,19 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
           ? await deps.readRunState?.(request.workspaceId, request.ticketId, exact.key)
           : undefined;
         const recordedManagedPath = ticket.delivery?.worktreePath;
+        const retainedExecution = classifyTicketExecution({
+          repository: ticket.repository,
+          workdir: ticket.workdir,
+          worktree: ticket.worktree,
+          worktreeBranch: ticket.worktreeBranch,
+          worktreeMode: ticket.worktreeMode,
+          integrationOverride: ticket.integrationOverride,
+          integrationChoiceError: ticket.integrationChoiceError,
+          requirementError: ticket.requirementError,
+          hasCodeEvidence: hasCodeEvidence(ticket),
+        }, { worktreePolicy: "off" });
+        const retainedNoCheckout = Boolean(exact && exact.archived === true &&
+          retainedExecution.ok && retainedExecution.mode === "no-checkout");
         const retainedManagedSession = Boolean(
           ticket.worktreeMode === "managed" || exact?.worktreePath || exact?.worktreeUnverified,
         );
@@ -715,7 +728,7 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
           )),
         );
         const archivedLinkInvalid = Boolean(
-          exact && manualPrimaryRecovery && exact.archived === true && !exact.sessionId,
+          exact && manualPrimaryRecovery && exact.archived === true && !exact.sessionId && !retainedNoCheckout,
         );
         const replaceSessionKey = archivedLinkInvalid || managedLinkInvalid ? exact?.key : undefined;
         const replacementReason = !exact && retainedPrimary
@@ -1076,7 +1089,7 @@ export function createTicketPhaseDispatcher(deps: TicketPhaseDispatcherDeps): {
             ? { expectedSessionKey: retainedPrimary }
             : exact && !replaceSessionKey ? { expectedSessionKey: exact.key } : {}),
           ...(replaceSessionKey ? { replaceSessionKey } : {}),
-          ...(manualPrimaryRecovery && exact?.archived === true
+          ...(manualPrimaryRecovery && exact?.archived === true && executionMode !== "no-checkout"
             ? { replaceOnRestoreFailure: true }
             : {}),
           ...(exact && observedRunState !== undefined
