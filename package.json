@@ -27,7 +27,7 @@
     "@openclaw/gateway-client": "2026.11.3",
     "@openclaw/gateway-protocol": "2026.12.12",
     "@openclaw/normalization-core": "file:./vendor/normalization-core",
-    "@solidjs/compiler": "2.0.0-rc.18",
+    "@solidjs/compiler": "2.0.4",
     "@solidjs/web": "2.0.0-rc.18",
     "@types/node": "^26.6.12",
     "cytoscape": "3.35.1",
