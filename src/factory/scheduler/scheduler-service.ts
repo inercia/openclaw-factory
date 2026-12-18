@@ -1156,7 +1156,11 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     ...(deps.readDeliveryStatus ? {
       readDeliverySha: async (workspaceId, ticketId) => {
         const value = await deps.readDeliveryStatus!(workspaceId, ticketId);
-        return { ...(value?.headSha ? { headSha: value.headSha } : {}), ...(value?.targetSha ? { targetSha: value.targetSha } : {}) };
+        return {
+          ...(value?.headSha ? { headSha: value.headSha } : {}),
+          ...(value?.targetSha ? { targetSha: value.targetSha } : {}),
+          ...(value?.readinessRevision ? { readinessRevision: value.readinessRevision } : {}),
+        };
       },
     } : {}),
   });

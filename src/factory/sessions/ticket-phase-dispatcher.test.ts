@@ -35,6 +35,7 @@ function fixture(options: {
   readonly readDeliverySha?: () => Promise<{
     readonly headSha?: string;
     readonly targetSha?: string;
+    readonly readinessRevision?: string;
   }>;
   readonly sendStarted?: () => void;
   readonly sendGate?: Promise<void>;
@@ -225,7 +226,11 @@ function fixture(options: {
     },
     ...(options.promptPlanFor ? { promptPlanFor: options.promptPlanFor } : {}),
     ...(options.ingestUnblockAnswers ? { ingestUnblockAnswers: options.ingestUnblockAnswers } : {}),
-    readDeliverySha: options.readDeliverySha ?? (async () => ({ headSha: "aaaaaaa", targetSha: "bbbbbbb" })),
+    readDeliverySha: options.readDeliverySha ?? (async () => ({
+      headSha: "aaaaaaa",
+      targetSha: "bbbbbbb",
+      readinessRevision: "ready:1",
+    })),
   });
   return { dispatcher, creates, lists, reconciliations, sends, sessions, ticket, workspacePreparation };
 }
@@ -647,6 +652,63 @@ describe("authoritative ticket phase dispatcher", () => {
 
     expect(after.episode).toBe(before.episode);
     expect(String(second.sends[0]?.idempotencyKey)).toBe(String(first.sends[0]?.idempotencyKey));
+  });
+
+  it("refuses a stale recovery send when readiness changes before dispatch", async () => {
+    const { dispatcher, sends } = fixture({
+      mutateTicket: (ticket) => { ticket.status = "in_progress"; },
+      readDeliverySha: async () => ({
+        headSha: "aaaaaaa",
+        targetSha: "ccccccc",
+        readinessRevision: "ready:new",
+      }),
+    });
+
+    const result = await dispatcher.dispatch({
+      workspaceId: "main",
+      ticketId: "ob-1",
+      phase: "recovery",
+      initiator: "scheduler",
+      schedulerToken: "scheduler:1",
+      recovery: {
+        action: "request_verification",
+        phase: "evidence",
+        episode: "evidence@aaaaaaa@blocker:check_missing@action:request_verification",
+        blockerCode: "check_missing",
+        readinessRevision: "ready:old",
+      },
+    });
+
+    expect(result).toMatchObject({ state: "failed", code: "STALE_READINESS_REVISION" });
+    expect(sends).toHaveLength(0);
+  });
+
+  it("rechecks recovery readiness at the final send boundary", async () => {
+    let reads = 0;
+    const { dispatcher, sends } = fixture({
+      mutateTicket: (ticket) => { ticket.status = "in_progress"; },
+      readDeliverySha: async () => ({
+        headSha: "aaaaaaa",
+        targetSha: "bbbbbbb",
+        readinessRevision: ++reads === 1 ? "ready:exact" : "ready:advanced",
+      }),
+    });
+
+    await expect(dispatcher.dispatch({
+      workspaceId: "main",
+      ticketId: "ob-1",
+      phase: "recovery",
+      initiator: "scheduler",
+      schedulerToken: "scheduler:1",
+      recovery: {
+        action: "request_verification",
+        phase: "evidence",
+        episode: "evidence@aaaaaaa",
+        readinessRevision: "ready:exact",
+      },
+    })).resolves.toMatchObject({ state: "failed", code: "STALE_READINESS_REVISION" });
+    expect(reads).toBe(2);
+    expect(sends).toHaveLength(0);
   });
 
   it("separates close-only reconciliation idempotency from a normal integration", async () => {
@@ -1361,7 +1423,7 @@ describe("authoritative ticket phase dispatcher", () => {
       recovery: {
         action: "phase_recovery",
         phase: "blocked_answer",
-        readinessRevision: "answer:1",
+        readinessRevision: "ready:1",
       },
     });
     expect(result).toMatchObject({
@@ -1407,7 +1469,7 @@ describe("authoritative ticket phase dispatcher", () => {
       recovery: {
         action: "phase_recovery",
         phase: "requested_changes",
-        readinessRevision: "review:failed",
+        readinessRevision: "ready:1",
       },
     });
     expect(result).toMatchObject({
@@ -1454,7 +1516,7 @@ describe("authoritative ticket phase dispatcher", () => {
       recovery: {
         action: "phase_recovery",
         phase: "requested_changes",
-        readinessRevision: "human-review:failed",
+        readinessRevision: "ready:1",
       },
     });
     expect(result).toMatchObject({
@@ -1486,7 +1548,7 @@ describe("authoritative ticket phase dispatcher", () => {
       recovery: {
         action: "phase_recovery",
         phase: "blocked_answer",
-        readinessRevision: "answer:1",
+        readinessRevision: "ready:1",
       },
     });
     expect(result).toMatchObject({ state: "failed", code: "SESSION_MISSING" });

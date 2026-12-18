@@ -48,13 +48,12 @@ export function withDeliveryStatus(
 ): PassCard {
   if (!status) return card;
   const requirements = status.requirements ? { requirements: status.requirements } : {};
-  if (!status.headSha) return { ...card, ...requirements };
   return {
     ...card,
     ...requirements,
     delivery: {
       ...(card.delivery ?? { status: "valid" as const }),
-      headSha: status.headSha,
+      ...(status.headSha ? { headSha: status.headSha } : {}),
       ...(status.targetSha ? { targetSha: status.targetSha } : {}),
       ...(status.check ? { check: status.check } : {}),
       ...(status.review ? { recordReview: status.review } : {}),

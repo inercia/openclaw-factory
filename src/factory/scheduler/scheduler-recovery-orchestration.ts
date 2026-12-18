@@ -259,7 +259,7 @@ export async function runSchedulerRecoveryOrchestration(
           phase: fresh.role === "reviewer" ? "review" : fresh.role === "integrator" ? "integration" : "recovery",
           initiator: "scheduler",
           schedulerToken: token,
-          recovery: { action: "provider_retry", readinessRevision: fresh.recordId },
+          recovery: { action: "provider_retry", episode: fresh.recordId },
         });
         if (dispatched.state !== "accepted") throw Object.assign(
           new Error(dispatched.reason ?? "phase dispatch was not accepted"), { code: dispatched.code },
@@ -324,7 +324,8 @@ export async function runSchedulerRecoveryOrchestration(
       if (!fresh || fresh.action !== plan.action || fresh.episode !== plan.episode ||
           (plan.action === "nudge" && (
             fresh.action !== "nudge" || fresh.recordId !== plan.recordId ||
-            fresh.sessionKey !== plan.sessionKey || fresh.agentId !== plan.agentId
+            fresh.sessionKey !== plan.sessionKey || fresh.agentId !== plan.agentId ||
+            fresh.readinessRevision !== plan.readinessRevision
           ))) {
         plans.push(fresh ?? { action: "pending", ticketId: plan.ticketId, reason: "the ticket left this actionable episode" });
         continue;
@@ -408,7 +409,13 @@ export async function runSchedulerRecoveryOrchestration(
           phase: "recovery",
           initiator: "scheduler",
           schedulerToken: token,
-          recovery: { action: "create_missing_session", phase: plan.phase, readinessRevision: plan.episode },
+          recovery: {
+            action: plan.recoveryAction ?? "create_missing_session",
+            phase: plan.phase,
+            episode: plan.episode,
+            ...(plan.blockerCode ? { blockerCode: plan.blockerCode } : {}),
+            ...(plan.readinessRevision ? { readinessRevision: plan.readinessRevision } : {}),
+          },
         }).catch((error: unknown) => {
           retryAfterCreationFailure(plan, record, codeOf(error) === "ORDER_RECONCILIATION_REQUIRED");
           input.recordFailure(`${plan.ticketId}: session creation failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -469,7 +476,13 @@ ${input.custodyGuidance(custody)}`
           phase: plan.role === "reviewer" ? "review" : plan.role === "integrator" ? "integration" : "recovery",
           initiator: "scheduler",
           schedulerToken: token,
-          recovery: { action: "phase_recovery", phase: plan.phase, readinessRevision: plan.recordId },
+          recovery: {
+            action: plan.recoveryAction ?? "phase_recovery",
+            phase: plan.phase,
+            episode: plan.episode,
+            ...(plan.blockerCode ? { blockerCode: plan.blockerCode } : {}),
+            ...(plan.readinessRevision ? { readinessRevision: plan.readinessRevision } : {}),
+          },
         });
         if (dispatched.state !== "accepted") throw Object.assign(
           new Error(dispatched.reason ?? "phase dispatch was not accepted"), { code: dispatched.code },

@@ -181,6 +181,23 @@ function recordId(input: {
   return [input.workspaceId, input.ticketId, input.phase, input.episode, input.role, input.sessionKey].join("#");
 }
 
+function stableDeliveryRecoveryEpisode(
+  card: DeliverySchedulerCard,
+  policyRevision: string,
+  phase: "review" | "publication" | "integration",
+): string {
+  if (phase !== "integration") return deliveryEpisodeOf(card, policyRevision, phase);
+  const delivery = card.delivery;
+  const sourceSha = delivery?.headSha ?? delivery?.integration?.sourceSha ??
+    delivery?.implementationSha ?? "no-sha";
+  // Target HEAD is a readiness observation, not the semantic integration work.
+  return `${card.status}@${policyRevision}@${sourceSha}`;
+}
+
+function blockerEpisodeSuffix(blocker: RetryableDeliveryBlocker | undefined): string {
+  return blocker ? `@blocker:${blocker.code}@action:${blocker.action}` : "";
+}
+
 /** Run state of any other role session already linked to this ticket. */
 function otherRoleRunState(
   links: SessionLinkIndex,
@@ -216,6 +233,9 @@ function planMissingSession(input: {
   readonly previous: RecoveryEpisodeRecord | undefined;
   readonly config: NudgePolicyConfig;
   readonly now: number;
+  readonly readinessRevision?: string;
+  readonly recoveryAction?: string;
+  readonly blockerCode?: string;
   readonly authority?: { readonly canSend: boolean; readonly reason?: string };
   readonly reserved: boolean;
   readonly parked: boolean;
@@ -285,6 +305,9 @@ function planMissingSession(input: {
     reason: `${missing}; create and prompt the ticket session`,
     message: input.message,
     actionableAt: new Date(input.now).toISOString(),
+    ...(input.readinessRevision ? { readinessRevision: input.readinessRevision } : {}),
+    ...(input.recoveryAction ? { recoveryAction: input.recoveryAction } : {}),
+    ...(input.blockerCode ? { blockerCode: input.blockerCode } : {}),
   };
 }
 
@@ -473,13 +496,21 @@ export function planRecoveryNudges(input: {
       }
       role = "integrator";
     }
+    const deliveryBlocker = phase === "blocked_delivery"
+      ? blockedDeliveryBlocker
+      : phase === "evidence" || phase === "integration"
+        ? retryableDeliveryBlocker({ card, policy, capabilities, phase })
+        : undefined;
+    const readinessRevision = delivery?.readinessRevision;
     const session = linkedSessionFor(input.links, input.workspaceId, card.id, role);
     if (!session) {
       if (phase === "publication") {
         plans.push({ action: "pending", ticketId: card.id, phase, reason: "publication requires the exact retained primary session" });
         continue;
       }
-      const episode = card.blockedRecovery?.episode ?? `${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}`;
+      const episode = card.blockedRecovery?.episode ??
+        `${phase}@${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}` +
+        `@assignee:${card.agentId}@role:${role}${blockerEpisodeSuffix(deliveryBlocker)}`;
       const id = recordId({ workspaceId: input.workspaceId, ticketId: card.id, phase, episode, role, sessionKey: "missing" });
       plans.push(planMissingSession({
         card,
@@ -490,6 +521,11 @@ export function planRecoveryNudges(input: {
         previous: input.records.get(id),
         config,
         now: input.now,
+        ...(readinessRevision ? { readinessRevision } : {}),
+        ...(deliveryBlocker ? {
+          recoveryAction: deliveryBlocker.action,
+          blockerCode: deliveryBlocker.code,
+        } : {}),
         ...(input.authority ? { authority: input.authority } : {}),
         reserved: input.reservedTicketIds?.has(card.id) === true,
         parked: input.parkedTicketIds?.has(card.id) === true,
@@ -518,7 +554,9 @@ export function planRecoveryNudges(input: {
     // escalating with the concrete reason.
     if (session.archived === true && !session.sessionId) {
       const reason = `${role} session is archived and has no observed session id; explicit recovery is required`;
-      const episode = card.blockedRecovery?.episode ?? `${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}`;
+      const episode = card.blockedRecovery?.episode ??
+        `${phase}@${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}` +
+        `@assignee:${card.agentId}@role:${role}${blockerEpisodeSuffix(deliveryBlocker)}`;
       const id = recordId({ workspaceId: input.workspaceId, ticketId: card.id, phase, episode, role, sessionKey: "archived" });
       const previous = input.records.get(id);
       plans.push(previous?.escalatedAt
@@ -539,7 +577,9 @@ export function planRecoveryNudges(input: {
     }
     if (run === "unknown") {
       const reason = `${role} session run state is ${run}; explicit recovery is required`;
-      const episode = card.blockedRecovery?.episode ?? `${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}`;
+      const episode = card.blockedRecovery?.episode ??
+        `${phase}@${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}` +
+        `@assignee:${card.agentId}@role:${role}${blockerEpisodeSuffix(deliveryBlocker)}`;
       const id = recordId({ workspaceId: input.workspaceId, ticketId: card.id, phase, episode, role, sessionKey: "unknown" });
       const previous = input.records.get(id);
       plans.push(previous?.escalatedAt
@@ -561,10 +601,18 @@ export function planRecoveryNudges(input: {
         plans.push({ action: "pending", ticketId: card.id, phase, reason: "the retained primary session is missing or no longer matches the legacy assignment" });
         continue;
       }
-      const dispatchEpisode = deliveryEpisodeOf(card as DeliverySchedulerCard, input.policyState.revision, phase);
+      const dispatchEpisode = stableDeliveryRecoveryEpisode(
+        card as DeliverySchedulerCard,
+        input.policyState.revision,
+        phase,
+      );
+      const initialReceiptEpisode = deliveryEpisodeOf(card as DeliverySchedulerCard, input.policyState.revision, phase);
       const initial = input.deliveryReceipts.findLast((receipt) =>
         receipt.workspaceId === input.workspaceId && receipt.ticketId === card.id &&
-        receipt.phase === phase && receipt.episode === dispatchEpisode && receipt.role === role &&
+        receipt.phase === phase && (
+          receipt.episode === initialReceiptEpisode ||
+          (phase === "integration" && receipt.episode.startsWith(`${dispatchEpisode}@`))
+        ) && receipt.role === role &&
         receipt.sessionKey === session.key,
       );
       actionableAt = textAt(initial?.sentAt) ?? textAt(session.link.startedAt);
@@ -595,8 +643,8 @@ export function planRecoveryNudges(input: {
       episode = card.blockedRecovery?.episode ?? "blocked-answer@unknown";
       actionableAt = textAt(card.blockedRecovery?.actionableAt);
     } else if (phase === "blocked_delivery") {
-      const revision = card.delivery?.readinessRevision ?? card.delivery?.revision ?? "no-rev";
-      episode = `blocked-delivery@${blockedDeliveryBlocker?.code ?? "unknown"}@rev:${revision}`;
+      episode = `blocked-delivery@${blockedDeliveryBlocker?.code ?? "unknown"}` +
+        (blockedDeliveryBlocker ? `@action:${blockedDeliveryBlocker.action}` : "");
       actionableAt = textAt(session.link.startedAt);
     } else if (phase === "evidence") {
       episode = `evidence@${currentSha ?? "no-sha"}`;
@@ -617,17 +665,10 @@ export function planRecoveryNudges(input: {
       }
     }
 
-    // A blocker-specific retry is scoped to the blocker and the current
-    // readiness revision: resolving it or producing new evidence starts a new
-    // bounded episode instead of reusing another blocker's budget.
-    const deliveryBlocker = phase === "blocked_delivery"
-      ? blockedDeliveryBlocker
-      : phase === "evidence" || phase === "integration"
-        ? retryableDeliveryBlocker({ card, policy, capabilities, phase })
-        : undefined;
+    // A blocker-specific retry is scoped to semantic work. Volatile readiness
+    // facts remain a send-time guard rather than resetting this budget.
     if (deliveryBlocker && phase !== "blocked_delivery") {
-      const revision = card.delivery?.readinessRevision ?? card.delivery?.revision ?? currentSha ?? "no-rev";
-      episode = `${episode}@blocker:${deliveryBlocker.code}@rev:${revision}`;
+      episode = `${episode}${blockerEpisodeSuffix(deliveryBlocker)}`;
     }
     if (phase === "blocked_delivery" && !deliveryBlocker) {
       plans.push({ action: "pending", ticketId: card.id, phase, reason: "the delivery blocker is no longer retryable" });
@@ -820,6 +861,11 @@ export function planRecoveryNudges(input: {
       actionableAt: new Date(start ?? input.now).toISOString(),
       reason: decision.reason,
       message,
+      ...(readinessRevision ? { readinessRevision } : {}),
+      ...(deliveryBlocker ? {
+        recoveryAction: deliveryBlocker.action,
+        blockerCode: deliveryBlocker.code,
+      } : {}),
       ...(reconcileOnly ? { reconcileOnly: true as const } : {}),
     });
   }

@@ -408,10 +408,14 @@ export function isInterruptedSession(session: LinkedSession): boolean {
 export type LinkedRunState = "active" | "quiet" | "unknown";
 
 export function linkedRunState(
-  session: Pick<LinkedSession, "hasActiveRun" | "hasActiveSubagentRun" | "status">,
+  session: Pick<LinkedSession, "hasActiveRun" | "hasActiveSubagentRun" | "status" | "lastRun">,
 ): LinkedRunState {
   if (session.hasActiveRun === true || session.hasActiveSubagentRun === true) return "active";
   if (session.status === "queued" || session.status === "running") return "active";
+  // A completed transcript turn can yield while verification or other child
+  // work continues. The host's yielded/pending result is positive evidence of
+  // that outstanding work, not proof that the retained session is idle.
+  if (session.lastRun?.yielded === true || session.lastRun?.status === "pending") return "active";
   if (session.hasActiveRun === false || session.status === "done" ||
       session.status === "completed") return "quiet";
   return "unknown";
@@ -423,7 +427,7 @@ export function linkedRunState(
  * order cannot affect the result.
  */
 export function combinedLinkedRunState(
-  sessions: readonly Pick<LinkedSession, "hasActiveRun" | "hasActiveSubagentRun" | "status">[],
+  sessions: readonly Pick<LinkedSession, "hasActiveRun" | "hasActiveSubagentRun" | "status" | "lastRun">[],
 ): LinkedRunState {
   let unknown = false;
   for (const session of sessions) {

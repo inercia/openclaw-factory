@@ -13,6 +13,7 @@ import {
 } from "./scheduler-recovery.ts";
 import { DEFAULT_NUDGE_POLICY, type NudgePolicyConfig } from "../../shared/nudge-policy.ts";
 import { deliveryEpisodeOf, type DeliveryPhaseReceipt } from "./scheduler-delivery.ts";
+import { withDeliveryStatus } from "./scheduler-delivery-projection.ts";
 import type { SchedulerLaunchReceipt } from "./scheduler-launch-receipt.ts";
 import { unavailableBoardContext } from "../../shared/prompt-context.ts";
 
@@ -645,6 +646,11 @@ describe("phase-aware recovery planning", () => {
 
   it("never sends to active, unknown or archived sessions", () => {
     expect(plan({ sessions: links(session("primary", { hasActiveRun: true })) })[0]).toMatchObject({ action: "pending", reason: expect.stringContaining("active") });
+    expect(plan({ sessions: links(session("primary", {
+      hasActiveRun: false,
+      status: "completed",
+      lastRun: { runId: "run:yielded", status: "ok", yielded: true },
+    })) })[0]).toMatchObject({ action: "pending", reason: expect.stringContaining("active") });
     expect(plan({ sessions: links(session("primary", { hasActiveRun: undefined })) })[0]).toMatchObject({ action: "escalate", reason: expect.stringContaining("unknown") });
     expect(plan({ sessions: links(session("primary", { archived: true })) })[0]).toMatchObject({ action: "escalate", reason: expect.stringContaining("archived") });
   });
@@ -831,6 +837,40 @@ describe("phase-aware recovery planning", () => {
       expect(changed).not.toMatchObject({ episode: base.episode });
     }
   });
+
+  it("keeps integration recovery identity stable when only target readiness changes", () => {
+    const evidence = delivery({
+      targetSha: "1".repeat(40),
+      readinessRevision: "readiness:target-one",
+      review: { status: "approved", reviewerKind: "agent", independent: true, reviewedSha: "abcdef1" },
+    });
+    const ticket = card("ready_to_integrate", { delivery: evidence });
+    const before = plan({ card: ticket })[0];
+    const after = plan({
+      card: card("ready_to_integrate", {
+        delivery: { ...evidence, targetSha: "2".repeat(40), readinessRevision: "readiness:target-two" },
+      }),
+    })[0];
+    expect(after).toMatchObject({ action: "nudge", episode: before && "episode" in before ? before.episode : undefined });
+    expect(after).toMatchObject({ readinessRevision: "readiness:target-two" });
+
+    const recentInitial: DeliveryPhaseReceipt = {
+      id: "initial:integration",
+      workspaceId: "alpha",
+      ticketId: "ob-1",
+      phase: "integration",
+      episode: `${ticket.status}@${policyState.revision}@abcdef1@${evidence.targetSha}`,
+      role: "integrator",
+      sessionKey: "integrator:1",
+      sentAt: new Date(now - 60_000).toISOString(),
+    };
+    expect(plan({
+      card: card("ready_to_integrate", {
+        delivery: { ...evidence, targetSha: "2".repeat(40), readinessRevision: "readiness:target-two" },
+      }),
+      receipts: [recentInitial],
+    })[0]).toMatchObject({ action: "pending", reason: expect.stringContaining("in progress 1m") });
+  });
 });
 
 describe("actionable delivery blocker nudges", () => {
@@ -853,7 +893,7 @@ describe("actionable delivery blocker nudges", () => {
       action: "nudge",
       phase: "evidence",
       role: "primary",
-      episode: "evidence@abcdef1@blocker:check_stale@rev:rev:1",
+      episode: "evidence@abcdef1@blocker:check_stale@action:request_verification",
     });
     expect(result.message).toContain("Current blocker: \`check_stale\`");
     expect(result.message).toContain("check out exactly abcdef1");
@@ -914,7 +954,20 @@ describe("actionable delivery blocker nudges", () => {
       action: "nudge",
       phase: "blocked_delivery",
       role: "primary",
-      episode: "blocked-delivery@check_stale@rev:rev:1",
+      episode: "blocked-delivery@check_stale@action:request_verification",
+    });
+  });
+
+  it("preserves readiness guards for a blocked read without a source SHA", () => {
+    const projected = withDeliveryStatus(card("blocked", { delivery: undefined }), {
+      blockers: ["source_unverified"],
+      readinessRevision: "readiness:source-unverified",
+    });
+    expect(plan({ card: projected })[0]).toMatchObject({
+      action: "nudge",
+      phase: "blocked_delivery",
+      episode: "blocked-delivery@source_unverified@action:open_session",
+      readinessRevision: "readiness:source-unverified",
     });
   });
 
@@ -1058,7 +1111,7 @@ describe("actionable delivery blocker nudges", () => {
       .toMatchObject({ action: "escalate", status: "preserve" });
   });
 
-  it("starts a new bounded episode when new evidence changes the revision", () => {
+  it("keeps the bounded episode across volatile readiness revisions", () => {
     const before = plan({ card: card("in_progress", { delivery: blockerDelivery(["check_stale"]) }) })[0]!;
     if (before.action !== "nudge") throw new Error("expected a blocker nudge");
     const charged: RecoveryEpisodeRecord = {
@@ -1084,8 +1137,8 @@ describe("actionable delivery blocker nudges", () => {
       delivery: blockerDelivery(["check_stale"], { readinessRevision: "rev:2" }),
     });
     expect(plan({ card: revised, records: new Map([[charged.id, charged]]) })[0]).toMatchObject({
-      action: "nudge",
-      episode: "evidence@abcdef1@blocker:check_stale@rev:rev:2",
+      action: "escalate",
+      episode: "evidence@abcdef1@blocker:check_stale@action:request_verification",
     });
   });
 });
