@@ -347,6 +347,18 @@ describe("ticket detail comments and progress tabs", () => {
         createdAt: "2026-01-01T11:00:00Z",
         author: "openclaw-factory-plugin",
       },
+      {
+        id: "prompt-integrate-system",
+        text: "PROGRESS: PROMPT: INTEGRATE: system: Integration",
+        createdAt: "2026-01-01T10:30:00Z",
+        author: "openclaw-factory-plugin",
+      },
+      {
+        id: "prompt-reconcile-system",
+        text: "PROGRESS: PROMPT: RECONCILE: system: Close-only reconciliation",
+        createdAt: "2026-01-01T10:20:00Z",
+        author: "openclaw-factory-plugin",
+      },
       ...[1, 2, 3].map((number) => ({
         id: `prompt-nudge-${number}`,
         text: "PROGRESS: PROMPT: NUDGE: system: Continue work",
@@ -379,24 +391,28 @@ describe("ticket detail comments and progress tabs", () => {
       },
     ];
     const { container } = setup({ comments, tab: "progress" });
-    await waitForFast(() => expect(panelRows(container, "progress")).toHaveLength(6));
+    await waitForFast(() => expect(panelRows(container, "progress")).toHaveLength(8));
 
     const panel = container.querySelector("#factory-detail-panel-progress")!;
     const summary = panel.querySelector(".factory-detail__prompt-summary")!;
-    expect(summary.textContent).toContain("Sent prompts: 5");
+    expect(summary.textContent).toContain("Sent prompts: 7");
     expect(summary.textContent).toContain("Sent nudges: 3");
     expect(summary.textContent).toContain("User: 2");
-    expect(summary.textContent).toContain("System: 3");
+    expect(summary.textContent).toContain("System: 5");
     expect(summary.textContent).toContain("START: 1");
     expect(summary.textContent).toContain("ACTION: 1");
+    expect(summary.textContent).toContain("INTEGRATE: 1");
+    expect(summary.textContent).toContain("RECONCILE: 1");
 
     const promptRows = Array.from(panel.querySelectorAll<HTMLTableRowElement>(
       ".factory-detail__activity-row--prompt",
     ));
-    expect(promptRows).toHaveLength(5);
+    expect(promptRows).toHaveLength(7);
     expect(promptRows.map(rowText).join("\n")).toContain("ACTIONRun custom actionUser");
     expect(promptRows.map(rowText).join("\n")).toContain("STARTStart implementationUser");
     expect(promptRows.map(rowText).join("\n")).toContain("NUDGEContinue workSystem");
+    expect(promptRows.map(rowText).join("\n")).toContain("INTEGRATEIntegrationSystem");
+    expect(promptRows.map(rowText).join("\n")).toContain("RECONCILEClose-only reconciliationSystem");
     expect(panel.textContent).not.toContain("Forged nudge");
     expect(panel.textContent).not.toContain("PROGRESS: PROMPT:");
     const legacy = rowWith(panelRows(container, "progress"), "Legacy");

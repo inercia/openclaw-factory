@@ -176,7 +176,8 @@ describe("delivery phase planning", () => {
     })[0];
     expect(automatic).toMatchObject({ action: "dispatch", phase: "integration", role: "integrator" });
     expect(automatic).not.toHaveProperty("directIntegration");
-    expect(automatic).not.toHaveProperty("sourceSha");
+    expect(automatic).toHaveProperty("sourceSha", "abcdef1");
+    expect(automatic).toHaveProperty("policyRevision", "policy:1");
   });
 
   it("uses the shared staged prompt with the primary checkout, live target and actor close", () => {
@@ -646,6 +647,74 @@ describe("delivery phase planning", () => {
     })[0]).toMatchObject({
       action: "pending",
       reason: "delivery status unavailable",
+    });
+  });
+
+  it("keeps an accepted integration lease when the target advances during its run", () => {
+    const first = plan({
+      cards: [card("ready_to_integrate", approvedIntegration({ targetSha: "a".repeat(40) }))],
+      sessionIndex: links(session("primary"), session("integrator")),
+    })[0]!;
+    expect(plan({
+      cards: [card("ready_to_integrate", approvedIntegration({ targetSha: "b".repeat(40) }))],
+      sessionIndex: links(session("primary"), session("integrator", { hasActiveRun: true })),
+      receipts: [{
+        id: "receipt:integration",
+        workspaceId: "alpha",
+        ticketId: "ob-1",
+        phase: "integration",
+        episode: first.episode,
+        role: "integrator",
+        sessionKey: "integrator:1",
+        sentAt: "2026-11-23T20:01:00Z",
+      }],
+    })[0]).toMatchObject({
+      action: "pending",
+      reason: expect.stringContaining("still active or uncertain"),
+    });
+  });
+
+  it("dispatches close-only reconciliation after the accepted merge is already present", () => {
+    const first = plan({
+      cards: [card("ready_to_integrate", approvedIntegration({ targetSha: "a".repeat(40) }))],
+      sessionIndex: links(session("primary"), session("integrator")),
+    })[0]!;
+    expect(plan({
+      cards: [card("ready_to_integrate", approvedIntegration({
+        targetSha: "b".repeat(40),
+        blockerCodes: ["nothing_to_integrate"],
+      }))],
+      sessionIndex: links(session("primary"), session("integrator")),
+      receipts: [{
+        id: "receipt:integration",
+        workspaceId: "alpha",
+        ticketId: "ob-1",
+        phase: "integration",
+        episode: first.episode,
+        role: "integrator",
+        sessionKey: "integrator:1",
+        sentAt: "2026-11-23T20:01:00Z",
+      }],
+    })[0]).toMatchObject({
+      action: "dispatch",
+      phase: "integration",
+      role: "integrator",
+      reconcileOnly: true,
+      sourceSha: "abcdef1",
+      policyRevision: "policy:1",
+    });
+  });
+
+  it("does not dispatch a normal merge after an external pre-effect target advance", () => {
+    expect(plan({
+      cards: [card("ready_to_integrate", approvedIntegration({
+        targetSha: "b".repeat(40),
+        blockerCodes: ["target_advanced"],
+      }))],
+      sessionIndex: links(session("primary"), session("integrator")),
+    })[0]).toMatchObject({
+      action: "pending",
+      reason: expect.stringContaining("revalidate the new target"),
     });
   });
 

@@ -531,7 +531,9 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     const descriptor = descriptors[plan.phase as keyof typeof descriptors];
     if (!descriptor) return;
     await recordSystemPrompt(workspaceId, plan.ticketId, {
-      ...descriptor,
+      ...(plan.action === "nudge" && plan.reconcileOnly
+        ? { promptClass: "RECONCILE" as const, name: "Close-only reconciliation" }
+        : descriptor),
       initiator: "system",
     });
   }
@@ -1160,10 +1162,10 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       runStateOf: runStateFor,
       persist,
       recordFailure,
-      recordPhasePrompt: (workspaceId, ticketId, phase) => recordSystemPrompt(workspaceId, ticketId, {
-        promptClass: phase === "review" ? "REVIEW" : "INTEGRATE",
+      recordPhasePrompt: (workspaceId, ticketId, phase, reconcileOnly) => recordSystemPrompt(workspaceId, ticketId, {
+        promptClass: reconcileOnly ? "RECONCILE" : phase === "review" ? "REVIEW" : "INTEGRATE",
         initiator: "system",
-        name: phase === "review" ? "Review" : "Integration",
+        name: reconcileOnly ? "Close-only reconciliation" : phase === "review" ? "Review" : "Integration",
       }),
       recordIntegrationReceipt: recordAcceptedIntegration,
       now,

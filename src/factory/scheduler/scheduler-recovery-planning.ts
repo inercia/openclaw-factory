@@ -732,6 +732,9 @@ export function planRecoveryNudges(input: {
       continue;
     }
     const sourceSha = delivery?.headSha ?? delivery?.implementationSha;
+    const reconcileOnly = phase === "integration" &&
+      effectiveIntegrationMode(policy.integrationMode, card.integrationOverride) === "direct_merge" &&
+      delivery?.blockerCodes?.includes("nothing_to_integrate") === true;
     const actor = deliveryActor(role, phaseAgentId || card.agentId || "", session.key);
     const lifecyclePolicy = capturedLifecyclePolicy(policy, card, policyRevision);
     let message = phase === "blocked_answer"
@@ -799,6 +802,7 @@ export function planRecoveryNudges(input: {
           reviewRequired: lifecyclePolicy.reviewRequired ?? policy.review.required,
           lifecyclePolicy,
           ...(sourceSha ? { sourceSha } : {}),
+          ...(reconcileOnly ? { reconcileOnly: true } : {}),
           ...(correctionDecision.correction ? { reviewCorrection: correctionDecision.correction } : {}),
         });
     if (noCheckout && phase !== "completion") {
@@ -816,6 +820,7 @@ export function planRecoveryNudges(input: {
       actionableAt: new Date(start ?? input.now).toISOString(),
       reason: decision.reason,
       message,
+      ...(reconcileOnly ? { reconcileOnly: true as const } : {}),
     });
   }
   return plans;

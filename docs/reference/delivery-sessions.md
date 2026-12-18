@@ -212,6 +212,16 @@ episodes add the role session, review result and, for blocker retries, the
 blocker code and readiness revision. Receipts and nudge budgets are per episode;
 a changed fact starts a new bounded episode and never inherits an old budget.
 
+For direct-merge integration, the accepted prompt receipt and retained
+integrator session also form a delivery lease keyed by the status, policy
+revision and source SHA. A target-SHA change alone cannot create a second normal
+integration dispatch for that lease while its run is active or uncertain. Once
+the source is verified as already present in the advanced target, the next
+prompt is classified as close-only reconciliation: its purpose and idempotency
+key differ from normal integration, and it may verify and close but must not
+merge. A target advance with no accepted integration receipt remains a
+pre-effect blocker until the new target is revalidated.
+
 ---
 
 ### 2. Current flows

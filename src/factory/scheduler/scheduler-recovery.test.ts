@@ -539,6 +539,29 @@ describe("phase-aware recovery planning", () => {
     ]);
   });
 
+  it("classifies post-merge recovery as close-only reconciliation", () => {
+    const evidence = delivery({
+      review: { status: "approved", reviewerKind: "agent", independent: true, reviewedSha: "abcdef1" },
+      blockerCodes: ["nothing_to_integrate"],
+      targetSha: "b".repeat(40),
+    });
+    const integrator = session("integrator");
+    const result = plan({
+      card: card("ready_to_integrate", { delivery: evidence }),
+      receipts: [acceptedReceipt("integration", integrator)],
+      sessions: links(session("primary"), integrator),
+    })[0];
+    expect(result).toMatchObject({
+      action: "nudge",
+      phase: "integration",
+      reconcileOnly: true,
+    });
+    if (result?.action === "nudge") {
+      expect(result.message).toContain("close-only reconciliation");
+      expect(result.message).toContain("Do not merge");
+    }
+  });
+
   it("routes integration recovery to a dedicated integrator for staged and inline handoffs", () => {
     const evidence = delivery({
       worktreePath: "/worktrees/ob-1",
