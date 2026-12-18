@@ -436,7 +436,18 @@ reservation becomes unresolved. A confirmed transition may append
 scheduler state is the idempotency authority. The reconciler never creates,
 wakes, nudges, restores or replaces a session. Normal selection, retained-session
 admission and Beads dependency readiness still decide what happens after the
-ticket becomes open.
+ticket becomes open. In particular, `open` is only a queue transition: it does
+not bypass native dependencies, capacity, assignment or an active retained
+session, and does not imply that implementation starts immediately.
+
+The source is the **latest blocked report**, not the newest ON-TICKETS text
+found anywhere in history. A newer blocked report, malformed record, pending
+human question or invalid release leaves an older ON-TICKETS report stale.
+Reordered or duplicate IDs are normalized for evaluation, but episode identity
+is the source comment ID rather than the normalized list. Therefore one comment
+can authorize at most one automatic unblock, including after retries and
+scheduler restarts. Re-blocking needs a newly posted ON-TICKETS comment even
+when it names exactly the same ticket IDs.
 
 #### 3.4. Blocked work
 

@@ -274,6 +274,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
   let stopped = false;
   let lastPassAt: number | undefined;
   let lastPersistError: { at: string; reason: string } | undefined;
+  let stateReadUncertain = false;
   let lastScan: SchedulerLastScan | undefined;
   let launches = 0;
   let failures = 0;
@@ -375,6 +376,12 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
    * believing a departure, release or receipt is durable when it is not.
    */
   const persist = async (required = false): Promise<boolean> => {
+    if (stateReadUncertain) {
+      const reason = "scheduler state read was not trustworthy; refusing to overwrite persisted state";
+      lastPersistError = { at: new Date(now()).toISOString(), reason };
+      if (required) throw new Error(reason);
+      return false;
+    }
     const state: PersistedSchedulerState = {
       version: 1,
       intent,
@@ -421,11 +428,21 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     try {
       raw = await deps.store.read();
     } catch (error) {
+      stateReadUncertain = true;
       log(`tickets scheduler: could not read state: ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
+    if (raw === undefined || raw === null) {
+      stateReadUncertain = false;
+      return;
+    }
     const persisted = readPersistedState(raw);
-    if (!persisted) return;
+    if (!persisted) {
+      stateReadUncertain = true;
+      log("tickets scheduler: could not decode persisted state; dependency unblocking remains disabled");
+      return;
+    }
+    stateReadUncertain = false;
     token = persisted.token;
     if (persisted.intent && workspaceIds().includes(persisted.intent.workspaceId)) {
       intent = persisted.intent;
@@ -1554,6 +1571,19 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     dependencyUnblock = undefined;
     if (intent === passIntent && dependencyRepository?.readFresh &&
         deps.unblockWhenDependenciesClosedFor?.(passIntent.workspaceId) === true) {
+      if (stateReadUncertain) {
+        dependencyUnblock = {
+          planned: 0,
+          released: 0,
+          consumed: 0,
+          waiting: 0,
+          conflicted: 0,
+          failed: 1,
+          skipped: 0,
+        };
+        log(`dependency unblock (${passIntent.workspaceId}) skipped: scheduler state is unreadable`);
+        return status;
+      }
       try {
         dependencyUnblock = await reconcileDependencyUnblocks({
           repository: {

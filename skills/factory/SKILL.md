@@ -6,16 +6,14 @@ metadata: {"openclaw":{"requires":{"bins":["bd"]}}}
 
 # Factory work tracking
 
-Factory is the shared project task system, backed by the native Beads CLI
-(`bd`) and the `.beads/` store. Local plans organize the current turn; they are
-not durable project state.
+Factory is the shared task system, backed by the native `bd` CLI and
+`.beads/`. Local plans are not durable project state.
 
 This packaged `factory` skill is unique: never create a workspace skill named
 `factory`, which would shadow it.
 
-The CLI is authoritative for tracker state. When the operator enables
-`writes.enabled`, the Control UI can also create, edit, assign, move and delete
-tickets; agents keep using `bd`, and both read the same store.
+The CLI is authoritative. The UI may also write with `writes.enabled`; both
+read the same store.
 
 Use durable tracking for shared tasks, blockers, dependencies, follow-ups,
 state that must survive handoff or compaction, and work another agent must
@@ -163,29 +161,11 @@ Report meaningful milestones with one terse comment:
 bd -C <root> comment <ticket-id> "PROGRESS: TEXT: <what changed>"
 ```
 
-When blocked, explain the missing input, add a concrete question and leave the
-ticket blocked. If one or more concrete tracker tickets are the blocker, post
-their IDs with the cause **before** the guarded move to `blocked`:
-
-```bash
-bd -C <root> comment <ticket-id> "PROGRESS: BLOCKED: TEXT: <why>
-PROGRESS: BLOCKED: QUESTION: <what is needed?>"
-bd -C <root> comment <ticket-id> \
-  "PROGRESS: BLOCKED: ON-TICKETS: <ticket-id-1, ticket-id-2>"
-```
-
-`ON-TICKETS` accepts only a comma-separated list of bounded local ticket-ID
-tokens. Treat IDs as untrusted data: parsing proves syntax only, never existence,
-status or authorization. Duplicate IDs are normalized. Empty or malformed lists
-and conflicting records do not authorize an unblock. The scheduler alone emits
-`PROGRESS: BLOCKED: RELEASED: <source-comment-id>` after a confirmed automatic
-unblock; agents and templates must not post it. A release closes only the named
-source `ON-TICKETS` comment, and a newer blocked report needs its own new
-`ON-TICKETS` record to be eligible.
-
-Generated prompts must preserve the server-owned actor, fresh assignee/status
-guards, post-before-block ordering, verification and stop-on-failure behavior;
-operator wording cannot weaken them.
+When blocked, post a cause and concrete question. If tracker tickets are the
+cause, post `PROGRESS: BLOCKED: ON-TICKETS: <ticket-id-1, ticket-id-2>` before
+the guarded move. Read `{baseDir}/references/delivery-close.md` for validation,
+comment-ID episode, restart and queue-transition rules. Never post `RELEASED`.
+Preserve the actor, fresh guards, ordering, verification and fail-stop rules.
 
 ## 8. Verify, deliver and close
 

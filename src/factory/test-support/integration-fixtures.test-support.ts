@@ -1,7 +1,7 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { promises as fs } from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
-import { connect } from "node:net";
+import { connect, createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -236,6 +236,22 @@ function safeTemporaryRoot(): string {
   throw new Error("No temporary directory independent of production OpenClaw state is available");
 }
 
+async function allocateLoopbackPort(): Promise<number> {
+  return await new Promise<number>((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        server.close();
+        reject(new Error("Could not allocate a loopback port for the synthetic Beads server"));
+        return;
+      }
+      server.close((error) => error ? reject(error) : resolve(address.port));
+    });
+  });
+}
+
 function isInside(parent: string, candidate: string): boolean {
   const relative = path.relative(parent, candidate);
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
@@ -350,6 +366,7 @@ async function createBeadsFixture(
 
   let cleaned = false;
   let initialized = false;
+  let ownedServerPort: number | undefined;
   const cleanup = async (): Promise<void> => {
     if (cleaned) return;
     cleaned = true;
@@ -382,15 +399,22 @@ async function createBeadsFixture(
       }
     }
     if (manageSharedServer) {
-      try {
-        const status = JSON.parse(await run("bd", ["--actor", actor, "dolt", "status", "--json"], {
-          cwd: storeRoot,
-          env,
-          timeoutMs: 5_000,
-        })) as { running?: boolean };
-        if (status.running) errors.push(new Error("Fixture Dolt server is still running after cleanup"));
-      } catch (error) {
-        if (initialized) errors.push(error);
+      const deadline = Date.now() + 5_000;
+      if (ownedDoltPid && await processExists(ownedDoltPid)) {
+        try { await stopOwnedDoltProcess(ownedDoltPid, root); } catch (error) { errors.push(error); }
+      }
+      if (ownedServerPort !== undefined) {
+        let released = false;
+        while (Date.now() < deadline) {
+          try {
+            await assertListenerReleased(ownedServerPort);
+            released = true;
+            break;
+          } catch {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          }
+        }
+        if (!released) errors.push(new Error(`Fixture Dolt port ${ownedServerPort} is still accepting connections`));
       }
     }
     try {
@@ -402,11 +426,14 @@ async function createBeadsFixture(
       errors.push(new Error(`Temporary integration fixture root was not removed: ${root}`));
     }
     if (errors.length > 0) {
-      throw new AggregateError(errors, `Synthetic fixture cleanup failed for ${root}`);
+      const detail = errors.map((error) => error instanceof Error ? error.message : String(error)).join("; ");
+      throw new AggregateError(errors, `Synthetic fixture cleanup failed for ${root}: ${detail}`);
     }
   };
 
   try {
+    const serverPort = options.externalServer?.port ?? await allocateLoopbackPort();
+    if (!options.externalServer) ownedServerPort = serverPort;
     await runBd([
       "init", "--prefix", prefix,
       ...(options.externalServer
@@ -415,7 +442,7 @@ async function createBeadsFixture(
             "--server-port", String(options.externalServer.port),
             "--database", options.externalServer.database,
           ]
-        : ["--shared-server"]),
+        : ["--shared-server", "--server-port", String(serverPort)]),
       "--skip-hooks", "--skip-agents", "--non-interactive", "--quiet",
     ]);
     initialized = true;

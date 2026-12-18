@@ -286,6 +286,79 @@ describe("authoritative scheduler scenarios", () => {
       await runner.close({ failure });
     }
   }, 180_000);
+
+  it("consumes one dependency comment episode across restart and keeps native readiness separate", async () => {
+    const scenario = defineSyntheticScenario({
+      board: { key: "dependency-loop-board", title: "Dependency loop board" },
+      tickets: [
+        {
+          key: "dependent",
+          title: "Dependency-blocked work",
+          priority: 1,
+          status: "blocked",
+          assignee: "fixture-agent",
+          dependsOn: ["native-gate"],
+        },
+        {
+          key: "blocker",
+          title: "Declared closed blocker",
+          priority: 1,
+          status: "closed",
+          assignee: "fixture-agent",
+        },
+        {
+          key: "native-gate",
+          title: "Independent native dependency",
+          priority: 1,
+          assignee: "other-agent",
+        },
+      ],
+    });
+    const runner = await startSchedulerScenario({
+      scenario,
+      capacity: 1,
+      timeoutMs: 60_000,
+      unblockWhenDependenciesClosed: true,
+    });
+    let failure: unknown;
+    try {
+      const dependent = runner.fixture.ticketIds.dependent!;
+      const blocker = runner.fixture.ticketIds.blocker!;
+      await runner.fixture.runBd([
+        "comment", dependent,
+        `PROGRESS: BLOCKED: ON-TICKETS: ${blocker}, ${blocker.toUpperCase()}`,
+      ]);
+
+      const first = await runner.triggerPass();
+      expect(first.dependencyUnblock).toMatchObject({ released: 1, failed: 0 });
+      expect((await runner.state()).tickets.dependent?.status).toBe("open");
+
+      await runner.gateway.restart();
+      await runner.fixture.update("dependent", { status: "blocked" });
+      await runner.gateway.call("factory.scheduler.pause", { workspaceId: runner.workspaceId });
+      const repeated = await runner.triggerPass();
+      expect(repeated.dependencyUnblock).toMatchObject({ released: 0 });
+      const blockedWithoutFreshReport = await runner.state();
+      expect(blockedWithoutFreshReport.tickets.dependent?.status).toBe("blocked");
+      expect(blockedWithoutFreshReport.sessionRows).toEqual([]);
+
+      await runner.fixture.runBd([
+        "comment", dependent,
+        `PROGRESS: BLOCKED: TEXT: still dependency-blocked\nPROGRESS: BLOCKED: ON-TICKETS: ${blocker}`,
+      ]);
+      const fresh = await runner.triggerPass();
+      expect(fresh.dependencyUnblock).toMatchObject({ released: 1, failed: 0 });
+      const openButNotReady = await runner.state();
+      expect(openButNotReady.tickets.dependent?.status).toBe("open");
+      expect(openButNotReady.sessionRows).toEqual([]);
+      expect(openButNotReady.tickets["native-gate"]?.status).toBe("open");
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await runner.close({ failure });
+    }
+  }, 240_000);
 });
 
 function sessionKey(row: Record<string, unknown>): string | undefined {

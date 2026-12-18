@@ -66,10 +66,18 @@ export async function startSchedulerScenario(options: {
   readonly pollIntervalMs?: number;
   readonly packageRoot?: string;
   readonly providerSteps?: readonly DeterministicAgentStep[];
+  readonly unblockWhenDependenciesClosed?: boolean;
 }): Promise<SchedulerScenarioRunner> {
   const agentId = options.agentId ?? DEFAULT_AGENT_ID;
   const workspaceId = options.workspaceId ?? DEFAULT_WORKSPACE_ID;
   const fixture = await createSyntheticBeadsFixture({ scenario: options.scenario });
+  if (options.unblockWhenDependenciesClosed !== undefined) {
+    await fixture.runBd([
+      "config", "set",
+      "custom.openclaw.dashboard.scheduler.unblockWhenDependenciesClosed",
+      String(options.unblockWhenDependenciesClosed),
+    ]);
+  }
   const claimCommand = `bd --actor 'openclaw-primary:${agentId}:fixture' update {{ticketId}} --if-assignee ${agentId} --if-status open --status in_progress --json`;
   const provider = await startDeterministicAgentProvider({
     steps: options.providerSteps ?? [
