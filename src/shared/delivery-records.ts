@@ -36,8 +36,158 @@ export interface DeliveryRecordParseResult {
   readonly diagnostics: readonly DeliveryRecordDiagnostic[];
 }
 
+export type FinalDeliveryOutcome = "INTEGRATED" | "VERIFIED";
+
+export interface FinalDeliveryRecordBase {
+  readonly outcome: FinalDeliveryOutcome;
+  readonly commentId: string;
+  readonly createdAt: string;
+  readonly author?: string;
+  readonly limitations: string;
+}
+
+export interface IntegratedDeliveryRecord extends FinalDeliveryRecordBase {
+  readonly outcome: "INTEGRATED";
+  readonly source: string;
+  readonly targetBranch: string;
+  readonly resultingSha: string;
+  readonly checks: string;
+}
+
+export interface VerifiedDeliveryRecord extends FinalDeliveryRecordBase {
+  readonly outcome: "VERIFIED";
+  readonly result: string;
+}
+
+export type FinalDeliveryRecord = IntegratedDeliveryRecord | VerifiedDeliveryRecord;
+
+export interface FinalDeliveryDiagnostic {
+  readonly code: "delivery_record_malformed";
+  readonly message: string;
+  readonly commentId: string;
+  readonly author?: string;
+}
+
+export interface FinalDeliveryParseResult {
+  readonly records: readonly FinalDeliveryRecord[];
+  readonly diagnostics: readonly FinalDeliveryDiagnostic[];
+}
+
 const RECORD_START = /^PROGRESS\s*:\s*(CHECK|REVIEW)\s*:/i;
 const RECORD = /^\s*PROGRESS\s*:\s*(CHECK|REVIEW)\s*:\s*([0-9a-f]{7,40})\s*:\s*(OK|FAILED)\s*:\s*(\S(?:[\s\S]*\S)?|\S?)\s*$/i;
+const FINAL_DELIVERY_START = /^PROGRESS\s*:\s*DELIVERY\s*:/i;
+const FINAL_INTEGRATED = /^\s*PROGRESS\s*:\s*DELIVERY\s*:\s*INTEGRATED\s*:\s*source=([0-9a-f]{7,64})\s*:\s*target=([^\s:@]+)@([0-9a-f]{7,64})\s*:\s*checks=(.+?)\s*:\s*limitations=(.+)\s*$/i;
+const FINAL_VERIFIED = /^\s*PROGRESS\s*:\s*DELIVERY\s*:\s*VERIFIED\s*:\s*result=(.+?)\s*:\s*limitations=(.+)\s*$/i;
+const MAX_DELIVERY_FIELD = 1000;
+
+function deliveryField(value: string): string | undefined {
+  const text = value.trim();
+  return text && text.length <= MAX_DELIVERY_FIELD && !/[\u0000-\u001f\u007f]/.test(text)
+    ? text
+    : undefined;
+}
+
+/** Canonical final evidence for repository-changing delivery. */
+export function formatIntegratedDeliveryRecord(input: {
+  readonly source: string;
+  readonly targetBranch: string;
+  readonly resultingSha: string;
+  readonly checks: string;
+  readonly limitations: string;
+}): string {
+  const source = deliveryField(input.source);
+  const targetBranch = deliveryField(input.targetBranch);
+  const resultingSha = deliveryField(input.resultingSha);
+  const checks = deliveryField(input.checks);
+  const limitations = deliveryField(input.limitations);
+  if (!source || !/^[0-9a-f]{7,64}$/i.test(source) ||
+      !targetBranch || /[\s:@]/.test(targetBranch) ||
+      !resultingSha || !/^[0-9a-f]{7,64}$/i.test(resultingSha) ||
+      !checks || /\blimitations=/i.test(checks) || !limitations) {
+    throw new TypeError("Invalid integrated delivery record fields");
+  }
+  return `PROGRESS: DELIVERY: INTEGRATED: source=${source.toLowerCase()}: target=${targetBranch}@${resultingSha.toLowerCase()}: checks=${checks}: limitations=${limitations}`;
+}
+
+/** Canonical final evidence for work that requires no integration. */
+export function formatVerifiedDeliveryRecord(input: {
+  readonly result: string;
+  readonly limitations: string;
+}): string {
+  const result = deliveryField(input.result);
+  const limitations = deliveryField(input.limitations);
+  if (!result || /\blimitations=/i.test(result) || !limitations) {
+    throw new TypeError("Invalid verified delivery record fields");
+  }
+  return `PROGRESS: DELIVERY: VERIFIED: result=${result}: limitations=${limitations}`;
+}
+
+function finalDeliverySource(lines: readonly string[], index: number): string | undefined {
+  const line = lines[index];
+  const source = line === undefined ? undefined : progressMarkerSource(line);
+  return source && FINAL_DELIVERY_START.test(source) ? source : undefined;
+}
+
+/** Parse one validated final-delivery event per comment. */
+export function parseFinalDeliveryRecords(comments: readonly DeliveryCommentInput[]): FinalDeliveryParseResult {
+  const records: FinalDeliveryRecord[] = [];
+  const diagnostics: FinalDeliveryDiagnostic[] = [];
+  for (const comment of [...comments].toSorted(compareComments)) {
+    const lines = comment.text.split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      const source = finalDeliverySource(lines, index);
+      if (!source) continue;
+      const continuation: string[] = [];
+      for (let next = index + 1; next < lines.length; next += 1) {
+        if (finalDeliverySource(lines, next)) break;
+        continuation.push(lines[next] ?? "");
+      }
+      const combined = [source, ...continuation].join("\n").trim();
+      const integrated = FINAL_INTEGRATED.exec(combined);
+      const verified = integrated ? undefined : FINAL_VERIFIED.exec(combined);
+      const base = {
+        commentId: comment.id,
+        createdAt: comment.created_at,
+        ...(typeof comment.author === "string" && comment.author ? { author: comment.author } : {}),
+      };
+      if (integrated) {
+        const checks = deliveryField(integrated[4] ?? "");
+        const limitations = deliveryField(integrated[5] ?? "");
+        if (!checks || !limitations || /\blimitations=/i.test(checks)) {
+          // Fall through to the single malformed diagnostic below.
+        } else {
+          records.push({
+            ...base,
+            outcome: "INTEGRATED",
+            source: integrated[1]!.toLowerCase(),
+            targetBranch: integrated[2]!,
+            resultingSha: integrated[3]!.toLowerCase(),
+            checks,
+            limitations,
+          });
+          break;
+        }
+      } else if (verified) {
+        const result = deliveryField(verified[1] ?? "");
+        const limitations = deliveryField(verified[2] ?? "");
+        if (!result || !limitations || /\blimitations=/i.test(result)) {
+          // Fall through to the single malformed diagnostic below.
+        } else {
+          records.push({ ...base, outcome: "VERIFIED", result, limitations });
+          break;
+        }
+      }
+      diagnostics.push({
+        code: "delivery_record_malformed",
+        commentId: comment.id,
+        message: `Comment ${comment.id} contains a malformed final delivery record`,
+        ...(typeof comment.author === "string" && comment.author ? { author: comment.author } : {}),
+      });
+      break;
+    }
+  }
+  return { records, diagnostics };
+}
 
 function deliveryRecordSource(lines: readonly string[], index: number): string | undefined {
   const line = lines[index];

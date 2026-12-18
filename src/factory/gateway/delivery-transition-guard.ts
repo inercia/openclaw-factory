@@ -1,7 +1,7 @@
 import { readDeliveryEvidenceMetadata } from "../delivery/delivery-evidence.ts";
 import { isBusyPolicyRead, readDeliveryIntegrationChoice, readDeliveryPolicy } from "../delivery/delivery-policy.ts";
 import { decideDeliveryTransition, deliveryEvidenceRevision } from "../delivery/delivery-transitions.ts";
-import { progressMarkerSource } from "../../shared/progress-marker.ts";
+import { parseFinalDeliveryRecords } from "../../shared/delivery-records.ts";
 import type { FactoryViewerGatewayOptions } from "./contracts.ts";
 import type { DeliveryState } from "./delivery-state.ts";
 import { ViewerFailure, isRecord } from "./rpc.ts";
@@ -127,23 +127,30 @@ export function createDeliveryTransitionGuard(
       ? await readTaskVerification(workspaceId, issueId)
       : false;
     let completionRationale = typeof params.reason === "string" ? params.reason.trim() : "";
-    if (params.status === "closed" && requirements && !requirements.integration && !completionRationale) {
+    if (params.status === "closed" && requirements && !requirements.integration) {
       const comments = await repository.readFresh(workspaceId, { command: "comments", id: issueId });
       if (!comments.ok || !Array.isArray(comments.value)) {
         throw new ViewerFailure("UNAVAILABLE", "The ticket comments could not be read");
       }
-      const marker = /PROGRESS:\s*COMPLETION:\s*/i;
-      const record = comments.value.filter(isRecord).findLast((comment) => {
-        if (typeof comment.text !== "string") return false;
-        const source = progressMarkerSource(comment.text);
-        const match = source && marker.exec(source);
-        return Boolean(match && source!.slice(match[0].length).trim());
-      });
-      if (typeof record?.text === "string") {
-        const source = progressMarkerSource(record.text);
-        const match = source && marker.exec(source);
-        if (match && source) completionRationale = source.slice(match[0].length).trim();
+      const commentInputs = comments.value.filter(isRecord).filter(
+        (comment) => typeof comment.id === "string" && typeof comment.text === "string",
+      ).map((comment) => ({
+        id: String(comment.id),
+        text: String(comment.text),
+        created_at: typeof comment.created_at === "string" ? comment.created_at : "",
+        ...(typeof comment.author === "string" ? { author: comment.author } : {}),
+      }));
+      const finalDelivery = parseFinalDeliveryRecords(commentInputs);
+      const verified = finalDelivery.records.findLast((record) => record.outcome === "VERIFIED");
+      if (finalDelivery.diagnostics.length > 0 || !verified) {
+        throw new ViewerFailure(
+          "DELIVERY_BLOCKED",
+          finalDelivery.diagnostics.length > 0
+            ? "The final delivery record is malformed; post a valid PROGRESS: DELIVERY: VERIFIED comment before closing"
+            : "Closure requires one valid PROGRESS: DELIVERY: VERIFIED comment",
+        );
       }
+      completionRationale = verified.result;
     }
     const decision = decideDeliveryTransition({
       policyState: policy.state,

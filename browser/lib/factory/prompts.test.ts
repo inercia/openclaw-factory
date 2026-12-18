@@ -515,7 +515,8 @@ describe("default prompts", () => {
     });
     expect(prompt).toContain("openclaw-integrator:programador:");
     expect(prompt).toContain("update ob-1 --if-assignee <observed-assignee> --if-status <observed-status> --status closed");
-    expect(prompt).toContain("--append-notes \"DELIVERY: source");
+    expect(prompt).toContain("PROGRESS: DELIVERY: INTEGRATED: source=");
+    expect(prompt).not.toContain("--append-notes");
     expect(prompt).not.toContain("--force");
     expect(prompt).not.toContain(" close ob-1");
 

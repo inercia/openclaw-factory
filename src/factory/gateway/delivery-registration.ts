@@ -44,6 +44,7 @@ import { createDeliveryRecoveryWorkflows, deliveryRecoveryRoot } from "./deliver
 import { createDeliveryReviewWrite } from "./delivery-review-write.ts";
 import { pullRequestObservationView } from "./pull-request-observation-view.ts";
 import { nativePrAutomationDeliveryView } from "./native-pr-automation-view.ts";
+import { recordFinalDeliveryComment } from "./final-delivery-write.ts";
 
 export function registerDeliveryReads(context: ReadContext, delivery: DeliveryState): void {
   const { options, register, schemaVersion, authorizer, requireWorkspace, writableWorkspace } = context;
@@ -905,6 +906,9 @@ export function registerDeliveryWrites(context: WriteContext, delivery: Delivery
       const persistedEvidence = retainedRecovery && evidenceWithProvenance.integration
         ? { ...evidenceWithProvenance, integration: { ...evidenceWithProvenance.integration, recovery: retainedRecovery } }
         : evidenceWithProvenance;
+      if (result.ok && result.state === "integrated") await recordFinalDeliveryComment({
+        repository, writer, workspaceId, issueId, evidence: persistedEvidence, readiness: initial.observation.readiness,
+      });
       const written = await writer.write(workspaceId, {
         kind: "delivery",
         id: issueId,
@@ -940,7 +944,6 @@ export function registerDeliveryWrites(context: WriteContext, delivery: Delivery
     };
   });
 }
-
 
 /** Upper bound for one bulk requirements read; larger boards page the call. */
 const MAX_BULK_REQUIREMENTS = 200;

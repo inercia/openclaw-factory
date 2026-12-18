@@ -6,7 +6,11 @@ import { latestBlockedReport, pendingQuestions } from "../../../lib/factory/bloc
 import { retryFactoryBusy } from "../../../lib/factory/busy-retry.ts";
 import { SESSION_ACTIVE_MESSAGE } from "../../../lib/factory/session-launch.ts";
 import type { ViewerDeliveryStatus } from "../../../lib/factory/types.ts";
-import { parseProgressEntries, type ProgressEntry } from "../../../lib/factory/progress.ts";
+import {
+  parseLegacyDeliveryProgress,
+  parseProgressEntries,
+  type ProgressEntry,
+} from "../../../lib/factory/progress.ts";
 import {
   isOrderCommentLine,
   isOrderOnlyComment,
@@ -277,6 +281,7 @@ export function TicketProgress(props: {
   active: boolean;
   client: FactoryProps["client"];
   comments: TicketComments | undefined;
+  notes?: string;
   status: "idle" | "loading" | "ready" | "error";
   reload: () => void;
   writable: boolean;
@@ -286,6 +291,7 @@ export function TicketProgress(props: {
   onRequestSessionRecovery: () => void;
 }) {
   const [deliveryHead, setDeliveryHead] = createSignal<string | undefined>();
+  const [deliveryMode, setDeliveryMode] = createSignal<"direct_merge" | "pull_request" | "agent_assisted" | "none" | undefined>();
   const deliveryReadKey = createMemo(() =>
     `${props.active ? "active" : "hidden"}\u0000${props.card.id}\u0000${props.comments?.comments.length ?? 0}`,
   );
@@ -301,7 +307,10 @@ export function TicketProgress(props: {
         { signal: controller.signal },
       )
         .then((value) => {
-          if (!stale) setDeliveryHead(value?.headSha);
+          if (!stale) {
+            setDeliveryHead(value?.headSha);
+            setDeliveryMode(value?.integration?.mode ?? (value?.requirements?.integration === false ? "none" : undefined));
+          }
         })
         .catch(() => undefined);
       onCleanup(() => {
@@ -335,6 +344,24 @@ export function TicketProgress(props: {
         },
       ];
     });
+    const hasFinalDelivery = reports.some((report) =>
+      report.entries.some((entry) => entry.kind === "delivery"),
+    );
+    const legacyDelivery = !hasFinalDelivery && props.card.status === "closed"
+      ? parseLegacyDeliveryProgress(props.notes)
+      : [];
+    if (legacyDelivery.length > 0) {
+      reports.push({
+        kind: "report",
+        comment: {
+          id: `legacy-delivery:${props.card.id}`,
+          text: legacyDelivery[0]!.body,
+          createdAt: new Date(props.card.updatedAt).toISOString(),
+        },
+        entries: legacyDelivery,
+        blocked: false,
+      });
+    }
     const orders: OrderProgressRow[] = parseOrderComments(comments, ORDER_AUTHOR)
       .filter((order) => order.trusted)
       .map((order) => ({ kind: "order", order }));
@@ -510,10 +537,45 @@ export function TicketProgress(props: {
         <Show when={row.entries.some((entry) => entry.kind === "malformed-record")}>
           <span class="factory-chip factory-delivery-record__malformed">{t("factory.deliveryRecordMalformed")}</span>
         </Show>
+        <Show when={row.entries.some((entry) => entry.kind === "delivery" || entry.kind === "delivery-legacy")}>
+          <div class="factory-detail__delivery-record factory-delivery-record__final">
+            <For each={row.entries.filter((entry) => entry.kind === "delivery" || entry.kind === "delivery-legacy")}>
+              {(entry) => (
+                <>
+                  <span class="factory-chip factory-delivery-record__kind">Delivery</span>
+                  <Show when={entry.kind === "delivery"} fallback={<span class="factory-chip">Legacy note</span>}>
+                    <span class="factory-chip factory-delivery-record__result factory-delivery-record__result--ok">
+                      {entry.deliveryOutcome === "INTEGRATED" ? "Integrated" : "Verified"}
+                    </span>
+                  </Show>
+                  <Show when={entry.kind === "delivery" && deliveryMode()}>
+                    <span class="factory-chip">{deliveryMode() === "none" ? "No integration" : deliveryMode()!.replaceAll("_", " ")}</span>
+                  </Show>
+                  <Show when={entry.source}>
+                    {(source) => <button type="button" class="factory-chip factory-delivery-record__sha" title="Copy source SHA" onClick={() => void navigator.clipboard?.writeText(source())}>{source().slice(0, 8)}</button>}
+                  </Show>
+                  <Show when={entry.targetBranch && entry.resultingSha}>
+                    <span class="factory-chip">{entry.targetBranch}@{entry.resultingSha?.slice(0, 8)}</span>
+                  </Show>
+                </>
+              )}
+            </For>
+          </div>
+          <For each={row.entries.filter((entry) => entry.kind === "delivery")}>
+            {(entry) => (
+              <dl class="factory-detail__delivery-fields">
+                <Show when={entry.verificationResult}><dt>Result</dt><dd>{entry.verificationResult}</dd></Show>
+                <Show when={entry.checks}><dt>Checks</dt><dd>{entry.checks}</dd></Show>
+                <Show when={entry.limitations}><dt>Limitations</dt><dd>{entry.limitations}</dd></Show>
+              </dl>
+            )}
+          </For>
+        </Show>
         <For each={visibleEntries(row)}>
           {(entry) => {
             const number = entry.number;
             if (entry.kind !== "blocked-answer" || number === undefined) {
+              if (entry.kind === "delivery") return null;
               return <p class="factory-detail__activity-body">{entry.body}</p>;
             }
             return (

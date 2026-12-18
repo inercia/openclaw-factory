@@ -24,7 +24,8 @@ export async function writeArtifactRevision() {
   const manifest = await readJson("openclaw.plugin.json");
   const pkg = await readJson("package.json");
   const skillText = await readSkillText(ROOT);
-  if (!skillText.includes("PROGRESS: CHECK:") || !skillText.includes("PROGRESS: REVIEW:")) {
+  if (!skillText.includes("PROGRESS: CHECK:") || !skillText.includes("PROGRESS: REVIEW:") ||
+      !skillText.includes("PROGRESS: DELIVERY:")) {
     throw new Error("Factory skill is missing comment-based delivery record guidance");
   }
   if (skillText.includes("npm run delivery:evidence")) {

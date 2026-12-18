@@ -1,5 +1,5 @@
 import { isOrderCommentLine, isPromptCommentLine } from "./order-record.ts";
-import { parseDeliveryRecords } from "./delivery-records.ts";
+import { parseDeliveryRecords, parseFinalDeliveryRecords } from "./delivery-records.ts";
 import { progressMarkerSource } from "./progress-marker.ts";
 
 /**
@@ -26,6 +26,8 @@ export type ProgressKind =
   | "blocked-answer"
   | "check"
   | "review"
+  | "delivery"
+  | "delivery-legacy"
   | "malformed-record";
 
 export interface ProgressEntry {
@@ -36,6 +38,13 @@ export interface ProgressEntry {
   readonly number?: number;
   readonly sha?: string;
   readonly result?: "OK" | "FAILED";
+  readonly deliveryOutcome?: "INTEGRATED" | "VERIFIED";
+  readonly source?: string;
+  readonly targetBranch?: string;
+  readonly resultingSha?: string;
+  readonly checks?: string;
+  readonly limitations?: string;
+  readonly verificationResult?: string;
 }
 
 interface Rule {
@@ -124,6 +133,33 @@ function splitInlineBlockedMarkers(line: string): string[] {
  * a block explanation and several questions.
  */
 export function parseProgressEntries(text: string): ProgressEntry[] {
+  const finalDelivery = parseFinalDeliveryRecords([{ id: "progress", created_at: "", text }]);
+  if (finalDelivery.records.length > 0) {
+    const record = finalDelivery.records[0]!;
+    if (record.outcome === "INTEGRATED") {
+      return [{
+        kind: "delivery",
+        body: record.checks,
+        deliveryOutcome: record.outcome,
+        source: record.source,
+        targetBranch: record.targetBranch,
+        resultingSha: record.resultingSha,
+        checks: record.checks,
+        limitations: record.limitations,
+      }];
+    }
+    return [{
+      kind: "delivery",
+      body: record.result,
+      deliveryOutcome: record.outcome,
+      verificationResult: record.result,
+      limitations: record.limitations,
+    }];
+  }
+  if (finalDelivery.diagnostics.some((entry) => entry.code === "delivery_record_malformed")) {
+    const marker = /PROGRESS\s*:\s*DELIVERY\s*:/i.exec(text);
+    return [{ kind: "malformed-record", body: marker ? text.slice(marker.index).trim() : text.trim() }];
+  }
   const delivery = parseDeliveryRecords([{ id: "progress", created_at: "", text }]);
   if (delivery.records.length > 0) {
     const record = delivery.records[0]!;
@@ -163,4 +199,18 @@ export function parseProgressEntries(text: string): ProgressEntry[] {
       ...(number !== undefined && Number.isFinite(number) ? { number } : {}),
     },
   ];
+}
+
+/**
+ * Display-only compatibility for tickets closed before final delivery comments.
+ * New code never emits this form; a valid DELIVERY comment always takes priority.
+ */
+export function parseLegacyDeliveryProgress(notes: string | undefined): ProgressEntry[] {
+  if (!notes) return [];
+  const entries: ProgressEntry[] = [];
+  for (const line of notes.split(/\r?\n/)) {
+    const match = /^\s*DELIVERY\s*:\s*(\S(?:.*\S)?|\S)$/i.exec(line);
+    if (match?.[1]) entries.push({ kind: "delivery-legacy", body: match[1].trim() });
+  }
+  return entries;
 }

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { buildDeliveryReadiness } from "./delivery-record-state.ts";
 import {
   deliveryReviewRound,
+  formatIntegratedDeliveryRecord,
+  formatVerifiedDeliveryRecord,
   latestDeliveryRecord,
+  parseFinalDeliveryRecords,
   parseDeliveryRecords,
   resolveDeliveryReviews,
   resolveDeliveryRecords,
@@ -21,6 +24,40 @@ const comment = (
 ) => ({ id, text, created_at, ...(author ? { author } : {}) });
 
 describe("delivery records", () => {
+  it("validates canonical integrated and non-code delivery records", () => {
+    const integrated = formatIntegratedDeliveryRecord({
+      source: "A".repeat(40),
+      targetBranch: "main",
+      resultingSha: "b".repeat(40),
+      checks: "npm run check",
+      limitations: "none",
+    });
+    const verified = formatVerifiedDeliveryRecord({
+      result: "deployment verified",
+      limitations: "no rollback drill",
+    });
+    const parsed = parseFinalDeliveryRecords([
+      comment("1", integrated, "2026-01-01T00:00:00Z"),
+      comment("2", verified, "2026-01-01T00:01:00Z"),
+    ]);
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.records).toMatchObject([
+      {
+        outcome: "INTEGRATED",
+        source: "a".repeat(40),
+        targetBranch: "main",
+        resultingSha: "b".repeat(40),
+        checks: "npm run check",
+        limitations: "none",
+      },
+      { outcome: "VERIFIED", result: "deployment verified", limitations: "no rollback drill" },
+    ]);
+    expect(() => formatVerifiedDeliveryRecord({ result: "", limitations: "none" })).toThrow();
+    expect(parseFinalDeliveryRecords([
+      comment("3", "PROGRESS: DELIVERY: INTEGRATED: source=nope: target=main@nope: checks=ok: limitations=none"),
+    ]).diagnostics).toHaveLength(1);
+  });
+
   it("parses case-insensitive, whitespace-tolerant and multiline records", () => {
     const parsed = parseDeliveryRecords([
       comment("1", "  progress : CHECK : ABCDEF1 : ok : npm run check\n  passed cleanly"),

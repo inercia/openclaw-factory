@@ -74,7 +74,8 @@ export function lifecyclePolicyPromptSuffix(
         facts.requireVerification
           ? "Complete the required task verification and preserve its concrete result with `PROGRESS: CHECK: task: OK: ...`; use a source-SHA CHECK only when the task actually changes repository content and that exact source must be proven."
           : "No source-SHA or task CHECK is required; preserve the ticket's concrete rationale and verification in the ordinary progress/completion evidence.",
-        "Close from `in_progress` only after the retained primary has recorded the required rationale and verified that no commits or dirty files would be lost. There is no integration phase.",
+        "Before guarded closure, post `PROGRESS: DELIVERY: VERIFIED: result=<verification summary>: limitations=<text or none>`. Do not put final delivery evidence in notes or use `--append-notes` for it.",
+        "Close from `in_progress` only after the retained primary has recorded the required final-delivery comment and verified that no commits or dirty files would be lost. There is no integration phase.",
       );
     } else {
       lines.push(
@@ -100,6 +101,7 @@ export function lifecyclePolicyPromptSuffix(
       }
       lines.push(
         "A commit, review, push or ended session is not completion. Retain the exact primary session and worktree until authoritative integration of the current source is verified under the captured mode and target policy.",
+        "The dedicated integrator records one `PROGRESS: DELIVERY: INTEGRATED:` comment before the guarded close. Final delivery evidence belongs in Progress; never append a `DELIVERY:` payload to ticket notes.",
       );
     }
 

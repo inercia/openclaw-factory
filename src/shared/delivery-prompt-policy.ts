@@ -15,7 +15,7 @@ export interface GeneratedDeliveryPromptPolicy {
   readonly reviewRequired: boolean;
   readonly closureGuard: string;
   readonly reviewGuard: string;
-  readonly completionNote: string;
+  readonly completionRecord: string;
   readonly integrationObjective: string;
   readonly integrationVerificationSteps: readonly string[];
   readonly integrationConstraints: readonly string[];
@@ -44,7 +44,7 @@ export function generatedDeliveryPromptPolicy(input: {
       reviewRequired,
       closureGuard: "Do not close until live verification proves that no commits or dirty files would be lost and a no-integration rationale is recorded.",
       reviewGuard,
-      completionNote: "no integration required; no commits or dirty files would be lost; checks: <commands and outcomes>",
+      completionRecord: "PROGRESS: DELIVERY: VERIFIED: result=no integration required; no commits or dirty files would be lost: limitations=<limitations or none>",
       integrationObjective: "complete the no-integration verification without claiming a merge or provider effect",
       integrationVerificationSteps: [
         "3. Reconcile any existing delivery evidence before continuing; create no merge or pull-request effect.",
@@ -64,7 +64,7 @@ export function generatedDeliveryPromptPolicy(input: {
       reviewRequired,
       closureGuard: "Do not close without authoritative MERGED state and verified integration of the current SHA.",
       reviewGuard,
-      completionNote: `source ${sourceSha} merged into ${targetBranch} as <provider merge commit>; checks: <commands and outcomes>`,
+      completionRecord: `PROGRESS: DELIVERY: INTEGRATED: source=${sourceSha}: target=${targetBranch}@<merge-sha>: checks=<commands and outcomes>: limitations=<limitations or none>`,
       integrationObjective: "reconcile the bound pull-request state and close only after MERGED with an authoritative merge commit",
       integrationVerificationSteps: [
         "3. Reconcile uncertain existing effects before continuing.",
@@ -84,7 +84,7 @@ export function generatedDeliveryPromptPolicy(input: {
     reviewRequired,
     closureGuard: "Do not close without verified integration of the current SHA.",
     reviewGuard,
-    completionNote: `source ${sourceSha} integrated into ${targetBranch} as <resulting sha>; checks: <commands and outcomes>`,
+    completionRecord: `PROGRESS: DELIVERY: INTEGRATED: source=${sourceSha}: target=${targetBranch}@<result-sha>: checks=<commands and outcomes>: limitations=<limitations or none>`,
     integrationObjective: `reconcile the configured local integration of ${sourceSha} into ${targetBranch} without pushing`,
     integrationVerificationSteps: [
       "3. Inspect any existing attempt before repeating an effect; reconcile uncertainty first.",

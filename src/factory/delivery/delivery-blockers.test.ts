@@ -196,8 +196,9 @@ describe("delivery blocker prompts", () => {
     expect(prompt).toMatch(/never create a duplicate merge or pull request/i);
     expect(prompt).toMatch(/Verify integration of the current SHA/i);
     expect(prompt).toMatch(/If the live policy does not authorize this integration/i);
-    expect(prompt).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --append-notes");
-    expect(prompt).toContain('DELIVERY: source aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa integrated into main');
+    expect(prompt).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --json");
+    expect(prompt).toContain("PROGRESS: DELIVERY: INTEGRATED: source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+    expect(prompt).not.toContain("--append-notes");
     expect(prompt).not.toContain(" close ob-1");
     expect(prompt).not.toContain("--force");
   });
@@ -223,7 +224,7 @@ describe("delivery blocker prompts", () => {
     });
     expect(noIntegration).toContain("No-integration completion recovery");
     expect(noIntegration).toContain("no commits or dirty files would be lost");
-    expect(noIntegration).toContain("DELIVERY: no integration required");
+    expect(noIntegration).toContain("PROGRESS: DELIVERY: VERIFIED: result=no integration required");
     expect(noIntegration).not.toMatch(/Git ancestry|MERGED|integrated into/i);
   });
 

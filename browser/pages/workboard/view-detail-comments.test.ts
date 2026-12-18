@@ -79,11 +79,13 @@ describe("ticket detail comments and progress tabs", () => {
     tab?: "activity" | "progress";
     live?: boolean;
     unblockResult?: unknown;
+    closed?: boolean;
+    notes?: string;
   } = {}) {
     const client = createFactoryTestClient((method) => {
       if (method === "factory.cards.get") {
         if (options.bodyError) throw new Error(options.bodyError);
-        return { issue: detailIssue };
+        return { issue: options.notes ? { ...detailIssue, notes: options.notes } : detailIssue };
       }
       if (method === "factory.cards.comments") {
         if (options.commentsError) {
@@ -97,6 +99,16 @@ describe("ticket detail comments and progress tabs", () => {
       if (method === "factory.cards.unblock") {
         return options.unblockResult ?? { sessionKey: "agent:main:linked" };
       }
+      if (method === "factory.cards.deliveryStatus") return {
+        headSha: "a".repeat(40),
+        integration: options.closed ? {
+          mode: "direct_merge",
+          state: "integrated",
+          sourceSha: "a".repeat(40),
+          resultingSha: "b".repeat(40),
+          targetBranch: "main",
+        } : undefined,
+      };
       return {};
     });
     const view = createFactoryView({
@@ -127,6 +139,7 @@ describe("ticket detail comments and progress tabs", () => {
       title: "Open ticket",
       notes: "",
       labels: [],
+      ...(options.closed ? { status: "closed" as const } : {}),
       ...(options.live === undefined ? {} : { sessionKey: "agent:main:linked" }),
     });
     view.state.cards = [card];
@@ -160,6 +173,35 @@ describe("ticket detail comments and progress tabs", () => {
     tab.click();
     flush();
   }
+
+  it("renders final delivery evidence as a dedicated Progress event", async () => {
+    const { container } = setup({
+      tab: "progress",
+      closed: true,
+      comments: [{
+        id: "delivery",
+        author: "openclaw-integrator:worker:agent:worker:integration",
+        text: "PROGRESS: DELIVERY: INTEGRATED: source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: target=main@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: checks=npm test: limitations=none",
+        createdAt: "2026-12-18T12:00:00Z",
+      }],
+    });
+    await waitForFast(() => expect(container.textContent).toContain("Integrated"));
+    expect(container.textContent).toContain("main@bbbbbbbb");
+    expect(container.textContent).toContain("direct merge");
+    expect(container.textContent).toContain("npm test");
+    expect(container.textContent).toContain("Limitations");
+  });
+
+  it("labels historical delivery notes as a fallback", async () => {
+    const { container } = setup({
+      tab: "progress",
+      closed: true,
+      comments: [],
+      notes: "DELIVERY: Integrated legacy-source into main",
+    });
+    await waitForFast(() => expect(container.textContent).toContain("Legacy note"));
+    expect(container.textContent).toContain("Integrated legacy-source into main");
+  });
 
   it("splits marker comments into Progress and untagged comments into Comments", async () => {
     const { container } = setup();
@@ -568,10 +610,11 @@ describe("ticket detail comments and progress tabs", () => {
       }],
     });
     flush();
-    const retry = buttonByText(current, "Send answers and continue")!;
+    const refreshed = rowWith(panelRows(container, "progress"), "Waiting on access");
+    const retry = buttonByText(refreshed, "Send answers and continue")!;
     expect(retry).not.toBeNull();
     expect(retry.disabled).toBe(false);
-    expect(answer.value).toBe("Keep this draft");
+    expect(refreshed.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Keep this draft");
     retry.click();
     await waitForFast(() =>
       expect(client.request).toHaveBeenCalledWith("factory.cards.unblock", expect.anything()),

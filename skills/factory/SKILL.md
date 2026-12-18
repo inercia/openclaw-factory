@@ -182,8 +182,9 @@ For code work, run the project's own checks before handoff and claim only checks
 that actually ran and passed. Read `{baseDir}/references/delivery-close.md` before
 posting a `PROGRESS: CHECK:` record, handing off or closing: it defines the exact
 records, the handoff modes, verified integration and the close rules. Close via
-guarded `bd update` with assignee/status, `closed` and `--append-notes`; re-read
-and never retry with `--force`.
+one final `PROGRESS: DELIVERY:` comment followed by a guarded `bd update` with
+assignee/status and `closed`; never write final delivery evidence to notes,
+re-read, and never retry with `--force`.
 
 ## Hard limits
 

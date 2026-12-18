@@ -454,6 +454,22 @@
   color: var(--text-muted);
   opacity: .72;
 }
+.factory-delivery-record__final { margin-bottom: 8px; }
+.factory-detail__delivery-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0 0 8px;
+}
+.factory-detail__delivery-fields dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.factory-detail__delivery-fields dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .factory-detail__activity-row:has(.factory-delivery-record__outdated) .factory-detail__activity-body {
   color: var(--text-muted);
 }

@@ -125,7 +125,9 @@ it("builds phase prompts with exact allowed and forbidden transitions", () => {
   });
   expect(integration).toContain("Merge in primary checkout /repo, with main checked out");
   expect(integration).toContain("bd --actor 'openclaw-integrator:programador:agent:programador:factory:one' update ob-1");
-  expect(integration).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --append-notes");
+  expect(integration).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --json");
+  expect(integration).toContain("PROGRESS: DELIVERY: INTEGRATED:");
+  expect(integration).not.toContain("--append-notes");
   expect(integration).not.toContain(" close ob-1");
   expect(integration).not.toContain("--force");
   expect(integration).toContain("already integrated");
@@ -482,8 +484,9 @@ it("builds no-integration prompts without authorizing a merge", () => {
     reviewRequired: false,
     actor: "openclaw-integrator:programador:agent:programador:factory:none",
   });
-  expect(close).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --append-notes");
-  expect(close).toContain("DELIVERY: no integration required");
+  expect(close).toContain("--if-assignee <observed-assignee> --if-status <observed-status> --status closed --json");
+  expect(close).toContain("PROGRESS: DELIVERY: VERIFIED: result=no integration required");
+  expect(close).not.toContain("--append-notes");
   expect(close).not.toContain("--force");
   expect(close).not.toMatch(/ancestry|MERGED|integrated delivery note/i);
   expect(close).toContain("no commits or dirty files would be lost");

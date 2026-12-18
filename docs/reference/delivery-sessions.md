@@ -1606,7 +1606,16 @@ Implementation and review verification are ordinary progress comments, not agent
 ```text
 PROGRESS: CHECK: <sha>: <OK|FAILED>: <what was verified; limitations>
 PROGRESS: REVIEW: <sha>: <OK|FAILED>: <findings>
+PROGRESS: DELIVERY: INTEGRATED: source=<sha>: target=<branch>@<result-sha>: checks=<verified summary>: limitations=<text or none>
+PROGRESS: DELIVERY: VERIFIED: result=<non-code verification summary>: limitations=<text or none>
 ```
+
+`DELIVERY` records are validated final lifecycle evidence, written immediately
+before guarded closure by the closing integrator or primary. New closures do
+not append delivery evidence to mutable `notes`. The Progress tab renders a
+valid `DELIVERY` record as a dedicated event; closed historical tickets with
+only a legacy `DELIVERY:` note retain a display-only fallback labelled as such.
+A missing or malformed final record is never treated as verified delivery.
 
 The implementation agent commits, verifies the commit and writes CHECK. A
 reviewer writes REVIEW only when review is required; an implementer never

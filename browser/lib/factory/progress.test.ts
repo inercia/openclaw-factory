@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { parseProgressComment, parseProgressEntries } from "./progress.ts";
+import {
+  parseLegacyDeliveryProgress,
+  parseProgressComment,
+  parseProgressEntries,
+} from "./progress.ts";
 
 describe("progress comments", () => {
   it("strips the plain marker", () => {
@@ -192,5 +196,45 @@ describe("progress comments", () => {
       kind: "malformed-record",
       body: "PROGRESS: CHECK: nope: OK: tests",
     }]);
+  });
+
+  it("parses canonical final delivery comments", () => {
+    const integrated = parseProgressEntries(
+      "PROGRESS: DELIVERY: INTEGRATED: source=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: " +
+      "target=main@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb: checks=npm test: limitations=none",
+    );
+    expect(integrated[0]).toEqual({
+      kind: "delivery",
+      body: "npm test",
+      deliveryOutcome: "INTEGRATED",
+      source: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      targetBranch: "main",
+      resultingSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      checks: "npm test",
+      limitations: "none",
+    });
+    expect(parseProgressEntries(
+      "PROGRESS: DELIVERY: VERIFIED: result=cluster migration verified: limitations=no live rollback",
+    )[0]).toMatchObject({
+      kind: "delivery",
+      deliveryOutcome: "VERIFIED",
+      verificationResult: "cluster migration verified",
+      limitations: "no live rollback",
+    });
+  });
+
+  it("does not turn malformed final delivery comments into verified evidence", () => {
+    expect(parseProgressEntries(
+      "PROGRESS: DELIVERY: INTEGRATED: source=nope: target=main@also-nope: checks=ok: limitations=none",
+    )).toEqual([{
+      kind: "malformed-record",
+      body: "PROGRESS: DELIVERY: INTEGRATED: source=nope: target=main@also-nope: checks=ok: limitations=none",
+    }]);
+  });
+
+  it("reads legacy delivery notes only as an explicitly labelled fallback", () => {
+    expect(parseLegacyDeliveryProgress("ordinary note\nDELIVERY: Integrated abc into main")).toEqual([
+      { kind: "delivery-legacy", body: "Integrated abc into main" },
+    ]);
   });
 });
