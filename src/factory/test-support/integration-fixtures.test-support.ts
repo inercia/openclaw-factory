@@ -69,7 +69,14 @@ export interface SyntheticSessionTarget {
 
 export interface DeterministicAgentAction {
   readonly name: string;
-  readonly command: string;
+  readonly command?: string;
+  readonly arguments?:
+    | Readonly<Record<string, unknown>>
+    | ((context: {
+        readonly ordinal: number;
+        readonly body: unknown;
+        readonly ticketId?: string;
+      }) => Readonly<Record<string, unknown>>);
   readonly callId?: string;
 }
 
@@ -126,6 +133,7 @@ export interface SyntheticBeadsFixture {
   readonly scenario: SyntheticScenarioSpec;
   readonly ticketIds: Readonly<Record<string, string>>;
   runBd(args: readonly string[]): Promise<string>;
+  runBdAs(actor: string, args: readonly string[]): Promise<string>;
   list(): Promise<readonly SyntheticIssueRow[]>;
   show(key: string): Promise<SyntheticIssueRow>;
   ready(): Promise<readonly SyntheticIssueRow[]>;
@@ -347,6 +355,8 @@ async function createBeadsFixture(
 
   const runBd = async (args: readonly string[]): Promise<string> =>
     run("bd", ["--actor", actor, ...args], { cwd: storeRoot, env });
+  const runBdAs = async (writeActor: string, args: readonly string[]): Promise<string> =>
+    run("bd", ["--actor", writeActor, ...args], { cwd: storeRoot, env });
 
   let cleaned = false;
   let initialized = false;
@@ -492,6 +502,7 @@ async function createBeadsFixture(
       scenario: defineSyntheticScenario(spec),
       ticketIds: Object.freeze({ ...ticketIds }),
       runBd,
+      runBdAs,
       list: () => list(["list", "--all", "--limit", "0"]),
       async show(key) {
         const rows = await list(["show", resolve(key)]);
@@ -569,6 +580,7 @@ export async function startDeterministicAgentProvider(options: {
   const providerId = options.providerId ?? DEFAULT_PROVIDER_ID;
   const modelId = options.modelId ?? DEFAULT_MODEL_ID;
   const requests: DeterministicProviderRequest[] = [];
+  let stepIndex = 0;
   let closed = false;
 
   const respond = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
@@ -583,11 +595,30 @@ export async function startDeterministicAgentProvider(options: {
       response.writeHead(404, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Unknown fixture endpoint" }));
       return;
     }
-    if (ordinal > maxRequests) {
+    const utilityOnly = typeof body === "object" && body !== null && !("input" in body) &&
+      (!("tools" in body) || !Array.isArray((body as { tools?: unknown }).tools) ||
+        (body as { tools?: unknown[] }).tools!.length === 0);
+    if (!utilityOnly && ordinal > maxRequests) {
       response.writeHead(429, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Deterministic request budget exhausted" }));
       return;
     }
-    const step = steps[ordinal - 1] ?? { text: "The deterministic action completed." };
+    const step = utilityOnly
+      ? {
+          text: [
+            "## Decisions",
+            "Disposable integration fixture state remains unchanged.",
+            "## Open TODOs",
+            "None.",
+            "## Constraints/Rules",
+            "Use only the isolated fixture and its exact target.",
+            "## Pending user asks",
+            "None.",
+            "## Exact identifiers",
+            "None captured.",
+          ].join("\n"),
+        }
+      : steps[stepIndex] ?? { text: "The deterministic action completed." };
+    if (!utilityOnly) stepIndex += 1;
     if (step.failure) {
       const id = `fixture-response-${ordinal}`;
       response.writeHead(500, { "Content-Type": "application/json" });
@@ -603,6 +634,13 @@ export async function startDeterministicAgentProvider(options: {
       throw new Error("Deterministic action request did not name a synthetic ticket");
     }
     const command = commandTemplate?.replaceAll("{{ticketId}}", ticketId ?? "");
+    const actionArguments = typeof step.action?.arguments === "function"
+      ? step.action.arguments({ ordinal, body, ...(ticketId ? { ticketId } : {}) })
+      : step.action?.arguments ?? {
+      command,
+      yieldMs: 10_000,
+      maxOutputTokens: 1_000,
+    };
     const chunk = step.action
       ? {
           id,
@@ -619,7 +657,7 @@ export async function startDeterministicAgentProvider(options: {
                 type: "function",
                 function: {
                   name: step.action.name,
-                  arguments: JSON.stringify({ command, yieldMs: 10_000, maxOutputTokens: 1_000 }),
+                  arguments: JSON.stringify(actionArguments),
                 },
               }],
             },
@@ -681,7 +719,7 @@ export async function startDeterministicAgentProvider(options: {
             baseUrl,
             api: "openai-completions",
             auth: "none",
-            models: [{ id: modelId, name: "Deterministic Factory fixture", contextWindow: 16_384, maxTokens: 2_048 }],
+            models: [{ id: modelId, name: "Deterministic Factory fixture", contextWindow: 128_000, maxTokens: 2_048 }],
           },
         },
       },

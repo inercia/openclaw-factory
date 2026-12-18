@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { planCustody, reconcileTicketCustody, type CustodyFacts, type CustodyPorts } from "./worktree-custody.ts";
+import { readDeliveryEvidenceMetadata } from "../delivery/delivery-evidence.ts";
+import {
+  custodyEvidenceFor,
+  planCustody,
+  reconcileTicketCustody,
+  type CustodyFacts,
+  type CustodyPorts,
+} from "./worktree-custody.ts";
 
 const root = "/disposable/repo";
 const key = "agent:programador:factory:fixture";
@@ -21,6 +28,28 @@ describe("primary worktree custody", () => {
       repositoryRoot: undefined,
       metadata: { "factory.integration": "none" },
     })).toMatchObject({ action: "skip", reason: expect.stringContaining("no code custody") });
+  });
+
+  it("records retained implementation worktree facts with a first primary binding", () => {
+    const result = custodyEvidenceFor({
+      current: { status: "absent" },
+      repositoryRoot: root,
+      repositoryId: "github.com/inercia/openclaw-factory",
+      targetBranch: "main",
+      session,
+      linkedAt: session.linkedAt,
+      worktree: { path: live.path, branch: live.branch },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const parsed = readDeliveryEvidenceMetadata({ openclawDelivery: result.evidence });
+    expect(parsed.status).toBe("valid");
+    if (parsed.status !== "valid") return;
+    expect(parsed.evidence.worktree).toEqual({
+      path: live.path,
+      branch: live.branch,
+      verifiedAt: session.linkedAt,
+    });
   });
 
   it("refuses missing snapshots, foreign owners, mismatched branches and ambiguous registrations", () => {
