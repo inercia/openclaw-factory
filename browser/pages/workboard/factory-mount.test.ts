@@ -341,6 +341,8 @@ function mountReusedPage(
   fixture.connection.connected = true;
   const calls: string[] = [];
   const reads: string[] = [];
+  let workspaceListHold: Promise<void> | undefined;
+  let releaseWorkspaceList: (() => void) | undefined;
   // The departure archive guard re-reads the linked session (ob-3i5.95); this
   // map lets the fixture answer and reflect an archive like the Gateway does.
   const sessionRows = new Map<string, Record<string, unknown>>();
@@ -437,6 +439,9 @@ function mountReusedPage(
   host.request = vi.fn(async (method: string, params?: unknown) => {
     calls.push(method);
     if (method === "factory.viewer.workspaces.list") {
+      const held = workspaceListHold;
+      workspaceListHold = undefined;
+      if (held) await held;
       return {
         schemaVersion: 1,
         workspaces: options.noWorkspace ? [] : [{ id: "alpha" }],
@@ -688,6 +693,22 @@ function mountReusedPage(
     configureWorkspace() {
       options.noWorkspace = false;
     },
+    removeWorkspace() {
+      options.noWorkspace = true;
+    },
+    holdNextWorkspaceList() {
+      workspaceListHold = new Promise<void>((resolve) => {
+        releaseWorkspaceList = resolve;
+      });
+    },
+    releaseWorkspaceList() {
+      releaseWorkspaceList?.();
+      releaseWorkspaceList = undefined;
+    },
+    setConnected(connected: boolean) {
+      fixture.connection.connected = connected;
+      mounted.update?.(context);
+    },
   };
 }
 
@@ -718,6 +739,60 @@ describe("reused Workboard page over the factory transport", () => {
     expect(check).toHaveBeenCalledWith("alpha", expect.any(Boolean));
     expect(container.querySelector(".factory-preflight--failed")).toBeNull();
     expect(container.textContent).toContain("Ready ticket");
+  });
+
+  it("preserves setup guidance across repeated empty workspace refreshes", async () => {
+    const mounted = mountReusedPage({ enabled: false }, { noWorkspace: true });
+    const setup = () => mounted.container.querySelector(".factory-preflight--failed");
+
+    await settle(() => expect(setup()?.textContent).toContain("No Factory workspace is configured"));
+    const firstRead = mounted.calls.filter(
+      (method) => method === "factory.viewer.workspaces.list",
+    ).length;
+
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      (mounted.container.querySelector(".factory-refresh") as HTMLButtonElement).click();
+      await settle(() => {
+        expect(mounted.calls.filter(
+          (method) => method === "factory.viewer.workspaces.list",
+        ).length).toBeGreaterThanOrEqual(firstRead + attempt);
+        expect(setup()?.textContent).toContain("No Factory workspace is configured");
+      });
+    }
+  });
+
+  it("keeps setup guidance visible while reconnect reconciliation is pending", async () => {
+    const mounted = mountReusedPage({ enabled: false }, { noWorkspace: true });
+    const setup = () => mounted.container.querySelector(".factory-preflight--failed");
+
+    await settle(() => expect(setup()).not.toBeNull());
+    mounted.holdNextWorkspaceList();
+    mounted.setConnected(false);
+    mounted.setConnected(true);
+
+    await settle(() => expect(setup()?.textContent).toContain("No Factory workspace is configured"));
+
+    mounted.releaseWorkspaceList();
+    await settle(() => expect(setup()?.textContent).toContain("No Factory workspace is configured"));
+  });
+
+  it("reconciles a late empty workspace list to the setup diagnostic", async () => {
+    const mounted = mountReusedPage({ enabled: false }, { noWorkspace: false });
+    await settle(() => expect(mounted.factory.state.loaded).toBe(true));
+    const snapshotReads = mounted.calls.filter(
+      (method) => method === "factory.viewer.snapshot.read",
+    ).length;
+
+    mounted.removeWorkspace();
+    (mounted.container.querySelector(".factory-refresh") as HTMLButtonElement).click();
+
+    await settle(() => expect(
+      mounted.container.querySelector(".factory-preflight--failed")?.textContent,
+    ).toContain("No Factory workspace is configured"));
+    expect(mounted.factory.state.loaded).toBe(false);
+    expect(mounted.calls.filter(
+      (method) => method === "factory.viewer.snapshot.read",
+    )).toHaveLength(snapshotReads);
   });
 
   it("creates and loads the default store from the first-run setup action", async () => {
