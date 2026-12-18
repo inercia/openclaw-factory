@@ -187,6 +187,7 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
   const [cleanupOrphanSessions, setCleanupOrphanSessions] = createSignal(false);
   const [autoCloseCompletedEpics, setAutoCloseCompletedEpics] = createSignal(false);
   const [autoIntegrate, setAutoIntegrate] = createSignal(true);
+  const [unblockWhenDependenciesClosed, setUnblockWhenDependenciesClosed] = createSignal(false);
   const [capacity, setCapacity] = createSignal("");
   const [nudgeIdleMinutes, setNudgeIdleMinutes] = createSignal(DEFAULT_NUDGE_POLICY.idleMinutes);
   const [nudgeInProgressMinutes, setNudgeInProgressMinutes] = createSignal(
@@ -197,6 +198,7 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
   const [resetNudgeIdleMinutes, setResetNudgeIdleMinutes] = createSignal(false);
   const [resetNudgeInProgressMinutes, setResetNudgeInProgressMinutes] = createSignal(false);
   const [resetAutoWake, setResetAutoWake] = createSignal(false);
+  const [resetUnblockWhenDependenciesClosed, setResetUnblockWhenDependenciesClosed] = createSignal(false);
 
   // Prompts section.
   const [selectedPrompt, setSelectedPrompt] = createSignal<string>("startWork");
@@ -277,6 +279,7 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
     setCleanupOrphanSessions(settings.schedulerCleanupOrphanSessions === true);
     setAutoCloseCompletedEpics(settings.schedulerAutoCloseCompletedEpics === true);
     setAutoIntegrate(settings.schedulerAutoIntegrate !== false);
+    setUnblockWhenDependenciesClosed(settings.schedulerUnblockWhenDependenciesClosed === true);
     setCapacity(settings.schedulerCapacity === undefined ? "" : String(settings.schedulerCapacity));
     setNudgeIdleMinutes(settings.nudge?.idleMinutes ?? DEFAULT_NUDGE_POLICY.idleMinutes);
     setNudgeInProgressMinutes(
@@ -293,6 +296,7 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
     setResetNudgeIdleMinutes(false);
     setResetNudgeInProgressMinutes(false);
     setResetAutoWake(false);
+    setResetUnblockWhenDependenciesClosed(false);
     const prompts = promptDraft(settings, undefined);
     setTemplateDrafts(prompts.templates);
     setActionDrafts(prompts.actions);
@@ -657,6 +661,7 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
     cleanupOrphanSessions: cleanupOrphanSessions(),
     autoCloseCompletedEpics: autoCloseCompletedEpics(),
     autoIntegrate: autoIntegrate(),
+    unblockWhenDependenciesClosed: unblockWhenDependenciesClosed(),
     capacity: capacity(),
     nudgeIdleMinutes: nudgeIdleMinutes(),
     nudgeInProgressMinutes: nudgeInProgressMinutes(),
@@ -665,6 +670,7 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
     resetNudgeIdleMinutes: resetNudgeIdleMinutes(),
     resetNudgeInProgressMinutes: resetNudgeInProgressMinutes(),
     resetAutoWake: resetAutoWake(),
+    resetUnblockWhenDependenciesClosed: resetUnblockWhenDependenciesClosed(),
   });
 
   const sessionsPatch = createMemo(() => buildSessionsDraft(sessionsDraftInput()));
@@ -872,7 +878,12 @@ export function DashboardSettingsPage(props: DashboardSettingsProps) {
             setAutoIntegrate={setAutoIntegrate} cleanupOrphanSessions={cleanupOrphanSessions}
             setCleanupOrphanSessions={setCleanupOrphanSessions}
             autoCloseCompletedEpics={autoCloseCompletedEpics}
-            setAutoCloseCompletedEpics={setAutoCloseCompletedEpics} autoWake={autoWake}
+            setAutoCloseCompletedEpics={setAutoCloseCompletedEpics}
+            unblockWhenDependenciesClosed={unblockWhenDependenciesClosed}
+            setUnblockWhenDependenciesClosed={setUnblockWhenDependenciesClosed}
+            resetUnblockWhenDependenciesClosed={resetUnblockWhenDependenciesClosed}
+            setResetUnblockWhenDependenciesClosed={setResetUnblockWhenDependenciesClosed}
+            autoWake={autoWake}
             setAutoWake={setAutoWake} resetCapacity={resetCapacity} setResetCapacity={setResetCapacity}
             resetNudgeIdleMinutes={resetNudgeIdleMinutes}
             setResetNudgeIdleMinutes={setResetNudgeIdleMinutes}

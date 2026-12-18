@@ -56,6 +56,7 @@ describe("prompt board context", () => {
       schedulerCleanupOrphanSessions: true,
       schedulerAutoCloseCompletedEpics: false,
       schedulerAutoIntegrate: true,
+      schedulerUnblockWhenDependenciesClosed: true,
       sessions: {
         group: "factory",
         wakeUpEnabled: false,
@@ -74,6 +75,7 @@ describe("prompt board context", () => {
         "sessions.archiveOnDeparture", "sessions.archiveOnDepartureIdleMs", "sessions.openAfterStart",
         "sessions.worktree", "sessions.worktreeBaseRef", "sessions.worktreeName",
         "scheduler.cleanupOrphanSessions", "scheduler.autoCloseCompletedEpics", "scheduler.autoIntegrate",
+        "scheduler.unblockWhenDependenciesClosed",
         "scheduler.capacity", "scheduler.nudgeIdleMinutes", "scheduler.nudgeInProgressMinutes",
         "deferrals.autoWake",
       ].map((key) => [key, key === "sessions.worktree" ? "store" : "default"])),
@@ -136,7 +138,12 @@ describe("prompt board context", () => {
       available: true,
       identity: { key: "delivery", name: "Delivery" },
       sessions: { worktree: "required", wakeUpEnabled: false },
-      scheduler: { enabled: true, capacity: 4, cleanupOrphanSessions: true },
+      scheduler: {
+        enabled: true,
+        capacity: 4,
+        cleanupOrphanSessions: true,
+        unblockWhenDependenciesClosed: true,
+      },
       nudge: { enabled: false, idleMinutes: 20, inProgressMinutes: 45 },
       delivery: {
         policyStatus: "initialized",

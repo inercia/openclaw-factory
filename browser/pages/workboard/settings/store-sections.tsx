@@ -53,6 +53,10 @@ export interface DashboardStoreSectionsProps {
   autoIntegrate: Accessor<boolean>; setAutoIntegrate: Setter<boolean>;
   cleanupOrphanSessions: Accessor<boolean>; setCleanupOrphanSessions: Setter<boolean>;
   autoCloseCompletedEpics: Accessor<boolean>; setAutoCloseCompletedEpics: Setter<boolean>;
+  unblockWhenDependenciesClosed: Accessor<boolean>;
+  setUnblockWhenDependenciesClosed: Setter<boolean>;
+  resetUnblockWhenDependenciesClosed: Accessor<boolean>;
+  setResetUnblockWhenDependenciesClosed: Setter<boolean>;
   autoWake: Accessor<boolean>; setAutoWake: Setter<boolean>;
   resetCapacity: Accessor<boolean>; setResetCapacity: Setter<boolean>;
   resetNudgeIdleMinutes: Accessor<boolean>; setResetNudgeIdleMinutes: Setter<boolean>;
@@ -76,7 +80,9 @@ export function DashboardStoreSettingsSections(input: DashboardStoreSectionsProp
     setResetArchiveIdleMs, capacity, setCapacity, nudgeIdleMinutes, setNudgeIdleMinutes,
     nudgeInProgressMinutes, setNudgeInProgressMinutes, autoIntegrate, setAutoIntegrate,
     cleanupOrphanSessions, setCleanupOrphanSessions, autoCloseCompletedEpics,
-    setAutoCloseCompletedEpics, autoWake, setAutoWake, resetCapacity, setResetCapacity,
+    setAutoCloseCompletedEpics, unblockWhenDependenciesClosed,
+    setUnblockWhenDependenciesClosed, resetUnblockWhenDependenciesClosed,
+    setResetUnblockWhenDependenciesClosed, autoWake, setAutoWake, resetCapacity, setResetCapacity,
     resetNudgeIdleMinutes, setResetNudgeIdleMinutes, resetNudgeInProgressMinutes,
     setResetNudgeInProgressMinutes, resetAutoWake, setResetAutoWake, overridden,
     SourceBadge, UseDefault,
@@ -634,6 +640,34 @@ export function DashboardStoreSettingsSections(input: DashboardStoreSectionsProp
                       type="checkbox"
                       checked={autoCloseCompletedEpics()}
                       onChange={(event) => setAutoCloseCompletedEpics(event.currentTarget.checked)}
+                    />
+                  </SettingsRow>
+                  <SettingsRow
+                    for="factory-setting-unblock-when-dependencies-closed"
+                    label={<>
+                      {t("factory.dashboardSettingsUnblockWhenDependenciesClosed")}
+                      <SourceBadge
+                        sourceKey="scheduler.unblockWhenDependenciesClosed"
+                        reset={resetUnblockWhenDependenciesClosed()}
+                      />
+                    </>}
+                    description={t("factory.dashboardSettingsUnblockWhenDependenciesClosedHelp")}
+                  >
+                    <input
+                      id="factory-setting-unblock-when-dependencies-closed"
+                      type="checkbox"
+                      checked={unblockWhenDependenciesClosed()}
+                      onChange={(event) => {
+                        setUnblockWhenDependenciesClosed(event.currentTarget.checked);
+                        setResetUnblockWhenDependenciesClosed(false);
+                      }}
+                    />
+                    <UseDefault
+                      show={
+                        overridden("scheduler.unblockWhenDependenciesClosed") ||
+                        resetUnblockWhenDependenciesClosed()
+                      }
+                      onUse={() => setResetUnblockWhenDependenciesClosed(true)}
                     />
                   </SettingsRow>
                   <SettingsRow

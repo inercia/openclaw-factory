@@ -331,6 +331,7 @@ export interface FactorySchedulerDeps {
   readonly workspacePolicy?: SessionWorkspacePolicy;
   readonly closeCompletedEpics?: (workspaceId: string, scope: SelectionScope, isCurrent: () => boolean) => Promise<void>;
   readonly cleanupOrphanSessionsFor?: (workspaceId: string) => boolean;
+  readonly unblockWhenDependenciesClosedFor?: (workspaceId: string) => boolean;
   readonly resolveCleanupTicket?: Parameters<typeof cleanupSchedulerSessions>[0]["resolveTicket"];
   /**
    * Per-dashboard capacity for one store. The plugin value stays the global

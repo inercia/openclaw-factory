@@ -77,6 +77,7 @@ export interface SchedulingDraftInput {
   readonly cleanupOrphanSessions: boolean;
   readonly autoCloseCompletedEpics: boolean;
   readonly autoIntegrate: boolean;
+  readonly unblockWhenDependenciesClosed: boolean;
   readonly capacity: string;
   readonly nudgeIdleMinutes: number;
   readonly nudgeInProgressMinutes: number;
@@ -85,6 +86,7 @@ export interface SchedulingDraftInput {
   readonly resetNudgeIdleMinutes: boolean;
   readonly resetNudgeInProgressMinutes: boolean;
   readonly resetAutoWake: boolean;
+  readonly resetUnblockWhenDependenciesClosed: boolean;
 }
 
 export function buildSchedulingDraft(input: SchedulingDraftInput): SettingsDraft | undefined {
@@ -110,6 +112,21 @@ export function buildSchedulingDraft(input: SchedulingDraftInput): SettingsDraft
   }
   if (input.autoCloseCompletedEpics !== (input.settings?.schedulerAutoCloseCompletedEpics ?? false)) {
     patch.scheduler = { ...patch.scheduler, autoCloseCompletedEpics: input.autoCloseCompletedEpics };
+    changed = true;
+  }
+  if (input.resetUnblockWhenDependenciesClosed) {
+    if (input.settings?.sources["scheduler.unblockWhenDependenciesClosed"] === "store") {
+      patch.scheduler = { ...patch.scheduler, unblockWhenDependenciesClosed: null };
+      changed = true;
+    }
+  } else if (
+    input.unblockWhenDependenciesClosed !==
+    (input.settings?.schedulerUnblockWhenDependenciesClosed ?? false)
+  ) {
+    patch.scheduler = {
+      ...patch.scheduler,
+      unblockWhenDependenciesClosed: input.unblockWhenDependenciesClosed,
+    };
     changed = true;
   }
   if (input.resetNudgeIdleMinutes) {

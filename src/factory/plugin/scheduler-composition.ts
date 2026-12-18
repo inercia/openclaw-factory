@@ -207,11 +207,7 @@ export function createSchedulerControl(
   const readiness = new Map<string, { readyIds?: readonly string[]; readyError?: string }>();
   const snapshotIdentity = new Map<string, import("../../shared/scheduler-lifecycle.ts").SchedulerSnapshotIdentity>();
   const nudge = config.nudge ?? DEFAULT_NUDGE_POLICY;
-  /**
-   * Per-store overrides resolved at the start of each pass, which is the only
-   * point where the store config is read. A change therefore applies to the
-   * next dispatch and never retargets an in-flight worktree or session link.
-   */
+  /** Per-store overrides are resolved once at the start of each pass. */
   const overrides = new Map<string, {
     capacity?: number;
     settings?: DashboardSettingsResolution;
@@ -239,9 +235,10 @@ export function createSchedulerControl(
             }
           : {}),
       });
-    } catch {
-      // A store read failure falls back to the plugin defaults for this pass.
+    } catch (error) {
+      // A store read failure disables per-dashboard authorization for this pass.
       overrides.delete(workspaceId);
+      api.logger.warn(`factory scheduler: dashboard settings unavailable (${workspaceId}); dependency unblocking disabled: ${String(error)}`);
     }
   };
   const service = createFactorySchedulerService({
@@ -315,6 +312,7 @@ export function createSchedulerControl(
           }),
           cleanupOrphanSessionsFor: (workspaceId: string) =>
             overrides.get(workspaceId)?.cleanupOrphanSessions === true,
+          unblockWhenDependenciesClosedFor: (workspaceId: string) => overrides.get(workspaceId)?.settings?.schedulerUnblockWhenDependenciesClosed === true,
           resolveCleanupTicket: async (workspaceId: string, ticketId: string) => {
             const result = await input.repository.readFresh(workspaceId, { command: "show", id: ticketId });
             if (!result.ok) {

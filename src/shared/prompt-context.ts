@@ -192,6 +192,7 @@ export interface PromptBoardContext {
     readonly cleanupOrphanSessions?: boolean;
     readonly autoCloseCompletedEpics?: boolean;
     readonly autoIntegrate?: boolean;
+    readonly unblockWhenDependenciesClosed?: boolean;
   };
   readonly nudge: {
     readonly enabled?: boolean;
@@ -252,6 +253,7 @@ export interface PromptBoardContext {
     readonly schedulerCleanupOrphanSessions?: PromptSettingSource;
     readonly schedulerAutoCloseCompletedEpics?: PromptSettingSource;
     readonly schedulerAutoIntegrate?: PromptSettingSource;
+    readonly schedulerUnblockWhenDependenciesClosed?: PromptSettingSource;
     readonly schedulerCapacity?: PromptSettingSource;
     readonly schedulerNudgeIdle?: PromptSettingSource;
     readonly schedulerNudgeInProgress?: PromptSettingSource;
@@ -344,6 +346,7 @@ export const BOARD_PROMPT_PLACEHOLDERS = [
   "board.scheduler.cleanupOrphanSessions",
   "board.scheduler.autoCloseCompletedEpics",
   "board.scheduler.autoIntegrate",
+  "board.scheduler.unblockWhenDependenciesClosed",
   "board.nudge.enabled",
   "board.nudge.idleMinutes",
   "board.nudge.inProgressMinutes",
@@ -392,6 +395,7 @@ export const BOARD_PROMPT_PLACEHOLDERS = [
   "board.sources.schedulerCleanupOrphanSessions",
   "board.sources.schedulerAutoCloseCompletedEpics",
   "board.sources.schedulerAutoIntegrate",
+  "board.sources.schedulerUnblockWhenDependenciesClosed",
   "board.sources.schedulerCapacity",
   "board.sources.schedulerNudgeIdle",
   "board.sources.schedulerNudgeInProgress",

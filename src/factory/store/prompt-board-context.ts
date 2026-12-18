@@ -132,6 +132,7 @@ export function buildPromptBoardContext(input: PromptBoardContextInput): PromptB
       cleanupOrphanSessions: input.settings.schedulerCleanupOrphanSessions,
       autoCloseCompletedEpics: input.settings.schedulerAutoCloseCompletedEpics,
       autoIntegrate: input.settings.schedulerAutoIntegrate,
+      unblockWhenDependenciesClosed: input.settings.schedulerUnblockWhenDependenciesClosed,
     },
     nudge: {
       enabled: effectiveNudge.enabled && sessions?.wakeUpEnabled !== false,
@@ -215,6 +216,10 @@ export function buildPromptBoardContext(input: PromptBoardContextInput): PromptB
       schedulerCleanupOrphanSessions: source(input.settings, "scheduler.cleanupOrphanSessions"),
       schedulerAutoCloseCompletedEpics: source(input.settings, "scheduler.autoCloseCompletedEpics"),
       schedulerAutoIntegrate: source(input.settings, "scheduler.autoIntegrate"),
+      schedulerUnblockWhenDependenciesClosed: source(
+        input.settings,
+        "scheduler.unblockWhenDependenciesClosed",
+      ),
       schedulerCapacity: source(input.settings, "scheduler.capacity"),
       schedulerNudgeIdle: source(input.settings, "scheduler.nudgeIdleMinutes"),
       schedulerNudgeInProgress: source(input.settings, "scheduler.nudgeInProgressMinutes"),

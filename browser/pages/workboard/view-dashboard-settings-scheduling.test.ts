@@ -17,6 +17,7 @@ function baseSettings(overrides: Partial<{
   cleanup: boolean;
   autoClose: boolean;
   autoIntegrate: boolean;
+  unblock: boolean;
   nudgeIdleMinutes?: number;
   nudgeInProgressMinutes?: number;
 }> = {}) {
@@ -33,6 +34,7 @@ function baseSettings(overrides: Partial<{
     schedulerCleanupOrphanSessions: overrides.cleanup ?? false,
     schedulerAutoCloseCompletedEpics: overrides.autoClose,
     schedulerAutoIntegrate: overrides.autoIntegrate ?? true,
+    schedulerUnblockWhenDependenciesClosed: overrides.unblock ?? false,
     schedulerCapacity: overrides.capacity ?? 2,
     nudge: {
       idleMinutes: overrides.nudgeIdleMinutes ?? 15,
@@ -232,9 +234,10 @@ describe("dashboard settings sessions and scheduling sections", () => {
     expect(capacity.value).toBe("2");
     capacity.value = "3";
     capacity.dispatchEvent(new InputEvent("input", { bubbles: true }));
-    const [, cleanup, autoClose, autoWake] = document.querySelectorAll<HTMLInputElement>(
+    const [autoIntegrate, cleanup, autoClose, , autoWake] = document.querySelectorAll<HTMLInputElement>(
       "#factory-dashboard-settings-scheduling input[type=checkbox]",
     );
+    expect(autoIntegrate.checked).toBe(true);
     expect(cleanup.checked).toBe(false);
     cleanup.click();
     expect(autoClose.checked).toBe(false);
@@ -261,6 +264,27 @@ describe("dashboard settings sessions and scheduling sections", () => {
     expect(checkbox.checked).toBe(true);
     checkbox.checked = false;
     checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    const submit = submitButton();
+    await waitForFast(() => expect(submit!.disabled).toBe(false));
+    submit!.click();
+    await waitForFast(() => expect(update).toHaveBeenCalledTimes(1));
+  });
+
+  it("saves the dependency-unblock authorization toggle", async () => {
+    const update = vi.fn(async (patch: DashboardSettingsPatch) => {
+      expect(patch).toEqual({ scheduler: { unblockWhenDependenciesClosed: true } });
+      return baseSettings({ unblock: true });
+    });
+    const page = mountPage({ connected: true, options: baseOptions(update) });
+    await waitForFast(() => expect(page.factory.state.loaded).toBe(true));
+    await openSettings();
+    await tab("Scheduler");
+    const checkbox = document.querySelector<HTMLInputElement>(
+      "#factory-setting-unblock-when-dependencies-closed",
+    )!;
+    expect(checkbox.checked).toBe(false);
+    expect(document.body.textContent).toContain("Normal dependency readiness still applies");
+    checkbox.click();
     const submit = submitButton();
     await waitForFast(() => expect(submit!.disabled).toBe(false));
     submit!.click();

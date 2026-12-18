@@ -77,6 +77,7 @@ describe("allowlisted write commands", () => {
       ...DASHBOARD_PROMPT_CONFIG_KEYS,
       "custom.openclaw.dashboard.scheduler.cleanupOrphanSessions",
       "custom.openclaw.dashboard.scheduler.autoCloseCompletedEpics",
+      "custom.openclaw.dashboard.scheduler.unblockWhenDependenciesClosed",
     ];
     expect(DASHBOARD_PROMPT_CONFIG_KEYS.map((key) => key.split(".").at(-1))).toEqual(PROMPT_SETTING_KEYS);
     for (const key of keys) {
