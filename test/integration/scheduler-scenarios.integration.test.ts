@@ -152,6 +152,82 @@ describe("authoritative scheduler scenarios", () => {
     }
   }, 240_000);
 
+  it("restores the exact archived no-checkout session without creating a replacement", async () => {
+    const scenario = defineSyntheticScenario({
+      board: { key: "no-checkout-recovery-board", title: "No-checkout recovery board" },
+      tickets: [{
+        key: "recovery",
+        title: "Restore archived non-code work",
+        priority: 1,
+        assignee: "fixture-agent",
+        metadata: {
+          "factory.integration": "none",
+          "factory.repo": undefined,
+          worktreeMode: undefined,
+        },
+      }],
+    });
+    const runner = await startSchedulerScenario({ scenario, capacity: 1, timeoutMs: 60_000 });
+    let failure: unknown;
+    try {
+      await runner.triggerPass();
+      const launched = await runner.waitFor("the no-checkout session", async () => {
+        const state = await runner.state();
+        return state.sessionRows.length === 1 && state.sessionRows[0]?.hasActiveRun === false
+          ? state
+          : undefined;
+      });
+      const primary = launched.sessionRows[0]!;
+      const retainedKey = sessionKey(primary);
+      const retainedSessionId = typeof primary.sessionId === "string"
+        ? primary.sessionId
+        : typeof primary.id === "string" ? primary.id : undefined;
+      expect(retainedKey).toBeDefined();
+      expect(retainedSessionId).toBeDefined();
+      expect(primary).not.toHaveProperty("worktree");
+
+      await runner.gateway.call("sessions.patch", {
+        key: retainedKey,
+        expectedSessionId: retainedSessionId,
+        archived: true,
+      });
+
+      const recovered = await runner.gateway.call("factory.write.ticket.phaseDispatch", {
+        workspaceId: runner.workspaceId,
+        ticketId: runner.fixture.ticketIds.recovery,
+        phase: "recovery",
+        initiator: "manual",
+        recovery: { action: "fixture-archived-no-checkout", phase: "completion" },
+      }) as Record<string, unknown>;
+      expect(recovered).toMatchObject({
+        state: "accepted",
+        resolution: "restored",
+        sessionKey: retainedKey,
+      });
+
+      const restored = await runner.waitFor("the exact no-checkout session to be restored", async () => {
+        const state = await runner.state();
+        const matches = state.sessionRows.filter((row) => sessionKey(row) === retainedKey);
+        return matches.length === 1 && matches[0]?.archived === false ? state : undefined;
+      });
+      expect(restored.sessionRows).toHaveLength(1);
+      expect(sessionKey(restored.sessionRows[0]!)).toBe(retainedKey);
+      expect(restored.sessionRows[0]).not.toHaveProperty("worktree");
+      expect(restored.tickets.recovery?.metadata).toMatchObject({
+        "factory.integration": "none",
+      });
+      expect(restored.tickets.recovery?.metadata).not.toHaveProperty("factory.repo");
+      expect(restored.tickets.recovery?.metadata).not.toHaveProperty("worktreeMode");
+      const worktrees = await runner.gateway.call("worktrees.list", {}) as { worktrees?: readonly unknown[] };
+      expect(worktrees.worktrees ?? []).toEqual([]);
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await runner.close({ failure });
+    }
+  }, 180_000);
+
   it("retains one provider-failure session without a duplicate scheduler prompt", async () => {
     const scenario = defineSyntheticScenario({
       board: { key: "failure-board", title: "Failure board" },

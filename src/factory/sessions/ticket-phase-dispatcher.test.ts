@@ -417,6 +417,112 @@ describe("authoritative ticket phase dispatcher", () => {
     expect(linked[0]?.value).toMatchObject({ schedulerMode: "no-checkout" });
   });
 
+  it("restores the exact archived no-checkout primary without replacement or workspace preparation", async () => {
+    const { dispatcher, creates, sends, sessions, workspacePreparation } = fixture({
+      mutateTicket: (ticket) => {
+        ticket.status = "blocked";
+        ticket.integrationOverride = "none";
+        ticket.workdir = "/srv/non-code";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+        ticket.delivery = {
+          status: "absent",
+          primarySession: { sessionKey: "agent:writer:factory:primary", agentId: "writer" },
+        };
+      },
+      mutatePrimary: (session) => {
+        session.archived = true;
+        const extension = (session.pluginExtensions as Array<{ value: Record<string, unknown> }>)[0];
+        extension.value.schedulerMode = "no-checkout";
+      },
+    });
+
+    const result = await dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "resume", initiator: "manual",
+    });
+
+    expect(result).toMatchObject({
+      state: "accepted",
+      resolution: "restored",
+      sessionKey: "agent:writer:factory:primary",
+    });
+    expect(creates).toHaveLength(0);
+    expect(sends).toHaveLength(1);
+    expect(workspacePreparation.sourceRoots).not.toHaveBeenCalled();
+    expect(workspacePreparation.preflights).not.toHaveBeenCalled();
+    expect(workspacePreparation.inspections).not.toHaveBeenCalled();
+    expect(sessions).toHaveLength(1);
+    expect(sessions.get("agent:writer:factory:primary")).toMatchObject({ archived: false });
+    const linked = sessions.get("agent:writer:factory:primary")?.pluginExtensions as Array<{
+      value?: Record<string, unknown>;
+    }>;
+    expect(linked[0]?.value).toMatchObject({ schedulerMode: "no-checkout" });
+    expect(linked[0]?.value).not.toHaveProperty("repository");
+    expect(linked[0]?.value).not.toHaveProperty("replacesSessionKey");
+  });
+
+  it("refuses a replacement when an archived no-checkout primary cannot be restored", async () => {
+    const { dispatcher, creates, sends, sessions } = fixture({
+      mutateTicket: (ticket) => {
+        ticket.status = "blocked";
+        ticket.integrationOverride = "none";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+        ticket.delivery = {
+          status: "absent",
+          primarySession: { sessionKey: "agent:writer:factory:primary", agentId: "writer" },
+        };
+      },
+      mutatePrimary: (session) => {
+        session.archived = true;
+        const extension = (session.pluginExtensions as Array<{ value: Record<string, unknown> }>)[0];
+        extension.value.schedulerMode = "no-checkout";
+      },
+      patchError: new Error("archive store refused restore"),
+    });
+
+    await expect(dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "resume", initiator: "manual",
+    })).resolves.toMatchObject({ state: "failed", code: "SESSION_RESTORE_FAILED" });
+    expect(creates).toHaveLength(0);
+    expect(sends).toHaveLength(0);
+    expect(sessions).toHaveLength(1);
+  });
+
+  it("preserves an archived no-checkout primary without a restorable id", async () => {
+    const { dispatcher, creates, sends, sessions } = fixture({
+      mutateTicket: (ticket) => {
+        ticket.status = "blocked";
+        ticket.integrationOverride = "none";
+        delete ticket.repository;
+        delete ticket.worktree;
+        delete ticket.worktreeBranch;
+        delete ticket.worktreeMode;
+        ticket.delivery = {
+          status: "absent",
+          primarySession: { sessionKey: "agent:writer:factory:primary", agentId: "writer" },
+        };
+      },
+      mutatePrimary: (session) => {
+        session.archived = true;
+        delete session.sessionId;
+        const extension = (session.pluginExtensions as Array<{ value: Record<string, unknown> }>)[0];
+        extension.value.schedulerMode = "no-checkout";
+      },
+    });
+
+    await expect(dispatcher.dispatch({
+      workspaceId: "main", ticketId: "ob-1", phase: "resume", initiator: "manual",
+    })).resolves.toMatchObject({ state: "failed", code: "SESSION_RESTORE_FAILED" });
+    expect(creates).toHaveLength(0);
+    expect(sends).toHaveLength(0);
+    expect(sessions).toHaveLength(1);
+  });
+
   it("keeps one implementation admission episode while the checkout base SHA appears", async () => {
     let releaseSend!: () => void;
     const sendGate = new Promise<void>((resolve) => { releaseSend = resolve; });

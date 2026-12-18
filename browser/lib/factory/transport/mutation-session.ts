@@ -177,9 +177,11 @@ export async function requestMutationSessionMutations(
             );
           }
           try {
-            // Reuse the primary link or restore an archived one. Resume is a
-            // wake-up only: a missing, ambiguous or unreadable link is reported
-            // instead of creating a replacement session.
+            // Reuse the primary link or restore an archived one. Successful
+            // archived recovery keeps the same key and returns "restored";
+            // archived no-checkout recovery never creates a replacement when
+            // restoration is unavailable. Ambiguous or unreadable lineage is
+            // still reported without guessing.
             const resolved = await call("factory.write.ticket.phaseDispatch", {
               workspaceId,
               ticketId: issueId,

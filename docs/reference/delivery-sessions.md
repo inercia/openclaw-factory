@@ -2984,6 +2984,18 @@ advertised policy; it is not limited to the agent default. A resumed or
 restored session keeps its saved workspace, so the plan is resolved only when a
 launch really creates a session.
 
+Archived recovery preserves identity. When the linked primary has an observed
+session id and the unarchive operation succeeds, recovery returns
+`resolution=restored` for the exact same session key and session id; it does not
+create a second session. This also applies to no-checkout recovery: the restored
+link remains `schedulerMode=no-checkout`, keeps the agent-default or recorded
+`factory.workdir` cwd, and performs no repository, branch or worktree
+preparation. A no-checkout archived row without a restorable id, or an archive
+restore failure, is preserved as an explicit recovery blocker and never
+replaced by a new no-checkout session. A genuinely missing link can still use
+the documented missing-link creation path because no archived conversation is
+being replaced.
+
 ##### Managed checkout lifecycle
 
 The plugin never runs `openclaw worktrees create`, `git worktree add` or
