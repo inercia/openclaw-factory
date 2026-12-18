@@ -35,6 +35,87 @@ interface ViewerSnapshot {
 }
 
 describe("Factory in real Chromium", () => {
+  it("offers and creates the default store on a clean Gateway host", async () => {
+    const provider = await startDeterministicAgentProvider({
+      steps: [{ text: "No model action is required for first-use Factory setup." }],
+    });
+    let gateway: Awaited<ReturnType<typeof startOpenClawFactoryBootstrap>> | undefined;
+    let observer: ChromiumObserver | undefined;
+    let failure: unknown;
+    try {
+      gateway = await startOpenClawFactoryBootstrap({
+        modelsConfig: provider.config.models,
+        agentsConfig: provider.config.agents,
+      });
+      const initialCapability = await gateway.call("factory.viewer.workspaces.list", {}) as {
+        workspaces: unknown[];
+        bootstrap?: { available?: boolean };
+      };
+      expect(initialCapability.workspaces).toEqual([]);
+      expect(initialCapability.bootstrap).toEqual({ available: true });
+
+      observer = await startChromiumObserver({
+        gateway,
+        artifactName: "factory-chromium-first-use-bootstrap",
+        waitForCard: false,
+      });
+      const create = observer.page.getByRole("button", {
+        name: "Create default store",
+        exact: true,
+      });
+      await create.waitFor();
+      await create.click();
+
+      let configuredRoot: string | undefined;
+      await expect.poll(async () => {
+        try {
+          const persisted = JSON.parse(await fs.readFile(gateway!.configPath, "utf8")) as {
+            plugins?: { entries?: { factory?: { config?: { workspaces?: Record<string, string> } } } };
+          };
+          configuredRoot = persisted.plugins?.entries?.factory?.config?.workspaces?.default;
+          return configuredRoot;
+        } catch {
+          return undefined;
+        }
+      }, { timeout: 45_000 }).toBeTypeOf("string");
+      expect(configuredRoot).toBe(
+        path.join(gateway.stateDir, "plugins", "factory", "stores", "default"),
+      );
+
+      await observer.close();
+      observer = undefined;
+      await gateway.restart();
+      const configured = await gateway.call("factory.viewer.workspaces.list", {}) as {
+        workspaces: Array<{ id: string; availability: string }>;
+      };
+      expect(configured.workspaces).toEqual([
+        expect.objectContaining({ id: "default", availability: "available" }),
+      ]);
+      const snapshot = await gateway.call("factory.viewer.snapshot.read", {
+        workspaceId: "default",
+      }) as { workspaceId: string; health: string; boards: unknown[] };
+      expect(snapshot).toMatchObject({ workspaceId: "default", health: "ok", boards: [] });
+
+      observer = await startChromiumObserver({
+        gateway,
+        artifactName: "factory-chromium-first-use-bootstrap-ready",
+        waitForCard: false,
+      });
+      await expect.poll(() => observer!.page.getByRole("button", {
+        name: "Create default store",
+        exact: true,
+      }).count()).toBe(0);
+      observer.assertNoPageErrors();
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await observer?.close({ failure });
+      await gateway?.close({ failure });
+      await provider.close();
+    }
+  });
+
   it("keeps a healthy store usable while another configured store is unavailable", async () => {
     const alpha = await createSyntheticBeadsFixture({
       prefix: "fu",

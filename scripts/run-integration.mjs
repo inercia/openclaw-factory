@@ -4,7 +4,7 @@ const scenarios = {
   full: { files: [], pattern: undefined },
   smoke: {
     files: [],
-    pattern: /(?:loads the tested backend and serves every tested Control UI asset|advances bounded passes from state and accepts any valid equal-priority winner|converges the real UI, Gateway, bd, scheduler and sessions)$/u.source,
+    pattern: /(?:loads the tested backend and serves every tested Control UI asset|offers and creates the default store on a clean Gateway host|advances bounded passes from state and accepts any valid equal-priority winner|converges the real UI, Gateway, bd, scheduler and sessions)$/u.source,
   },
   bootstrap: { files: ["test/integration/openclaw-bootstrap.integration.test.ts"], pattern: undefined },
   scheduler: { files: ["test/integration/scheduler-scenarios.integration.test.ts"], pattern: undefined },
