@@ -126,4 +126,95 @@ describe("blocked reports", () => {
     expect(report?.answers).toEqual([]);
     expect(pendingQuestions(report!)).toHaveLength(1);
   });
+
+  it("retains normalized ticket blockers with their exact source comment", () => {
+    const report = latestBlockedReport([
+      comment(
+        "dependency-report",
+        "PROGRESS: BLOCKED: TEXT: waiting for dependent changes\n" +
+          "PROGRESS: BLOCKED: ON-TICKETS: ob-z, ob-a, OB-Z",
+        "2026-11-17T14:00:00Z",
+      ),
+    ]);
+    expect(report?.onTickets).toEqual({
+      ticketIds: ["ob-a", "ob-z"],
+      commentId: "dependency-report",
+      createdAt: "2026-11-17T14:00:00Z",
+    });
+    expect(report?.diagnostics).toEqual([]);
+  });
+
+  it("treats a matching release as a closed boundary for its source report", () => {
+    expect(latestBlockedReport([
+      comment("release", "PROGRESS: BLOCKED: RELEASED: dependency-report", "2026-11-17T15:00:00Z"),
+      comment("dependency-report", "PROGRESS: BLOCKED: ON-TICKETS: ob-2", "2026-11-17T14:00:00Z"),
+    ])).toBeUndefined();
+  });
+
+  it("does not close on a malformed or unrelated release and retains diagnostics", () => {
+    const unrelated = latestBlockedReport([
+      comment("release-wrong", "PROGRESS: BLOCKED: RELEASED: other-report", "2026-11-17T16:00:00Z"),
+      comment("dependency-report", "PROGRESS: BLOCKED: ON-TICKETS: ob-2", "2026-11-17T14:00:00Z"),
+    ]);
+    expect(unrelated?.commentId).toBe("dependency-report");
+    expect(unrelated?.onTickets?.ticketIds).toEqual(["ob-2"]);
+    expect(unrelated?.diagnostics).toContainEqual({
+      code: "blocked_released_invalid",
+      commentId: "release-wrong",
+    });
+
+    const malformed = latestBlockedReport([
+      comment("release-empty", "PROGRESS: BLOCKED: RELEASED:", "2026-11-17T16:00:00Z"),
+      comment("dependency-report", "PROGRESS: BLOCKED: ON-TICKETS: ob-2", "2026-11-17T14:00:00Z"),
+    ]);
+    expect(malformed?.diagnostics).toContainEqual({
+      code: "blocked_released_invalid",
+      commentId: "release-empty",
+    });
+  });
+
+  it("never revives an older dependency report after a newer release or report", () => {
+    const afterReleasedReport = latestBlockedReport([
+      comment("new-text", "PROGRESS: BLOCKED: TEXT: now waiting on a person", "2026-11-17T16:00:00Z"),
+      comment("release", "PROGRESS: BLOCKED: RELEASED: dependency-report", "2026-11-17T15:00:00Z"),
+      comment("dependency-report", "PROGRESS: BLOCKED: ON-TICKETS: ob-2", "2026-11-17T14:00:00Z"),
+    ]);
+    expect(afterReleasedReport?.commentId).toBe("new-text");
+    expect(afterReleasedReport?.onTickets).toBeUndefined();
+
+    const newerTextBeforeRelease = latestBlockedReport([
+      comment("release", "PROGRESS: BLOCKED: RELEASED: dependency-report", "2026-11-17T17:00:00Z"),
+      comment("new-text", "PROGRESS: BLOCKED: TEXT: a distinct blocker", "2026-11-17T16:00:00Z"),
+      comment("dependency-report", "PROGRESS: BLOCKED: ON-TICKETS: ob-2", "2026-11-17T14:00:00Z"),
+    ]);
+    expect(newerTextBeforeRelease?.commentId).toBe("new-text");
+  });
+
+  it("diagnoses malformed or conflicting ticket lists without authorizing them", () => {
+    const malformed = latestBlockedReport([
+      comment(
+        "bad",
+        "PROGRESS: BLOCKED: TEXT: waiting\nPROGRESS: BLOCKED: ON-TICKETS: ob-1, , ob-2",
+      ),
+      comment("old", "PROGRESS: BLOCKED: ON-TICKETS: ob-old", "2026-11-17T09:00:00Z"),
+    ]);
+    expect(malformed?.commentId).toBe("bad");
+    expect(malformed?.onTickets).toBeUndefined();
+    expect(malformed?.diagnostics).toContainEqual({
+      code: "blocked_on_tickets_invalid",
+      commentId: "bad",
+    });
+
+    const ambiguous = latestBlockedReport([
+      comment(
+        "ambiguous",
+        "PROGRESS: BLOCKED: ON-TICKETS: ob-1\nPROGRESS: BLOCKED: ON-TICKETS: ob-2",
+      ),
+    ]);
+    expect(ambiguous?.onTickets).toBeUndefined();
+    expect(ambiguous?.diagnostics).toContainEqual({
+      code: "blocked_on_tickets_ambiguous",
+      commentId: "ambiguous",
+    });
+  });
 });

@@ -164,12 +164,28 @@ bd -C <root> comment <ticket-id> "PROGRESS: TEXT: <what changed>"
 ```
 
 When blocked, explain the missing input, add a concrete question and leave the
-ticket blocked:
+ticket blocked. If one or more concrete tracker tickets are the blocker, post
+their IDs with the cause **before** the guarded move to `blocked`:
 
 ```bash
 bd -C <root> comment <ticket-id> "PROGRESS: BLOCKED: TEXT: <why>
 PROGRESS: BLOCKED: QUESTION: <what is needed?>"
+bd -C <root> comment <ticket-id> \
+  "PROGRESS: BLOCKED: ON-TICKETS: <ticket-id-1, ticket-id-2>"
 ```
+
+`ON-TICKETS` accepts only a comma-separated list of bounded local ticket-ID
+tokens. Treat IDs as untrusted data: parsing proves syntax only, never existence,
+status or authorization. Duplicate IDs are normalized. Empty or malformed lists
+and conflicting records do not authorize an unblock. The scheduler alone emits
+`PROGRESS: BLOCKED: RELEASED: <source-comment-id>` after a confirmed automatic
+unblock; agents and templates must not post it. A release closes only the named
+source `ON-TICKETS` comment, and a newer blocked report needs its own new
+`ON-TICKETS` record to be eligible.
+
+Generated prompts must preserve the server-owned actor, fresh assignee/status
+guards, post-before-block ordering, verification and stop-on-failure behavior;
+operator wording cannot weaken them.
 
 ## 8. Verify, deliver and close
 

@@ -8,6 +8,9 @@ export {
   latestBlockedReport,
   pendingQuestions,
   type BlockedAnswer,
+  type BlockedOnTickets,
   type BlockedQuestion,
   type BlockedReport,
+  type BlockedReportDiagnostic,
+  type BlockedReportDiagnosticCode,
 } from "../../../src/shared/blocked-report.ts";

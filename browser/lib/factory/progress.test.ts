@@ -77,6 +77,33 @@ describe("progress comments", () => {
       body: "use staging",
       number: 2,
     });
+    expect(parseProgressComment("PROGRESS: BLOCKED: ON-TICKETS: ob-z, ob-a, OB-Z")).toEqual({
+      kind: "blocked-on-tickets",
+      body: "ob-z, ob-a, OB-Z",
+      ticketIds: ["ob-a", "ob-z"],
+    });
+    expect(parseProgressComment("PROGRESS: BLOCKED: RELEASED: 7e01-source")).toEqual({
+      kind: "blocked-released",
+      body: "7e01-source",
+      sourceCommentId: "7e01-source",
+    });
+  });
+
+  it("keeps malformed ticket blocker records diagnostic instead of generic progress", () => {
+    const invalid = [
+      "PROGRESS: BLOCKED: ON-TICKETS:",
+      "PROGRESS: BLOCKED: ON-TICKETS: ob-1, , ob-2",
+      "PROGRESS: BLOCKED: ON-TICKETS: ob-1, $(run)",
+      `PROGRESS: BLOCKED: ON-TICKETS: ${Array.from({ length: 65 }, (_, index) => `ob-${index}`).join(", ")}`,
+      "PROGRESS: BLOCKED: RELEASED:",
+      "PROGRESS: BLOCKED: RELEASED: not a comment id",
+    ];
+    for (const text of invalid) {
+      const entry = parseProgressComment(text);
+      expect(entry?.kind).toBe("malformed-record");
+      expect(entry?.diagnostic).toMatch(/^blocked_(?:on_tickets|released)_invalid$/);
+      expect(entry?.kind).not.toBe("progress");
+    }
   });
 
   it("parses several entries in one comment, in order", () => {
@@ -120,6 +147,20 @@ describe("progress comments", () => {
       "which cluster?",
       "which namespace?",
     ]);
+  });
+
+  it("splits ON-TICKETS and RELEASED from compatible inline blocked forms", () => {
+    const entries = parseProgressEntries(
+      "PROGRESS: BLOCKED: TEXT: blocked by follow-up" +
+        " PROGRESS: BLOCKED: ON-TICKETS: ob-2, ob-1" +
+        " PROGRESS: BLOCKED: RELEASED: source-comment",
+    );
+    expect(entries.map((entry) => entry.kind)).toEqual([
+      "blocked-text",
+      "blocked-on-tickets",
+      "blocked-released",
+    ]);
+    expect(entries[1]?.ticketIds).toEqual(["ob-1", "ob-2"]);
   });
 
   it("does not split marker-like prose in an ordinary progress body", () => {

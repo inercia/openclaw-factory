@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { blockedTicketGuidance } from "../../shared/blocked-ticket-guidance.ts";
 import {
   assertPromptEnvelopeSlots,
   composeFactoryPrompt,
@@ -58,6 +59,18 @@ describe("protected prompt catalog", () => {
       .not.toThrow();
     expect(() => assertPromptEnvelopeSlots("verification", "{{ticketId}}"))
       .toThrow(/\{\{sha\}\}/);
+  });
+
+  it("keeps ticket dependency blockers inside the protected procedure for every actionable lifecycle family", () => {
+    for (const id of ["ticket.start", "ticket.resume", "delivery.nudge", "delivery.integration.direct"]) {
+      expect(promptCatalogEntry(id)?.protectedSuffixes).toContain("blocked-ticket-procedure");
+    }
+    const procedure = blockedTicketGuidance("ob-1", "openclaw-primary:programador:agent:test");
+    expect(procedure).toContain("PROGRESS: BLOCKED: ON-TICKETS:");
+    expect(procedure).toContain("Do not post `RELEASED`");
+    expect(procedure.indexOf("PROGRESS: BLOCKED: ON-TICKETS:")).toBeLessThan(
+      procedure.indexOf("--status blocked --json"),
+    );
   });
 
   it("composes server-owned protected blocks after operator wording", () => {
