@@ -116,6 +116,15 @@ export interface SchedulerStatus {
   }[];
   /** Candidates rejected by the current pass, with an operator-facing reason. */
   readonly skipped?: readonly { readonly id: string; readonly reason: string }[];
+  readonly dependencyUnblock?: {
+    readonly planned: number;
+    readonly released: number;
+    readonly consumed: number;
+    readonly waiting: number;
+    readonly conflicted: number;
+    readonly failed: number;
+    readonly skipped: number;
+  };
   /** Visible delivery handoffs, including explicit/human waits and blockers. */
   readonly delivery?: {
     readonly plans: readonly DeliveryPhasePlan[];
@@ -321,7 +330,8 @@ export interface FactorySchedulerDeps {
   /** Host preflight for a separate agent review execution. */
   readonly reviewCapability?: () => Promise<boolean>;
   readonly runtime?: SchedulerRuntimeLike;
-  readonly repository?: Pick<FactoryRepository, "body" | "write"> & Partial<Pick<FactoryRepository, "comments">>;
+  readonly repository?: Pick<FactoryRepository, "body" | "write"> &
+    Partial<Pick<FactoryRepository, "comments" | "readFresh">>;
   readonly workspaceRoot?: (workspaceId: string) => string;
   readonly invalidate?: (workspaceId: string) => void;
   /**

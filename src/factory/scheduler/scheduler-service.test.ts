@@ -4816,6 +4816,51 @@ it("runs epic closure on empty dispatch passes, and never while paused", async (
   await service.stopService();
 });
 
+it("runs dependency-unblock reconciliation once and exposes its pass counts", async () => {
+  const row = {
+    id: "ob-dependent",
+    title: "dependent",
+    issue_type: "task",
+    status: "blocked",
+    priority: 1,
+    assignee: "programador",
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+    metadata: {},
+  };
+  const target = { ...row, id: "ob-blocker", status: "closed" };
+  const write = vi.fn(async () => ({ ok: true as const, value: {}, durationMs: 1 }));
+  const repository = {
+    body: vi.fn(),
+    comments: vi.fn(async () => ({ ok: true as const, value: [{
+      id: "comment-1",
+      text: "PROGRESS: BLOCKED: ON-TICKETS: ob-blocker",
+      created_at: "2026-01-01T00:00:01.000Z",
+    }], durationMs: 1 })),
+    readFresh: vi.fn(async (_workspaceId, request) => ({ ok: true as const, value:
+      request.command === "comments" ? [{
+        id: "comment-1",
+        text: "PROGRESS: BLOCKED: ON-TICKETS: ob-blocker",
+        created_at: "2026-01-01T00:00:01.000Z",
+      }] : request.command === "show" ? [row] : [row, target], durationMs: 1 })),
+    write,
+  };
+  const service = await withService(createFactorySchedulerService(deps({
+    readCards: async () => [card({ id: row.id, status: "blocked" })],
+    repository: repository as never,
+    unblockWhenDependenciesClosedFor: () => true,
+  })));
+  await service.start({ workspaceId: "openclaw-factory", boardFilter: "selected" });
+  const status = await service.tick();
+  expect(status.dependencyUnblock).toMatchObject({ planned: 1, released: 1, failed: 0 });
+  expect(write).toHaveBeenCalledWith("openclaw-factory", expect.objectContaining({
+    kind: "status", id: row.id, expectedStatus: "blocked", status: "open",
+  }));
+  await service.tick();
+  expect(write.mock.calls.filter(([, request]) => request.kind === "status")).toHaveLength(1);
+  await service.stopService();
+});
+
 describe("last scan summary", () => {
   it("records a service scan, merges an automation report and survives restart", async () => {
     const store = memoryStore();

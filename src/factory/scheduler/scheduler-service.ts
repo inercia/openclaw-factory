@@ -137,6 +137,12 @@ import {
   withLifecycleTimeout,
 } from "./scheduler-service-support.ts";
 import { createSchedulerDeliveryProjection } from "./scheduler-delivery-projection.ts";
+import {
+  boundDependencyUnblockRecords,
+  reconcileDependencyUnblocks,
+  type DependencyUnblockEpisodeRecord,
+  type DependencyUnblockPassSummary,
+} from "./scheduler-dependency-unblock.ts";
 
 function recoveryAdmissions(
   plans: readonly (RecoveryPlan | ProviderRecoveryPlan)[],
@@ -235,6 +241,8 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
   };
   const recoveryRecords = new Map<string, RecoveryEpisodeRecord>();
   const providerRecoveryRecords = new Map<string, ProviderRecoveryRecord>();
+  const dependencyUnblockRecords = new Map<string, DependencyUnblockEpisodeRecord>();
+  let dependencyUnblock: DependencyUnblockPassSummary | undefined;
   const parked = new Map<string, ParkedWorktreeReservation>();
   const launchReceipts = new Map<string, SchedulerLaunchReceipt>();
   let launchReceiptSequence = 0;
@@ -347,6 +355,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
             : "the scheduler service is not started"),
         },
     ...(lastScan ? { lastScan } : {}),
+    ...(dependencyUnblock ? { dependencyUnblock } : {}),
     ...(launchReceipts.size ? { launchReceipts: statusReceipts() } : {}),
     ...(launchReceiptSequence > 0 ? { launchReceiptCursor: launchReceiptSequence } : {}),
     ...(reconcilerReceipts.size ? { reconcilerReceipts: [...reconcilerReceipts.values()].slice(-500) } : {}),
@@ -377,6 +386,9 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
       ...(reconcilerReceipts.size ? { reconcilerReceipts: [...reconcilerReceipts.values()] } : {}),
       ...(recoveryRecords.size ? { recoveryRecords: [...recoveryRecords.values()] } : {}),
       ...(providerRecoveryRecords.size ? { providerRecoveryRecords: [...providerRecoveryRecords.values()] } : {}),
+      ...(dependencyUnblockRecords.size ? {
+        dependencyUnblockRecords: boundDependencyUnblockRecords([...dependencyUnblockRecords.values()]),
+      } : {}),
       ...(parked.size ? { parked: [...parked.values()] } : {}),
       ...(launchReceipts.size ? { launchReceipts: statusReceipts() } : {}),
       ...(lastScan ? { lastScan } : {}),
@@ -437,6 +449,7 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
     }
     for (const entry of persisted.recoveryRecords ?? []) recoveryRecords.set(entry.id, entry);
     for (const entry of persisted.providerRecoveryRecords ?? []) providerRecoveryRecords.set(entry.id, entry);
+    for (const entry of persisted.dependencyUnblockRecords ?? []) dependencyUnblockRecords.set(entry.id, entry);
     for (const entry of persisted.parked ?? []) parked.set(entry.ticketId, entry);
     lastScan = persisted.lastScan;
     for (const entry of persisted.launchReceipts ?? []) {
@@ -1535,6 +1548,31 @@ export function createFactorySchedulerService(deps: FactorySchedulerDeps): Facto
         await deps.closeCompletedEpics(passIntent.workspaceId, scope, () => intent === passIntent);
       } catch (error) {
         log(`scheduled epic closure (${passIntent.workspaceId}) skipped: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    const dependencyRepository = deps.repository;
+    dependencyUnblock = undefined;
+    if (intent === passIntent && dependencyRepository?.readFresh &&
+        deps.unblockWhenDependenciesClosedFor?.(passIntent.workspaceId) === true) {
+      try {
+        dependencyUnblock = await reconcileDependencyUnblocks({
+          repository: {
+            readFresh: dependencyRepository.readFresh,
+            write: dependencyRepository.write,
+          },
+          workspaceId: passIntent.workspaceId,
+          scopeCards: cards,
+          records: dependencyUnblockRecords,
+          persist,
+          enabled: () => deps.unblockWhenDependenciesClosedFor?.(passIntent.workspaceId) === true,
+          isCurrent: () => intent === passIntent,
+          readLinks: () => deps.readLinks(passIntent.workspaceId),
+          invalidate: () => deps.invalidate?.(passIntent.workspaceId),
+          now,
+          log,
+        });
+      } catch (error) {
+        log(`dependency unblock (${passIntent.workspaceId}) skipped: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
     if (intent !== passIntent) return status;
