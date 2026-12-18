@@ -200,8 +200,12 @@ the Dolt server pattern:
   2 s, 4 s and 8 s; after five attempts the phase becomes `failed` and reads stay
   on the CLI fallback. An adopted server that dies is reported, not restarted:
   the plugin does not race the operator's own supervisor.
-- **Stop last.** Plugin disposal stops owned servers after the store client and
-  before the Dolt server, so no request is in flight against a closing server.
+- **Detach last.** Plugin disposal stops admissions and supervision after the
+  store client, but leaves managed `bd serve` and Dolt processes running. The
+  replacement runtime adopts both endpoints, retaining Dolt's persisted
+  pid/port, so a temporary prerequisite failure or config hot reload cannot
+  discard the database endpoint. Explicit store cleanup remains an operator
+  operation through `bd dolt stop`.
 
 The startup sequence is ordered: the Dolt server for the workspace starts (or
 is adopted) first, the effective endpoint is allocated or selected, then

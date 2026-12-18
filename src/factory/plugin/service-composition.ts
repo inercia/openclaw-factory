@@ -474,13 +474,13 @@ export function composeFactoryServices(input: {
     promptBoardFor, promptPlugin: buildPromptPluginContext(config), isCurrent: input.isCurrent,
     ...(phaseDispatcher ? { phaseDispatcher } : {}),
   });
-  const authorizer = resolveFactoryViewerAuthorizer(registry, overrides.authorizer); const storeBootstrap = composeFactoryStoreBootstrap({ api, config, registry, repository, stateRoot, doltExecutable: doltConfig.executable });
+  const authorizer = resolveFactoryViewerAuthorizer(registry, overrides.authorizer); const storeBootstrap = composeFactoryStoreBootstrap({ api, config, registry, repository, stateRoot, doltExecutable: doltConfig.executable }); let recoverManagedTransport = async (_workspaceId: string): Promise<void> => undefined;
   const startupPreflight = new FactoryStartupPreflight({
     registry, reader: cliClient,
     doltExecutable: doltConfig.executable,
     checkDoltReachable: async (workspaceId) => {
       const server = doltServers.get(workspaceId);
-      await server?.waitForStart();
+      await recoverManagedTransport(workspaceId);
       return (await server?.checkHealth(true))?.healthy === true;
     },
     log: (message) => api.logger.warn(message),
@@ -640,9 +640,10 @@ export function composeFactoryServices(input: {
       forget: ({ workspaceId }) => discovery.forget(workspaceId),
     },
   }); composeFactoryNativePullRequestMergeGuard({ api, registry, snapshots, deliveryState: () => viewerDeliveryState, isCurrent: input.isActive });
-  return registerFactoryLifecycle({ api, config, registry, doltServers, serveServers, provisionServe, allocator,
+  const lifecycle = registerFactoryLifecycle({ api, config, registry, doltServers, serveServers, provisionServe, allocator,
     endpointIdentities, httpReadClient, snapshots, authorizer, schedulerControl, repository,
     getDiscoveryRefresh: () => discoveryRefresh, stopJournalWatch, journalWatch, stopChanges: () => stopChanges(),
     changes, outbox, client, endpointErrors, isCurrent: input.isActive, retire: input.retire, activate: input.activate,
   });
+  recoverManagedTransport = (workspaceId) => lifecycle.start(workspaceId); return lifecycle;
 }

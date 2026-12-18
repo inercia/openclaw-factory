@@ -48,6 +48,7 @@ export interface OpenClawFactoryBootstrapOptions {
   readonly modelsConfig?: Readonly<Record<string, unknown>>;
   readonly agentsConfig?: Readonly<Record<string, unknown>>;
   readonly captureFailureArtifacts?: boolean;
+  readonly reloadMode?: "hybrid" | "off";
 }
 
 export interface OpenClawGatewayCallResult {
@@ -154,7 +155,7 @@ export async function startOpenClawFactoryBootstrap(
           bind: "loopback",
           port,
           auth: { mode: "token", token },
-          reload: { mode: "off" },
+          reload: { mode: options.reloadMode ?? "off" },
           controlUi: {
             enabled: true,
             experimental: { customPlugins: true },
@@ -368,8 +369,8 @@ async function stopBootstrapDoltServer(input: {
   const executable = typeof factory?.executable === "string" && factory.executable.trim()
     ? factory.executable.trim()
     : "bd";
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(executable, ["-C", root, "dolt", "stop"], {
+  const stopWithExecutable = (command: string): Promise<void> => new Promise<void>((resolve, reject) => {
+    const child = spawn(command, ["-C", root, "dolt", "stop"], {
       cwd: root,
       env: input.environment,
       stdio: ["ignore", "ignore", "pipe"],
@@ -390,6 +391,10 @@ async function stopBootstrapDoltServer(input: {
       if (code === 0 || stderr.includes("dolt server is not running")) resolve();
       else reject(new Error(`Bootstrap Dolt cleanup exited ${code}: ${stderr}`));
     });
+  });
+  await stopWithExecutable(executable).catch(async (error) => {
+    if (executable === "bd" || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    await stopWithExecutable("bd");
   });
 }
 

@@ -35,6 +35,112 @@ interface ViewerSnapshot {
 }
 
 describe("Factory in real Chromium", () => {
+  it("recovers the persisted Dolt endpoint after executable config reloads", async () => {
+    const provider = await startDeterministicAgentProvider({
+      steps: [{ text: "No model action is required for Dolt endpoint recovery." }],
+    });
+    let gateway: Awaited<ReturnType<typeof startOpenClawFactoryBootstrap>> | undefined;
+    let observer: ChromiumObserver | undefined;
+    let failure: unknown;
+    try {
+      gateway = await startOpenClawFactoryBootstrap({
+        reloadMode: "hybrid",
+        modelsConfig: provider.config.models,
+        agentsConfig: {
+          defaults: provider.config.agents.defaults,
+          list: provider.config.agents.list,
+        },
+      });
+      await gateway.call("factory.stores.bootstrap", {});
+      await expect.poll(async () => {
+        try {
+          const configured = await gateway!.call("factory.viewer.workspaces.list", {}) as {
+            workspaces: Array<{ id: string; availability: string }>;
+          };
+          return configured.workspaces[0]?.availability;
+        } catch {
+          return undefined;
+        }
+      }, { timeout: 45_000 }).toBe("available");
+      const storeRoot = path.join(gateway.stateDir, "plugins", "factory", "stores", "default");
+      const stateFiles = {
+        pid: path.join(storeRoot, ".beads", "dolt-server.pid"),
+        port: path.join(storeRoot, ".beads", "dolt-server.port"),
+      };
+      await expect.poll(async () => fs.stat(stateFiles.pid).then(() => true, () => false), {
+        timeout: 15_000,
+      }).toBe(true);
+      const persistedPid = Number((await fs.readFile(stateFiles.pid, "utf8")).trim());
+      const persistedPort = Number((await fs.readFile(stateFiles.port, "utf8")).trim());
+      expect(persistedPid).toBeGreaterThan(1);
+      expect(persistedPort).toBeGreaterThan(0);
+
+      const rewriteExecutable = async (executable?: string) => {
+        const config = JSON.parse(await fs.readFile(gateway!.configPath, "utf8")) as {
+          plugins: { entries: { factory: { config: Record<string, unknown> } } };
+        };
+        if (executable) config.plugins.entries.factory.config.executable = executable;
+        else delete config.plugins.entries.factory.config.executable;
+        await fs.writeFile(gateway!.configPath, JSON.stringify(config, null, 2), { mode: 0o600 });
+      };
+
+      await rewriteExecutable(path.join(gateway.rootDir, "missing-bd"));
+      await expect.poll(async () => {
+        try {
+          const result = await gateway!.call("factory.viewer.startup.preflight", {
+            workspaceId: "default",
+            refresh: true,
+          }) as { ok: boolean; error?: { code: string } };
+          return result.ok ? "ok" : result.error?.code;
+        } catch (error) {
+          return error instanceof Error && error.message.includes("bd_missing")
+            ? "bd_missing"
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        }
+      }, { timeout: 30_000 }).toBe("bd_missing");
+      process.kill(persistedPid, 0);
+      expect(Number((await fs.readFile(stateFiles.port, "utf8")).trim())).toBe(persistedPort);
+
+      observer = await startChromiumObserver({
+        gateway,
+        artifactName: "factory-chromium-dolt-reload-broken",
+        waitForCard: false,
+      });
+      await observer.page.locator(".factory-preflight--failed")
+        .getByText("bd is not installed", { exact: false }).waitFor();
+
+      await rewriteExecutable();
+      await expect.poll(async () => {
+        const result = await gateway!.call("factory.viewer.startup.preflight", {
+          workspaceId: "default",
+          refresh: true,
+        }) as { ok: boolean };
+        return result.ok;
+      }, { timeout: 30_000 }).toBe(true);
+      process.kill(persistedPid, 0);
+      expect(Number((await fs.readFile(stateFiles.pid, "utf8")).trim())).toBe(persistedPid);
+      expect(Number((await fs.readFile(stateFiles.port, "utf8")).trim())).toBe(persistedPort);
+
+      await observer.page.getByRole("button", { name: "Refresh", exact: true }).click();
+      await observer.page.getByText("This store has no boards yet", { exact: true }).waitFor();
+      const snapshot = await gateway.call("factory.viewer.snapshot.read", {
+        workspaceId: "default",
+      }) as ViewerSnapshot;
+      expect(snapshot.health).toBe("ok");
+      expect(snapshot.boards).toEqual([]);
+      observer.assertNoPageErrors();
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      await observer?.close({ failure });
+      await gateway?.close({ failure });
+      await provider.close();
+    }
+  }, 180_000);
+
   it("keeps zero-workspace setup guidance visible after first-load convergence", async () => {
     const provider = await startDeterministicAgentProvider({
       steps: [{ text: "No model action is required for zero-workspace verification." }],
