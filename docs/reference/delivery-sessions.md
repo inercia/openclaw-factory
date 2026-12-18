@@ -416,7 +416,29 @@ Dashboards may tune only the two timing values. A nudge never replaces a
 session, creates approval, writes CHECK/REVIEW, pushes, merges or refills a
 budget from a previous episode.
 
-#### 3.3. Blocked work
+#### 3.3. Dependency-blocked ticket reconciliation
+
+**Shipped, opt-in.** When `scheduler.unblockWhenDependenciesClosed` is enabled
+for the active dashboard, each scheduler pass evaluates a bounded set of
+blocked cards in that captured scope. The latest blocked report must contain
+one valid, unreleased `PROGRESS: BLOCKED: ON-TICKETS:` record and no pending
+human question. Every listed ticket is freshly read from the same store and
+must be distinct from the dependent ticket and exactly `closed`; malformed,
+missing, self-referential, cyclic and non-closed targets remain blocked with a
+bounded diagnostic.
+
+The dependent ticket and source comment ID form one durable episode. Factory
+persists a reservation before the guarded `blocked → open` status write, then
+persists consumption. A guard conflict or uncertain attempt is never blindly
+replayed: a later read consumes a proven open result, while a still-blocked
+reservation becomes unresolved. A confirmed transition may append
+`PROGRESS: BLOCKED: RELEASED: <comment-id>` as a best-effort boundary; retained
+scheduler state is the idempotency authority. The reconciler never creates,
+wakes, nudges, restores or replaces a session. Normal selection, retained-session
+admission and Beads dependency readiness still decide what happens after the
+ticket becomes open.
+
+#### 3.4. Blocked work
 
 **Shipped.** A blocked ticket wakes only for a known retryable delivery blocker
 or a verified answer to its `PROGRESS: BLOCKED: QUESTION:`. The scheduler

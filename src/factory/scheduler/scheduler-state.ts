@@ -8,6 +8,11 @@ import type { SchedulerReconcilerReceipt } from "./scheduler-reconciler.ts";
 import type { RecoveryEpisodeRecord } from "./scheduler-recovery.ts";
 import type { ProviderRecoveryRecord } from "./scheduler-provider-recovery.ts";
 import { readSchedulerLaunchReceipts, type SchedulerLaunchReceipt } from "./scheduler-launch-receipt.ts";
+import {
+  boundDependencyUnblockRecords,
+  dependencyUnblockEpisodeId,
+  type DependencyUnblockEpisodeRecord,
+} from "./scheduler-dependency-unblock.ts";
 
 /** Durable Play/Pause and its captured scope. Enabled config alone never plays. */
 export interface SchedulerIntent {
@@ -37,6 +42,8 @@ export interface PersistedSchedulerState {
   readonly recoveryRecords?: readonly RecoveryEpisodeRecord[];
   /** Durable provider-failure episodes with their own retry budget. */
   readonly providerRecoveryRecords?: readonly ProviderRecoveryRecord[];
+  /** Comment-keyed dependency-unblock attempts and consumed episodes. */
+  readonly dependencyUnblockRecords?: readonly DependencyUnblockEpisodeRecord[];
   /** Tickets contained after a missing-session worktree-owner conflict. */
   readonly parked?: readonly ParkedWorktreeReservation[];
   /** Bounded accepted automatic launches exposed to current page clients. */
@@ -81,6 +88,7 @@ export function readPersistedState(raw: unknown): PersistedSchedulerState | unde
   const reconcilerReceipts = readReconcilerReceipts(raw.reconcilerReceipts);
   const recoveryRecords = readRecoveryRecords(raw.recoveryRecords);
   const providerRecoveryRecords = readProviderRecoveryRecords(raw.providerRecoveryRecords);
+  const dependencyUnblockRecords = readDependencyUnblockRecords(raw.dependencyUnblockRecords);
   const parked = readParked(raw.parked);
   const launchReceipts = readSchedulerLaunchReceipts(raw.launchReceipts);
   const lastScan = readLastScan(raw.lastScan);
@@ -98,6 +106,7 @@ export function readPersistedState(raw: unknown): PersistedSchedulerState | unde
       : {}),
     ...(recoveryRecords.length ? { recoveryRecords } : {}),
     ...(providerRecoveryRecords.length ? { providerRecoveryRecords } : {}),
+    ...(dependencyUnblockRecords.length ? { dependencyUnblockRecords } : {}),
     ...(parked.length ? { parked } : {}),
     ...(launchReceipts.length ? { launchReceipts } : {}),
     ...(lastScan ? { lastScan } : {}),
@@ -235,6 +244,42 @@ function readRecoveryRecords(raw: unknown): RecoveryEpisodeRecord[] {
     });
   }
   return records;
+}
+
+function readDependencyUnblockRecords(raw: unknown): DependencyUnblockEpisodeRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const records: DependencyUnblockEpisodeRecord[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const id = typeof entry.id === "string" ? entry.id : "";
+    const workspaceId = typeof entry.workspaceId === "string" ? entry.workspaceId : "";
+    const ticketId = typeof entry.ticketId === "string" ? entry.ticketId : "";
+    const sourceCommentId = typeof entry.sourceCommentId === "string" ? entry.sourceCommentId : "";
+    const reservedAt = typeof entry.reservedAt === "string" ? entry.reservedAt : "";
+    const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : "";
+    if (!id || !workspaceId || !ticketId || !sourceCommentId || !reservedAt || !updatedAt) continue;
+    if (id !== dependencyUnblockEpisodeId(workspaceId, ticketId, sourceCommentId)) continue;
+    if (entry.state !== "reserved" && entry.state !== "consumed" && entry.state !== "unresolved") continue;
+    const ticketIds = Array.isArray(entry.ticketIds)
+      ? entry.ticketIds.filter((value): value is string =>
+          typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value))
+      : [];
+    if (!ticketIds.length || ticketIds.length > 64) continue;
+    records.push({
+      id,
+      workspaceId,
+      ticketId,
+      sourceCommentId,
+      ticketIds,
+      state: entry.state,
+      reservedAt,
+      updatedAt,
+      ...(typeof entry.dependentStatus === "string" ? { dependentStatus: entry.dependentStatus } : {}),
+      ...(typeof entry.dependentRevision === "string" ? { dependentRevision: entry.dependentRevision } : {}),
+      ...(typeof entry.reason === "string" ? { reason: entry.reason.slice(0, 500) } : {}),
+    });
+  }
+  return [...boundDependencyUnblockRecords(records)];
 }
 
 function readProviderRecoveryRecords(raw: unknown): ProviderRecoveryRecord[] {
