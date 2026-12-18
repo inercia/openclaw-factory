@@ -1,7 +1,7 @@
 /** Public scheduler service contracts and dependency seams. */
 
 import type { ParkedWorktreeReservation } from "../../shared/scheduler-ranking.ts";
-import type { PassCard } from "../../shared/scheduler-pass.ts";
+import type { PassCard, SchedulerAdmissionStatus } from "../../shared/scheduler-pass.ts";
 import type { SchedulerSnapshotIdentity, SelectionScope } from "../../shared/scheduler-lifecycle.ts";
 import type { SessionLinkIndex } from "../../shared/scheduler-discovery.ts";
 import type { DepartureArchivePolicy } from "../../shared/scheduler-executor.ts";
@@ -89,6 +89,8 @@ export interface SchedulerStatus {
   readonly reservations: number;
   readonly launches: number;
   readonly failures: number;
+  /** Selection and destination decisions for this pass, using one shared vocabulary. */
+  readonly admissions?: readonly SchedulerAdmissionStatus[];
   /** Actionable failures grouped by the exact operator-facing reason. */
   readonly failureBreakdown?: readonly { readonly reason: string; readonly count: number }[];
   readonly parked?: readonly ParkedWorktreeReservation[];

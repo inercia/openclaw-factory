@@ -11,6 +11,7 @@
 import {
   linkKey,
   isInterruptedSession,
+  linkedRunState,
   type TicketSessionLink,
   type TicketSessionRole,
   type LinkedSession,
@@ -85,6 +86,32 @@ export function hasLinkedSession(
 ): boolean {
   const session = linkedSessionFor(index, workspaceId, ticketId);
   return Boolean(session && (isInterruptedSession(session) || session.archived !== true));
+}
+
+export type SchedulerSessionDestination =
+  | { readonly action: "resume"; readonly session: LinkedSession }
+  | { readonly action: "occupied"; readonly session: LinkedSession }
+  | { readonly action: "recovery"; readonly session: LinkedSession; readonly reason: string };
+
+/** Resolve a retained primary only after the ticket has ranked as eligible. */
+export function schedulerSessionDestination(
+  session: LinkedSession | undefined,
+): SchedulerSessionDestination | undefined {
+  if (!session) return undefined;
+  if (session.linkAmbiguous) {
+    return { action: "recovery", session, reason: "ambiguous retained primary session links" };
+  }
+  if (session.archived === true) {
+    return session.sessionId
+      ? { action: "resume", session }
+      : { action: "recovery", session, reason: "archived retained primary session has no restorable session id" };
+  }
+  const run = linkedRunState(session);
+  if (run === "active") return { action: "occupied", session };
+  if (run === "unknown") {
+    return { action: "recovery", session, reason: "retained primary session run state is unknown" };
+  }
+  return { action: "resume", session };
 }
 
 /**

@@ -43,11 +43,7 @@ import {
   type DeliveryPhaseRole,
   type DeliverySchedulerCard,
 } from "./scheduler-delivery.ts";
-import type { SchedulerLaunchReceipt } from "./scheduler-launch-receipt.ts";
 import { deliveryActor } from "../../shared/delivery-actors.ts";
-import { buildMarkdownPrompt } from "../../shared/prompt-markdown.ts";
-import { blockedTicketGuidance } from "../../shared/blocked-ticket-guidance.ts";
-import { composeFactoryPrompt } from "../../shared/prompt-catalog.ts";
 import type { PromptBoardContext, PromptTemplateContext } from "../../shared/prompt-context.ts";
 import { lifecyclePolicyPromptFacts } from "../../shared/lifecycle-policy-prompt.ts";
 import { classifyTicketExecution, hasTicketCodeEvidence } from "../../shared/ticket-execution-mode.ts";
@@ -301,8 +297,6 @@ export function planRecoveryNudges(input: {
   readonly policyState: DeliveryPolicyState;
   readonly deliveryReceipts: readonly DeliveryPhaseReceipt[];
   readonly records: ReadonlyMap<string, RecoveryEpisodeRecord>;
-  readonly schedulerToken?: string;
-  readonly launchReceipts?: readonly SchedulerLaunchReceipt[];
   readonly config?: NudgePolicyConfig;
   /** Move only eligible in-progress implementation/evidence exhaustion to blocked. */
   readonly autoBlockOnExhaustion?: boolean;
@@ -336,8 +330,16 @@ export function planRecoveryNudges(input: {
   const policyRevision = input.policyState.revision;
   const capabilities = input.capabilities ?? FULL_RECOVERY_CAPABILITIES;
   for (const card of input.cards) {
-    const openDispatchRecovery = card.status === "open";
-    const actionable = openDispatchRecovery || card.status === "in_progress" || card.status === "in_review" ||
+    if (card.status === "open") {
+      plans.push({
+        action: "pending",
+        ticketId: card.id,
+        phase: "implementation",
+        reason: "open work is routed through scheduler selection and retained-session admission",
+      });
+      continue;
+    }
+    const actionable = card.status === "in_progress" || card.status === "in_review" ||
       card.status === "ready_to_integrate" || card.status === "blocked";
     if (!actionable) {
       plans.push({
@@ -408,8 +410,6 @@ export function planRecoveryNudges(input: {
       delivery?.publication === undefined;
     const phase: DeliveryPhase = noCheckout && card.status !== "blocked"
       ? "completion"
-      : openDispatchRecovery
-      ? "implementation"
       : card.status === "blocked"
       ? card.blockedRecovery ? "blocked_answer" : "blocked_delivery"
       : inlineReady
@@ -479,15 +479,6 @@ export function planRecoveryNudges(input: {
         plans.push({ action: "pending", ticketId: card.id, phase, reason: "publication requires the exact retained primary session" });
         continue;
       }
-      if (openDispatchRecovery) {
-        plans.push({
-          action: "pending",
-          ticketId: card.id,
-          phase,
-          reason: "open work without a linked primary remains the responsibility of initial scheduler dispatch",
-        });
-        continue;
-      }
       const episode = card.blockedRecovery?.episode ?? `${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}`;
       const id = recordId({ workspaceId: input.workspaceId, ticketId: card.id, phase, episode, role, sessionKey: "missing" });
       plans.push(planMissingSession({
@@ -520,49 +511,12 @@ export function planRecoveryNudges(input: {
       }));
       continue;
     }
-    if (openDispatchRecovery) {
-      const sessionAgent = session.key.match(/^agent:([^:]+):/)?.[1];
-      if (sessionAgent && sessionAgent !== card.agentId) {
-        plans.push({ action: "pending", ticketId: card.id, phase, reason: "the retained primary session belongs to another agent" });
-        continue;
-      }
-      if (session.archived === true) {
-        plans.push({ action: "pending", ticketId: card.id, phase, reason: "the scheduler-dispatched primary session is archived unexpectedly" });
-        continue;
-      }
-      if (!card.revision) {
-        plans.push({ action: "pending", ticketId: card.id, phase, reason: "the open ticket revision could not be verified" });
-        continue;
-      }
-      const launch = session.link.launchSource === "scheduler" && input.schedulerToken &&
-          session.link.schedulerToken === input.schedulerToken
-        ? (input.launchReceipts ?? []).findLast((receipt) =>
-            !receipt.kind && receipt.workspaceId === input.workspaceId &&
-            receipt.ticketId === card.id && receipt.sessionKey === session.key &&
-            receipt.schedulerToken === input.schedulerToken &&
-            Number.isFinite(Date.parse(receipt.acceptedAt)))
-        : undefined;
-      if (!launch) {
-        plans.push({
-          action: "pending",
-          ticketId: card.id,
-          phase,
-          reason: "the retained open link lacks a matching accepted initial scheduler receipt",
-        });
-        continue;
-      }
-      const run = linkedRunState(session);
-      if (run !== "quiet") {
-        plans.push({ action: "pending", ticketId: card.id, phase, reason: `primary session run state is ${run}` });
-        continue;
-      }
-    }
     // An archived link still holds this ticket's conversation and observed
     // session id. Restore that exact session through the shared launch helper,
     // which patches archived:false and then prompts it, instead of escalating.
     // Without the observed id a restore would be a guess, so that episode keeps
     // escalating with the concrete reason.
-    if (!openDispatchRecovery && session.archived === true && !session.sessionId) {
+    if (session.archived === true && !session.sessionId) {
       const reason = `${role} session is archived and has no observed session id; explicit recovery is required`;
       const episode = card.blockedRecovery?.episode ?? `${card.status}@${input.policyState.revision}@${currentSha ?? "no-sha"}`;
       const id = recordId({ workspaceId: input.workspaceId, ticketId: card.id, phase, episode, role, sessionKey: "archived" });
@@ -572,7 +526,7 @@ export function planRecoveryNudges(input: {
         : { action: "escalate", ticketId: card.id, phase, episode, recordId: id, role, reason, status: "preserve", expectedStatus: card.status as "in_progress" | "in_review" | "ready_to_integrate" | "blocked" });
       continue;
     }
-    if (!openDispatchRecovery && (phase === "implementation" || phase === "evidence" || phase === "publication" || phase === "blocked_answer") && delivery?.primarySession?.sessionKey !== undefined && delivery.primarySession.sessionKey !== session.key) {
+    if ((phase === "implementation" || phase === "evidence" || phase === "publication" || phase === "blocked_answer") && delivery?.primarySession?.sessionKey !== undefined && delivery.primarySession.sessionKey !== session.key) {
       plans.push({ action: "pending", ticketId: card.id, phase, reason: "delivery evidence no longer names the retained primary session" });
       continue;
     }
@@ -596,15 +550,7 @@ export function planRecoveryNudges(input: {
 
     let episode: string;
     let actionableAt: number | undefined;
-    if (openDispatchRecovery) {
-      const launch = (input.launchReceipts ?? []).findLast((receipt) =>
-        !receipt.kind && receipt.workspaceId === input.workspaceId &&
-        receipt.ticketId === card.id && receipt.sessionKey === session.key &&
-        receipt.schedulerToken === input.schedulerToken,
-      );
-      episode = `open-dispatch@receipt:${launch!.id}@session:${session.key}`;
-      actionableAt = textAt(launch!.acceptedAt);
-    } else if (phase === "review" || phase === "publication" || phase === "integration") {
+    if (phase === "review" || phase === "publication" || phase === "integration") {
       if (!delivery || !currentSha) {
         plans.push({ action: "pending", ticketId: card.id, phase, reason: "the current source SHA could not be resolved" });
         continue;
@@ -689,9 +635,7 @@ export function planRecoveryNudges(input: {
     }
     const id = recordId({ workspaceId: input.workspaceId, ticketId: card.id, phase, episode, role, sessionKey: session.key });
     const previous = input.records.get(id);
-    const start = openDispatchRecovery
-      ? textAt(previous?.actionableAt) ?? actionableAt
-      : actionableAt ?? textAt(previous?.actionableAt);
+    const start = actionableAt ?? textAt(previous?.actionableAt);
     const idleAt = session.lastActivityAt ?? session.updatedAt;
     const record: RecoveryEpisodeRecord = previous ?? {
       id,
@@ -707,34 +651,8 @@ export function planRecoveryNudges(input: {
       accepted: [],
       conflicts: 0,
     };
-    if (openDispatchRecovery && record.retryAt) {
-      const retryAt = textAt(record.retryAt);
-      if (retryAt !== undefined && input.now < retryAt) {
-        plans.push({
-          action: "pending",
-          ticketId: card.id,
-          phase,
-          reason: "waiting for the bounded retry after an unconfirmed open-dispatch send",
-        });
-        continue;
-      }
-    }
-    if (record.uncertainAt && !openDispatchRecovery) {
+    if (record.uncertainAt) {
       plans.push({ action: "pending", ticketId: card.id, phase, reason: "a prior send outcome is uncertain; reconcile the session before retrying" });
-      continue;
-    }
-    if (openDispatchRecovery && record.conflicts >= config.maxPerTicket) {
-      plans.push({
-        action: "escalate",
-        ticketId: card.id,
-        phase,
-        episode,
-        recordId: id,
-        role,
-        reason: "open-dispatch recovery send failed its bounded retry budget; operator escalation required",
-        status: "deferred",
-        expectedStatus: "open",
-      });
       continue;
     }
     // A restore that failed cannot be retried by prompting again; the episode
@@ -832,35 +750,6 @@ export function planRecoveryNudges(input: {
               }
             : {}),
         }, input.wakeUpTemplate ?? DEFAULT_WAKE_UP_PROMPT)
-      : openDispatchRecovery
-      ? composeFactoryPrompt(buildMarkdownPrompt({
-          title: `Recovery for ticket ${card.id}: ${card.title}`,
-          sections: [
-            { heading: "Context", lines: ["The scheduler initially dispatched this retained primary session, but the ticket is still `open` and the session is idle or finished.", `- **Expected assignee:** \`${card.agentId}\``] },
-            { heading: "Objective", lines: ["Re-read the live state and continue the original assignment without replacing the retained session."] },
-            { heading: "Steps", lines: [
-              "1. Read the live ticket and policy:",
-              "   ```sh",
-              `   bd show ${card.id} --json`,
-              "   bd config list --json",
-              "   ```",
-              "2. Revalidate the assignee, revision, session role, and scheduler receipt immediately before any effect.",
-              `3. If the ticket is still \`open\` and assigned to \`${card.agentId}\`, use the guarded ownership flow:`,
-              "   ```sh",
-              `   bd update ${card.id} --if-assignee ${card.agentId} --if-status open --status in_progress --json`,
-              "   ```",
-              `4. If it is already \`in_progress\` and assigned to \`${card.agentId}\`, continue in the retained session.`,
-            ] },
-            { heading: "Constraints", lines: ["- Never use `--claim` or force a failed transition.", "- Do not replace the session, discard its checkout, or act on an unrelated, closed, or reassigned ticket."] },
-            { heading: "Evidence / Expected output", lines: ["If progress cannot continue, keep the ticket truthful and post the concrete blocker:", "```sh", `bd --actor '${actor}' comment ${card.id} "PROGRESS: BLOCKED: QUESTION: <concrete blocker>"`, "```"] },
-          ],
-        }), [
-          { id: "blocked-ticket-procedure", text: blockedTicketGuidance(card.id, actor) },
-        ], {
-          actor,
-          assignee: card.agentId ?? "",
-          role: "primary",
-        })
       : deliveryBlocker
       ? buildDeliveryNudgePrompt(input.promptTemplate ?? DEFAULT_DELIVERY_NUDGE_PROMPT, {
           ticketId: card.id,
@@ -912,7 +801,7 @@ export function planRecoveryNudges(input: {
           ...(sourceSha ? { sourceSha } : {}),
           ...(correctionDecision.correction ? { reviewCorrection: correctionDecision.correction } : {}),
         });
-    if (noCheckout && (phase !== "completion" || openDispatchRecovery)) {
+    if (noCheckout && phase !== "completion") {
       message = `${message}\n\n${noCheckoutRecoveryGuidance()}`;
     }
     plans.push({

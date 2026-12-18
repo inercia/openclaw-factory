@@ -365,6 +365,11 @@ it("combines ticket role activity deterministically with active taking precedenc
   expect(combinedLinkedRunState(rows.slice(1, 2))).toBe("quiet");
 });
 
+it("treats an explicitly completed session as resumable without an active-run flag", () => {
+  expect(linkedRunState({ status: "done" })).toBe("quiet");
+  expect(linkedRunState({ status: "completed" })).toBe("quiet");
+});
+
 it.each([
   [{ status: "killed" }, true],
   [{ abortedLastRun: true }, true],

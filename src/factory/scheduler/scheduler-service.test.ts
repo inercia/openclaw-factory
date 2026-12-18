@@ -1704,6 +1704,106 @@ describe("scheduler service", () => {
     expect(store.value).toMatchObject({ tracked: [{ id: "ob-1" }] });
   });
 
+  it("resumes a retained open primary without a privileged Gateway self-call", async () => {
+    const ticketId = "ob-retained";
+    const sessionKey = "agent:main:factory:retained";
+    const runs: unknown[] = [];
+    const creates: unknown[] = [];
+    const gatewayRequests: string[] = [];
+    const retainedWorktree = "/tmp/factory-retained-worktree";
+    const link: LinkedSession = {
+      key: sessionKey,
+      sessionId: "sid-retained",
+      status: "done",
+      hasActiveRun: false,
+      lastActivityAt: 1,
+      worktreePath: retainedWorktree,
+      link: {
+        schemaVersion: 1,
+        workspaceId: "openclaw-factory",
+        ticketId,
+        launchSource: "scheduler",
+        schedulerToken: "scheduler:old",
+        role: "primary",
+        startedAt: "2026-11-24T00:00:00.000Z",
+      },
+    };
+    const ticket = card({
+      id: ticketId,
+      agentId: "main",
+      repository: process.cwd(),
+      worktree: retainedWorktree,
+      worktreeBranch: "openclaw/ob-retained",
+      delivery: {
+        status: "valid",
+        revision: "delivery:retained",
+        repositoryId: "repo:retained",
+        repositoryRoot: process.cwd(),
+        worktreePath: retainedWorktree,
+        worktreeBranch: "openclaw/ob-retained",
+        primarySession: { sessionKey, agentId: "main" },
+        roleSessions: [],
+      },
+    });
+    const service = createFactorySchedulerService(deps({
+      readCards: async () => [ticket],
+      readLinks: async () => new Map([[linkKey("openclaw-factory", ticketId), link]]),
+      workspaceRoot: () => process.cwd(),
+      repository: {
+        body: async () => ({ show: { ok: true, value: [], durationMs: 0 } }),
+        write: async () => ({ ok: true, value: {}, durationMs: 0 }),
+      },
+      runtime: {
+        gateway: {
+          request: async (method: string) => {
+            gatewayRequests.push(method);
+            throw new Error("trusted official plugin required");
+          },
+        },
+        agent: { session: {
+          listSessionEntries: () => [{
+            sessionKey,
+            entry: {
+              sessionId: "sid-retained",
+              spawnedCwd: retainedWorktree,
+              worktree: { repoRoot: process.cwd(), branch: "openclaw/ob-retained" },
+              pluginExtensions: { factory: { ticket: link.link } },
+            },
+          }],
+          getSessionEntryAsync: async () => ({
+            sessionId: "sid-retained",
+            status: "done",
+          }),
+          prepareSessionEntryPatch: async () => ({}),
+        } },
+        subagent: {
+          run: async (input: unknown) => {
+            runs.push(input);
+            return { runId: "run:retained", sessionKey };
+          },
+          waitForRun: async () => ({ status: "completed" }),
+        },
+        worktrees: {
+          resolveCheckoutRoot: async () => process.cwd(),
+          create: async (input: unknown) => {
+            creates.push(input);
+            return { id: "unexpected", path: process.cwd(), branch: "openclaw/unexpected" };
+          },
+        },
+      } as any,
+    }));
+    await withService(service);
+    await service.start({ workspaceId: "openclaw-factory", boardFilter: "" });
+
+    const status = await service.tick();
+    expect(status.launches).toBe(1);
+    expect(status.admissions).toContainEqual(expect.objectContaining({ id: ticketId, state: "resuming" }));
+    expect(runs).toHaveLength(1);
+    expect(creates).toHaveLength(0);
+    expect(gatewayRequests).not.toContain("factory.viewer.issues.read");
+    expect(gatewayRequests).not.toContain("factory.viewer.snapshot.read");
+  });
+
   it("dispatches a pending agent review once and persists its phase receipt", async () => {
     const calls: string[] = [];
     const deliveryCard = card({
@@ -1879,7 +1979,7 @@ describe("scheduler service", () => {
     expect(JSON.stringify(sends[0]?.params)).toContain("PROGRESS: CHECK:");
   });
 
-  it("recovers an idle open ticket from this scheduler without starting it twice", async () => {
+  it("leaves an idle open ticket to scheduler admission instead of recovery", async () => {
     const token = "scheduler:test:token";
     const ticket = card({
       id: "ob-open-idle",
@@ -1955,16 +2055,14 @@ describe("scheduler service", () => {
     const first = await service.tick();
     const second = await service.tick();
     const sends = calls.filter((entry) => entry.method === "sessions.send" || entry.method === "chat.send");
-    expect(first.recovery).toMatchObject({ sends: 1, escalations: 0 });
+    expect(first.recovery).toMatchObject({ sends: 0, escalations: 0 });
     expect(second.recovery).toMatchObject({ sends: 0 });
-    expect(sends).toHaveLength(1);
-    expect(JSON.stringify(sends[0]?.params)).toContain("--if-status open --status in_progress");
+    expect(sends).toHaveLength(0);
     expect(calls.some((entry) => entry.method === "factory.write.issue.scheduler")).toBe(false);
-    expect(comments).toHaveLength(1);
-    expect(comments[0]).toContain("PROGRESS: PROMPT: NUDGE: system: Continue implementation");
+    expect(comments).toHaveLength(0);
   });
 
-  it("keeps an open recovery eligible across an audit-only revision change", async () => {
+  it("does not turn an audit-only revision into a second open recovery episode", async () => {
     const token = "scheduler:test:token";
     const ticket = card({ id: "ob-open-revised", status: "open", agentId: "main", revision: "ticket:1" });
     const sessionKey = "agent:main:factory:open-revised";
@@ -2026,11 +2124,11 @@ describe("scheduler service", () => {
     await withService(service);
 
     const status = await service.tick();
-    expect(status.recovery).toMatchObject({ sends: 1 });
-    expect(calls.filter((entry) => entry.method === "sessions.send" || entry.method === "chat.send")).toHaveLength(1);
+    expect(status.recovery).toMatchObject({ sends: 0 });
+    expect(calls.filter((entry) => entry.method === "sessions.send" || entry.method === "chat.send")).toHaveLength(0);
   });
 
-  it("retries an uncertain open recovery with the same idempotency and one public prompt record", async () => {
+  it("does not replay uncertain open sends through the recovery subsystem", async () => {
     const token = "scheduler:test:token";
     const ticket = card({ id: "ob-open-uncertain", status: "open", agentId: "main", revision: "ticket:1" });
     const sessionKey = "agent:main:factory:open-uncertain";
@@ -2098,10 +2196,9 @@ describe("scheduler service", () => {
 
     clock += 31 * 60_000;
     const retried = await service.tick();
-    expect(retried.recovery).toMatchObject({ sends: 1 });
-    expect(sentKeys).toHaveLength(2);
-    expect(sentKeys[1]).toBe(sentKeys[0]);
-    expect(comments).toHaveLength(1);
+    expect(retried.recovery).toMatchObject({ sends: 0 });
+    expect(sentKeys).toHaveLength(0);
+    expect(comments).toHaveLength(0);
   });
 
   it("restores an archived linked session once and prompts it without changing ticket status", async () => {

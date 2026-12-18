@@ -31,9 +31,10 @@ import {
 } from "./scheduler-executor.ts";
 import {
   archivableSession,
-  hasLinkedSession,
+  linkedSessionFor,
   otherSchedulerLinks,
   schedulerOwnedLinks,
+  schedulerSessionDestination,
   type SessionLinkIndex,
 } from "./scheduler-discovery.ts";
 import {
@@ -128,6 +129,7 @@ export interface PassResult {
   readonly skipped?: readonly { id: string; reason: string }[];
   /** Launch order with the hierarchical reason behind each pick. */
   readonly ranked?: readonly { id: string; reason: string }[];
+  readonly admissions?: readonly SchedulerAdmissionStatus[];
   /** Open epics whose children are all closed: close them, do not launch them. */
   readonly closable?: readonly { id: string; reason: string }[];
   readonly parked?: readonly ParkedWorktreeReservation[];
@@ -143,6 +145,14 @@ export interface PassResult {
   readonly reconciliationFailures?: readonly { readonly id: string; readonly reason: string }[];
   /** Live-session collisions remain visible without repointing or archiving them. */
   readonly sharedSessionCollisions?: readonly { readonly sessionKey: string; readonly ticketIds: readonly string[] }[];
+}
+
+export interface SchedulerAdmissionStatus {
+  readonly id: string;
+  readonly state: "candidate" | "admitted" | "waiting_for_capacity" | "active" |
+    "resuming" | "nudged" | "recovery_blocked";
+  readonly reason: string;
+  readonly sessionKey?: string;
 }
 
 /**
@@ -198,6 +208,7 @@ export async function runTicketDrivenPass(params: {
   }) => Promise<{
     state: "accepted" | "partial" | "failed";
     sessionKey?: string;
+    resolution?: "created" | "resumed" | "restored";
     code?: string;
     reason?: string;
     ownerConflict?: {
@@ -521,6 +532,18 @@ export async function runTicketDrivenPass(params: {
   // sessions already running (ob-ouy). Those links are not adopted: their
   // token is not ours, so they are never archived or released here.
   const statusById = new Map(params.cards.map((card) => [card.id, card.status]));
+  const destinationById = new Map(params.cards.flatMap((card) => {
+    const destination = schedulerSessionDestination(
+      linkedSessionFor(params.links, params.workspaceId!, card.id, "primary"),
+    );
+    return destination ? [[card.id, destination] as const] : [];
+  }));
+  const occupiedLinkedIds = new Set<string>();
+  const recoveryLinkedIds = new Map<string, string>();
+  for (const [ticketId, destination] of destinationById) {
+    if (destination.action === "occupied") occupiedLinkedIds.add(ticketId);
+    else if (destination.action === "recovery") recoveryLinkedIds.set(ticketId, destination.reason);
+  }
   const otherLinks = otherSchedulerLinks(
     params.links ?? new Map(),
     params.workspaceId,
@@ -533,7 +556,15 @@ export async function runTicketDrivenPass(params: {
     return status === "open" && Number.isFinite(startedAt) &&
       params.now - startedAt < LAUNCH_CONSISTENCY_WINDOW_MS;
   });
-  const heldByOtherInstances = new Set(otherLinks.map((entry) => entry.session.key)).size;
+  const heldSessionKeys = new Set(otherLinks.map((entry) => entry.session.key));
+  const trackedSessionKeys = new Set([...params.tracked.values()]
+    .filter((entry) => entry.status === "in_progress" && entry.sessionKey)
+    .map((entry) => entry.sessionKey!));
+  for (const ticketId of occupiedLinkedIds) {
+    const destination = destinationById.get(ticketId)!;
+    if (!trackedSessionKeys.has(destination.session.key)) heldSessionKeys.add(destination.session.key);
+  }
+  const heldByOtherInstances = heldSessionKeys.size;
 
   const live = liveReservations([...params.reservations.values()], params.now);
   params.reservations.clear();
@@ -562,6 +593,10 @@ export async function runTicketDrivenPass(params: {
         params.now - startedAt < LAUNCH_CONSISTENCY_WINDOW_MS)) {
       activeNoCheckoutIds.add(session.link.ticketId);
     }
+  }
+  for (const ticketId of occupiedLinkedIds) {
+    const destination = destinationById.get(ticketId)!;
+    if (destination.session.link.schedulerMode === "no-checkout") activeNoCheckoutIds.add(ticketId);
   }
   const effectiveCapacity = directOwner ? 1 : params.capacity;
   const slots = directOwner ? 0 : freeSlots({
@@ -612,11 +647,8 @@ export async function runTicketDrivenPass(params: {
       ...params.reservations.keys(),
       ...reopenedThisPass,
       ...(params.excluded ?? []),
-      // A ticket with a manual or scheduler link already has work: launching it
-      // again would duplicate the session whatever its status says.
-      ...params.cards
-        .filter((card) => hasLinkedSession(params.links, params.workspaceId!, card.id))
-        .map((card) => card.id),
+      ...occupiedLinkedIds,
+      ...recoveryLinkedIds.keys(),
     ],
     knownAgentIds: params.knownAgentIds,
     worktreePolicy: params.workspace?.policy.mode,
@@ -650,6 +682,10 @@ export async function runTicketDrivenPass(params: {
         entry.reason === "unassigned",
     )
     .map((entry) => ({ id: entry.id, reason: entry.reason }));
+  skipped = [
+    ...skipped,
+    ...[...recoveryLinkedIds].map(([id, reason]) => ({ id, reason })),
+  ];
   if (reconciliationFailures.length) skipped = [...skipped, ...reconciliationFailures];
   const closable = ranking.closable.map((entry) => ({ id: entry.id, reason: entry.reason }));
   const ranked = ranking.choices.map((choice) => ({ id: choice.id, reason: choice.reason }));
@@ -696,9 +732,8 @@ export async function runTicketDrivenPass(params: {
         ...params.reservations.keys(),
         ...reopenedThisPass,
         ...(params.excluded ?? []),
-        ...params.cards
-          .filter((card) => hasLinkedSession(params.links, params.workspaceId!, card.id))
-          .map((card) => card.id),
+        ...occupiedLinkedIds,
+        ...recoveryLinkedIds.keys(),
       ],
       knownAgentIds: params.knownAgentIds,
       worktreePolicy: params.workspace?.policy.mode,
@@ -812,6 +847,7 @@ export async function runTicketDrivenPass(params: {
         token: params.token,
         ...(choiceReason ? { reason: choiceReason } : {}),
         ...(result.sessionKey ? { sessionKey: result.sessionKey } : {}),
+        ...(result.resolution ? { resolution: result.resolution } : {}),
         ...(result.exclusiveDirect ? { exclusiveDirect: true } : {}),
         ...(result.noCheckout ? { noCheckout: true } : {}),
       };
@@ -865,6 +901,43 @@ export async function runTicketDrivenPass(params: {
     launched.some((entry) => entry.exclusiveDirect) ||
     [...params.reservations.values()].some((entry) => entry.exclusiveDirect);
   const collisions = sharedSessionCapacityCollisions({ keep: [...params.tracked.values()] });
+  const launchedById = new Map(launched.map((entry) => [entry.id, entry]));
+  const failedById = new Map(failed.map((entry) => [entry.id, entry]));
+  const admissions: SchedulerAdmissionStatus[] = [
+    ...[...recoveryLinkedIds].map(([id, reason]) => ({
+      id,
+      state: "recovery_blocked" as const,
+      reason,
+    })),
+    ...[...occupiedLinkedIds].map((id) => ({
+      id,
+      state: "active" as const,
+      reason: "retained primary session has an active run",
+      sessionKey: destinationById.get(id)!.session.key,
+    })),
+  ];
+  for (const [index, choice] of launchRanking.choices.entries()) {
+    const launch = launchedById.get(choice.id);
+    const failure = failedById.get(choice.id);
+    if (launch) {
+      admissions.push({
+        id: choice.id,
+        state: launch.resolution === "resumed" || launch.resolution === "restored"
+          ? "resuming" as const
+          : "admitted" as const,
+        reason: choice.reason,
+        ...(launch.sessionKey ? { sessionKey: launch.sessionKey } : {}),
+      });
+    } else if (failure) {
+      admissions.push({ id: choice.id, state: "recovery_blocked", reason: failure.reason });
+    } else if (index >= launchBudget) {
+      admissions.push({
+        id: choice.id,
+        state: "waiting_for_capacity",
+        reason: "selected after the available scheduler capacity",
+      });
+    }
+  }
   return {
     launched,
     failed,
@@ -888,6 +961,7 @@ export async function runTicketDrivenPass(params: {
     ...(launchRanking.choices.length
       ? { ranked: launchRanking.choices.map((choice) => ({ id: choice.id, reason: choice.reason })) }
       : ranked.length ? { ranked } : {}),
+    ...(admissions.length ? { admissions } : {}),
     ...(params.parked?.size ? { parked: [...params.parked.values()] } : {}),
     ...(closable.length ? { closable } : {}),
     reason: launched.length

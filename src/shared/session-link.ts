@@ -412,7 +412,8 @@ export function linkedRunState(
 ): LinkedRunState {
   if (session.hasActiveRun === true || session.hasActiveSubagentRun === true) return "active";
   if (session.status === "queued" || session.status === "running") return "active";
-  if (session.hasActiveRun === false) return "quiet";
+  if (session.hasActiveRun === false || session.status === "done" ||
+      session.status === "completed") return "quiet";
   return "unknown";
 }
 
@@ -537,8 +538,23 @@ export async function readLinkedSessions(
   const links = new Map<string, LinkedSession>();
   for (const session of await readLinkedSessionRows(client, options)) {
     const identity = linkKey(session.link.workspaceId, session.link.ticketId, session.link.role ?? "primary");
-    if (links.get(identity)?.archived === false && session.archived === true) continue;
-    links.set(identity, session);
+    const existing = links.get(identity);
+    if (!existing) {
+      links.set(identity, session);
+      continue;
+    }
+    // The map mirrors the backend reader: archived history never supersedes one
+    // live link, while multiple simultaneous rows preserve the ambiguity for
+    // every scheduler and recovery caller.
+    if (existing.archived === false && session.archived === true) {
+      continue;
+    }
+    if (existing.archived === true && session.archived === false) {
+      links.set(identity, session);
+      continue;
+    }
+    const preferred = existing.key.localeCompare(session.key) <= 0 ? existing : session;
+    links.set(identity, { ...preferred, linkAmbiguous: true });
   }
   return links;
 }

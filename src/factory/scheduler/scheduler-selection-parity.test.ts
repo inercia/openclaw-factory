@@ -62,4 +62,59 @@ describe("scheduler selection parity", () => {
     expect(backend.pending).toEqual(["spike-a", "managed"]);
     expect(browserPass.launched.map((entry) => entry.id)).toEqual(backend.pending);
   });
+
+  it("keeps a quiet retained primary in both selection projections", async () => {
+    const retained = "agent:writer:factory:managed";
+    const links = new Map([["alpha\u0000managed", {
+      key: retained,
+      sessionId: "sid-managed",
+      status: "done",
+      hasActiveRun: false,
+      link: {
+        schemaVersion: 1 as const,
+        workspaceId: "alpha",
+        ticketId: "managed",
+        launchSource: "manual" as const,
+        startedAt: new Date(1_000).toISOString(),
+      },
+    }]]);
+    const backend = planSchedulerSelection({
+      workspaceId: "alpha",
+      token: "backend",
+      scope: { boardFilter: "__all__", allBoards: true },
+      cards: [cards[2]!],
+      links,
+      readiness: { readyIds: ["managed"] },
+      tracked: new Map(),
+      reservations: new Map(),
+      parked: new Map(),
+      capacity: 1,
+      knownAgentIds: ["writer"],
+      worktreeMode: "off",
+      now: 10_000,
+    });
+    const browserPass = await runTicketDrivenPass({
+      client: { request: async () => ({ ok: true }) },
+      workspaceId: "alpha",
+      capacity: 1,
+      boardFilter: "__all__",
+      cards: [cards[2]!],
+      tracked: new Map(),
+      reservations: new Map(),
+      token: "browser",
+      now: 10_000,
+      readyIds: ["managed"],
+      knownAgentIds: ["writer"],
+      links,
+      dispatchPhase: async () => ({
+        state: "accepted",
+        sessionKey: retained,
+        resolution: "resumed",
+      }),
+      archive: { policy: { enabled: false, idleMs: 0 } },
+    });
+
+    expect(backend.pending).toEqual(["managed"]);
+    expect(browserPass.launched).toEqual([expect.objectContaining({ id: "managed", resolution: "resumed" })]);
+  });
 });

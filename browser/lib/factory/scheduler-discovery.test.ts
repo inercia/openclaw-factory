@@ -5,6 +5,7 @@ import {
   linkedSessionFor,
   otherSchedulerLinks,
   schedulerOwnedLinks,
+  schedulerSessionDestination,
 } from "./scheduler-discovery.ts";
 import type { SessionLinkIndex } from "./scheduler-discovery.ts";
 
@@ -75,6 +76,15 @@ it("does not treat an archived session as live work", () => {
     archived: true,
   });
   expect(hasLinkedSession(archived, "alpha", "manual")).toBe(false);
+});
+
+it("routes quiet, active and ambiguous retained primaries independently", () => {
+  const quiet = { ...index().get("alpha\u0000manual")!, status: "done" };
+  expect(schedulerSessionDestination(quiet)).toMatchObject({ action: "resume" });
+  expect(schedulerSessionDestination({ ...quiet, hasActiveRun: true, status: "running" }))
+    .toMatchObject({ action: "occupied" });
+  expect(schedulerSessionDestination({ ...quiet, linkAmbiguous: true }))
+    .toMatchObject({ action: "recovery" });
 });
 
 it("archives only a live scheduler-owned session, never a manual one", () => {

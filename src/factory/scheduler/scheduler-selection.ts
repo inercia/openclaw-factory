@@ -1,8 +1,14 @@
 import { NO_CHECKOUT_CAPACITY_REASON, NO_ISOLATED_CHECKOUT_REASON, rankCandidates, type ParkedWorktreeReservation } from "../../shared/scheduler-ranking.ts";
-import { hasLinkedSession, otherSchedulerLinks, schedulerOwnedLinks, type SessionLinkIndex } from "../../shared/scheduler-discovery.ts";
+import {
+  linkedSessionFor,
+  otherSchedulerLinks,
+  schedulerOwnedLinks,
+  schedulerSessionDestination,
+  type SessionLinkIndex,
+} from "../../shared/scheduler-discovery.ts";
 import { isInterruptedSession, linkKey } from "../../shared/session-link.ts";
 import { freeSlots, LAUNCH_CONSISTENCY_WINDOW_MS, liveReservations, reconcileTracking, trackedInProgressCount, type LaunchReservation, type SelectionScope, type TrackedTicket } from "../../shared/scheduler-lifecycle.ts";
-import type { PassCard } from "../../shared/scheduler-pass.ts";
+import type { PassCard, SchedulerAdmissionStatus } from "../../shared/scheduler-pass.ts";
 import type { SessionWorkspacePolicy } from "../../shared/session-workspace.ts";
 
 export interface SchedulerSelectionResult {
@@ -11,6 +17,7 @@ export interface SchedulerSelectionResult {
   readonly otherCount: number;
   readonly slots: number;
   readonly skipped: { readonly id: string; readonly reason: string }[];
+  readonly admissions: readonly SchedulerAdmissionStatus[];
   readonly reason?: string;
 }
 
@@ -67,6 +74,18 @@ export function planSchedulerSelection(input: {
     for (const ticket of reconciled.keep) tracked.set(ticket.id, ticket);
 
     const statusById = new Map(cards.map((card) => [card.id, card.status]));
+    const destinationById = new Map(cards.flatMap((card) => {
+      const destination = schedulerSessionDestination(
+        linkedSessionFor(links, workspaceId, card.id, "primary"),
+      );
+      return destination ? [[card.id, destination] as const] : [];
+    }));
+    const occupiedLinkedIds = new Set<string>();
+    const recoveryLinkedIds = new Map<string, string>();
+    for (const [ticketId, destination] of destinationById) {
+      if (destination.action === "occupied") occupiedLinkedIds.add(ticketId);
+      else if (destination.action === "recovery") recoveryLinkedIds.set(ticketId, destination.reason);
+    }
     const otherLinks = otherSchedulerLinks(links, workspaceId, token).filter((entry) => {
       if (tracked.has(entry.ticketId)) return false;
       const row = statusById.get(entry.ticketId);
@@ -74,7 +93,15 @@ export function planSchedulerSelection(input: {
       const startedAt = Date.parse(entry.session.link.startedAt);
       return row === "open" && Number.isFinite(startedAt) && input.now - startedAt < LAUNCH_CONSISTENCY_WINDOW_MS;
     });
-    const otherCount = new Set(otherLinks.map((entry) => entry.session.key)).size;
+    const heldSessionKeys = new Set(otherLinks.map((entry) => entry.session.key));
+    const trackedSessionKeys = new Set([...tracked.values()]
+      .filter((entry) => entry.status === "in_progress" && entry.sessionKey)
+      .map((entry) => entry.sessionKey!));
+    for (const ticketId of occupiedLinkedIds) {
+      const destination = destinationById.get(ticketId)!;
+      if (!trackedSessionKeys.has(destination.session.key)) heldSessionKeys.add(destination.session.key);
+    }
+    const otherCount = heldSessionKeys.size;
     const activeNoCheckoutIds = new Set([
       ...[...tracked.values()].filter((entry) => entry.status === "in_progress" && entry.noCheckout).map((entry) => entry.id),
       ...otherLinks
@@ -83,6 +110,8 @@ export function planSchedulerSelection(input: {
       ...[...liveReservations([...reservations.values()], input.now)]
         .filter((entry) => entry.noCheckout)
         .map((entry) => entry.id),
+      ...[...occupiedLinkedIds].flatMap((ticketId) =>
+        destinationById.get(ticketId)?.session.link.schedulerMode === "no-checkout" ? [ticketId] : []),
     ]);
 
     const live = liveReservations([...reservations.values()], input.now);
@@ -126,9 +155,8 @@ export function planSchedulerSelection(input: {
       excluded: [
         ...tracked.keys(),
         ...reservations.keys(),
-        ...cards
-          .filter((card) => hasLinkedSession(links, workspaceId, card.id))
-          .map((card) => card.id),
+        ...occupiedLinkedIds,
+        ...recoveryLinkedIds.keys(),
       ],
       knownAgentIds: input.knownAgentIds,
       worktreePolicy: input.worktreeMode,
@@ -154,8 +182,27 @@ export function planSchedulerSelection(input: {
         entry.reason === "code evidence present"
       )
       .map((entry) => ({ id: entry.id, reason: entry.reason }));
+    skipped.push(...[...recoveryLinkedIds].map(([id, reason]) => ({ id, reason })));
+    const admissions: SchedulerAdmissionStatus[] = [
+      ...[...recoveryLinkedIds].map(([id, reason]) => ({
+        id,
+        state: "recovery_blocked" as const,
+        reason,
+      })),
+      ...[...occupiedLinkedIds].map((id) => ({
+        id,
+        state: "active" as const,
+        reason: "retained primary session has an active run",
+        sessionKey: destinationById.get(id)!.session.key,
+      })),
+      ...ranking.choices.map((choice, index) => ({
+        id: choice.id,
+        state: index < slots ? "candidate" as const : "waiting_for_capacity" as const,
+        reason: choice.reason,
+      })),
+    ];
     const skipReason = skipped.map((entry) => `${entry.id}: ${entry.reason}`).join("; ");
-    return { pending, trackedCount: trackedInProgressCount([...tracked.values()]), otherCount, slots, skipped,
+    return { pending, trackedCount: trackedInProgressCount([...tracked.values()]), otherCount, slots, skipped, admissions,
       ...(ranking.readiness === "unavailable"
         ? { reason: `readiness unavailable: ${ranking.readinessReason ?? "the ready set could not be read"}` }
         : skipReason ? { reason: skipReason } : {}),

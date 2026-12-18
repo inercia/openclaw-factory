@@ -81,6 +81,7 @@ export interface LaunchRecord {
   /** Exact explanation emitted by the shared ranking pass. */
   readonly reason?: string;
   readonly sessionKey?: string;
+  readonly resolution?: "created" | "resumed" | "restored";
   readonly exclusiveDirect?: boolean;
   readonly noCheckout?: boolean;
 }
@@ -166,12 +167,14 @@ export async function runSchedulerPass(params: {
         id,
         token: params.token,
         ...(record.sessionKey ? { sessionKey: record.sessionKey } : {}),
+        ...(record.resolution ? { resolution: record.resolution } : {}),
       });
       params.failures.delete(id);
       launched.push({
         id,
         token: params.token,
         ...(record.sessionKey ? { sessionKey: record.sessionKey } : {}),
+        ...(record.resolution ? { resolution: record.resolution } : {}),
       });
       continue;
     }
@@ -213,6 +216,7 @@ export async function launchTicket(
     }) => Promise<{
       state: "accepted" | "partial" | "failed";
       sessionKey?: string;
+      resolution?: "created" | "resumed" | "restored";
       code?: string;
       reason?: string;
       ownerConflict?: {
@@ -227,7 +231,13 @@ export async function launchTicket(
   order: SchedulerOrder,
   budget: ExecutorBudget,
 ): Promise<
-  | { ok: true; sessionKey?: string; exclusiveDirect?: boolean; noCheckout?: boolean }
+  | {
+      ok: true;
+      sessionKey?: string;
+      resolution?: "created" | "resumed" | "restored";
+      exclusiveDirect?: boolean;
+      noCheckout?: boolean;
+    }
   | {
       ok: false;
       reason: string;
@@ -289,6 +299,7 @@ export async function launchTicket(
     return {
       ok: true,
       sessionKey: resolved.sessionKey,
+      ...(resolved.resolution ? { resolution: resolved.resolution } : {}),
       ...(order.exclusiveDirect ? { exclusiveDirect: true } : {}),
       ...(order.noCheckout ? { noCheckout: true } : {}),
     };
