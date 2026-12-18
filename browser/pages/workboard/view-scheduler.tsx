@@ -737,23 +737,37 @@ export function SchedulerControl(props: {
 
   const projectionDetails = () => {
     const current = service();
-    if (!current?.snapshot) return [] as string[];
+    if (!current) return [] as string[];
     const snapshot = current.snapshot;
-    const lines = [
-      t("factory.schedulerProjectionGenerations", {
-        board: String(state().snapshotGeneration ?? "?"),
-        scheduler: String(snapshot.generation),
-      }),
-      t("factory.schedulerProjectionBoardCounts", {
-        open: String(state().snapshotCounts?.open ?? "?"),
-        inProgress: String(state().snapshotCounts?.inProgress ?? "?"),
-      }),
-      t("factory.schedulerProjectionSchedulerCounts", {
-        open: String(snapshot.counts?.open ?? "?"),
-        inProgress: String(snapshot.counts?.inProgress ?? "?"),
-      }),
-      `Scheduler: ${current.tracked} active · ${current.confirmedTracked} confirmed · ${current.unconfirmedTracked} unconfirmed · ${current.reservations} reserved · ${current.staleTracked} stale`,
-    ];
+    const lines: string[] = [];
+    if (snapshot) {
+      lines.push(
+        t("factory.schedulerProjectionGenerations", {
+          board: String(state().snapshotGeneration ?? "?"),
+          scheduler: String(snapshot.generation),
+        }),
+        t("factory.schedulerProjectionBoardCounts", {
+          open: String(state().snapshotCounts?.open ?? "?"),
+          inProgress: String(state().snapshotCounts?.inProgress ?? "?"),
+        }),
+        t("factory.schedulerProjectionSchedulerCounts", {
+          open: String(snapshot.counts?.open ?? "?"),
+          inProgress: String(snapshot.counts?.inProgress ?? "?"),
+        }),
+        `Scheduler: ${current.tracked} active · ${current.confirmedTracked} confirmed · ${current.unconfirmedTracked} unconfirmed · ${current.reservations} reserved · ${current.staleTracked} stale`,
+      );
+    }
+    if (props.scheduler?.noCheckout !== undefined) {
+      lines.push(t("factory.schedulerNoCheckoutCapacity", {
+        cap: String(props.scheduler.noCheckout.maxConcurrent),
+      }));
+    }
+    for (const skipped of current.skipped ?? []) {
+      lines.push(t("factory.schedulerSkippedTicket", {
+        ticket: titles().get(skipped.id) ?? skipped.id,
+        reason: formatUiError(skipped.reason, t("factory.schedulerSkippedUnknown")),
+      }));
+    }
     if (current.sharedSessionCollisions?.length) {
       lines.push(`Duplicate session ownership: ${current.sharedSessionCollisions.length} collision(s)`);
     }

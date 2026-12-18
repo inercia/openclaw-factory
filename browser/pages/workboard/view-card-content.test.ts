@@ -81,6 +81,31 @@ it("shows the repository and flags active code tickets that omit it", () => {
   const disposeMissing = render(() => createComponent(CardMeta, { card: missing, archived: false }), second);
   expect(second.querySelector(".factory-repository-chip--missing")?.textContent).toContain("Repository missing");
   disposeMissing();
+
+  const noCheckout = createFactoryCard({
+    metadata: {
+      tickets: {
+        status: "open",
+        type: "feature",
+        integrationChoice: "none",
+        workdir: "/srv/operations",
+        dependencyCount: 0,
+        dependentCount: 0,
+        commentCount: 0,
+      },
+    },
+  });
+  const third = document.createElement("div");
+  document.body.append(third);
+  const disposeNoCheckout = render(
+    () => createComponent(CardMeta, { card: noCheckout, archived: false }),
+    third,
+  );
+  const badge = third.querySelector<HTMLElement>(".factory-no-checkout-chip");
+  expect(badge?.textContent).toContain("No checkout");
+  expect(badge?.title).toContain("/srv/operations");
+  expect(third.querySelector(".factory-repository-chip--missing")).toBeNull();
+  disposeNoCheckout();
 });
 
 it("remeasures labels only when their contents, order, width, or locale change", async () => {

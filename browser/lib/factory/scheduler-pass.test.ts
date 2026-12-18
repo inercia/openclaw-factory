@@ -1158,15 +1158,15 @@ describe("concurrent scheduling checkout isolation", () => {
     worktreeMode: undefined,
   });
 
-  it("skips direct launches with a stable reason at concurrency above one", async () => {
+  it("skips repository-less direct candidates with the explicit requirement", async () => {
     const harness = pass({ capacity: 2, cards: [direct("a"), direct("b")] });
     const result = await harness.run();
     expect(result.launched).toEqual([]);
     expect(result.skipped).toEqual([
-      { id: "a", reason: NO_ISOLATED_CHECKOUT_REASON },
-      { id: "b", reason: NO_ISOLATED_CHECKOUT_REASON },
+      { id: "a", reason: "repository missing" },
+      { id: "b", reason: "repository missing" },
     ]);
-    expect(result.reason).toContain(NO_ISOLATED_CHECKOUT_REASON);
+    expect(result.reason).toContain("repository missing");
     expect(harness.calls).toEqual([]);
   });
 

@@ -20,8 +20,8 @@ import type {
   FactoryExecutionMode,
   FactoryUiState,
 } from "./types.ts";
-import { classifyTicketExecution } from "../../../src/shared/ticket-execution-mode.ts";
 import { resolveSessionWorkspace } from "../../../src/shared/session-workspace.ts";
+import { classifyFactoryCardExecution } from "./execution-mode.ts";
 
 const FACTORY_ENGINE_MODELS = {
   codex: "openai/gpt-6-astra",
@@ -39,16 +39,8 @@ export function startRepositoryDecision(card: FactoryCard): "required" | "option
   // without native metadata retain the historical agent-default behaviour;
   // only an actual ticket that lacks both keys needs the choice.
   if (!ticket || ticket.repository?.trim()) return null;
-  const classification = classifyTicketExecution({
-    repository: ticket.repository,
-    worktreeMode: ticket.worktreeMode,
-    worktree: ticket.worktree,
-    worktreeBranch: ticket.worktreeBranch,
-    integrationOverride: ticket.integrationChoice,
-    integrationChoiceError: ticket.integrationChoiceError,
-    workdir: ticket.workdir,
-  }, { worktreePolicy: "off" });
-  if (classification.ok && classification.mode === "no-checkout") return null;
+  const classification = classifyFactoryCardExecution(card);
+  if (classification?.ok && classification.mode === "no-checkout") return null;
   const mode = ticket.worktreeMode;
   if (mode === "none") return null;
   return mode === "managed" ? "required" : "optional";
@@ -339,6 +331,7 @@ export async function startFactoryCard(
       const shouldUnscheduleManual = params.card.status === "deferred";
       const nextCardStatus = shouldUnscheduleManual ? "open" : params.card.status;
       const ticket = params.card.metadata?.tickets;
+      const classifiedTicket = ticket as (typeof ticket & { readonly requirementError?: string });
       let workdir = ticket?.workdir;
       if (ticket?.integrationChoice === "none") {
         const plan = await resolveSessionWorkspace({
@@ -349,6 +342,7 @@ export async function startFactoryCard(
             worktreeBranch: ticket.worktreeBranch,
             integrationOverride: ticket.integrationChoice,
             integrationChoiceError: ticket.integrationChoiceError,
+            requirementError: classifiedTicket.requirementError,
             hasCodeEvidence: Boolean(
               params.card.metadata?.delivery?.worktreePath ||
               params.card.metadata?.delivery?.implementationSha ||
