@@ -91,6 +91,58 @@ describe("ephemeral OpenClaw and Factory bootstrap", () => {
     }
   });
 
+  it("creates, configures and reads the default store on first use", async () => {
+    fixture = await startOpenClawFactoryBootstrap();
+    try {
+      const created = await fixture.call("factory.stores.bootstrap", {}) as {
+        ok: boolean;
+        state: string;
+        workspaceId: string;
+        boardReadable: boolean;
+      };
+      expect(created).toEqual({
+        ok: true,
+        state: "created",
+        workspaceId: "default",
+        boardReadable: true,
+      });
+    } catch (error) {
+      // With reload.mode=off, the config write correctly requests a Gateway
+      // restart after persisting. The ephemeral fixture is not supervised, so
+      // its first request observes that disconnect instead of the final RPC
+      // reply; verify the durable effect and restart it explicitly below.
+      expect(errorText(error)).toContain("ECONNREFUSED");
+    }
+
+    const persisted = JSON.parse(readFileSync(fixture.configPath, "utf8")) as {
+      plugins: { entries: { factory: { config: { workspaces: Record<string, string> } } } };
+    };
+    const root = persisted.plugins.entries.factory.config.workspaces.default;
+    expect(root).toBe(join(fixture.stateDir, "plugins", "factory", "stores", "default"));
+    expect(existsSync(join(root, ".beads"))).toBe(true);
+
+    try {
+      await fixture.restart();
+    } catch (error) {
+      throw new Error(`restart failed: ${errorText(error)}\n${fixture.logs()}`);
+    }
+    let workspaces: {
+      workspaces: Array<{ id: string; availability: string }>;
+    };
+    try {
+      workspaces = await fixture.call("factory.viewer.workspaces.list", {}) as typeof workspaces;
+    } catch (error) {
+      throw new Error(`workspace read failed: ${errorText(error)}\n${fixture.logs()}`);
+    }
+    expect(workspaces.workspaces).toEqual([
+      expect.objectContaining({ id: "default", availability: "available" }),
+    ]);
+    const snapshot = await fixture.call("factory.viewer.snapshot.read", {
+      workspaceId: "default",
+    }) as { workspaceId: string; health: string; boards: unknown[] };
+    expect(snapshot).toMatchObject({ workspaceId: "default", health: "ok", boards: [] });
+  });
+
   it("releases the child process, port and temporary root after startup failure", async () => {
     let failed: OpenClawBootstrapError | undefined;
     try {
@@ -104,6 +156,10 @@ describe("ephemeral OpenClaw and Factory bootstrap", () => {
     await expect(listenOnReleasedPort(failed!.port)).resolves.toBeUndefined();
   });
 });
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 function factoryAssetPath(
   fixture: OpenClawFactoryFixture,

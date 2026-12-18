@@ -105,6 +105,9 @@ export function createFactoryPage(
     startupPreflight?: {
       check(workspaceId: string, refresh: boolean): Promise<FactoryStartupPreflightResult>;
     };
+    storeBootstrap?: {
+      create(): Promise<import("../../../src/shared/store-bootstrap.ts").FactoryStoreBootstrapResult>;
+    };
     refreshCapabilities?: () => Promise<{
       enabled: boolean;
       allowDelete: boolean;
@@ -324,9 +327,75 @@ export function createFactoryPage(
       state.workspaceId = undefined;
       state.startupPreflightStatus = "failed";
       state.startupPreflightError =
-        "No Factory workspace is configured. Add an authorized workspace in Plugin settings, then refresh.";
+        options?.storeBootstrap
+          ? "No Factory workspace is configured. Create the default store to continue."
+          : "No Factory workspace is configured. Add an authorized workspace in Plugin settings, then refresh.";
       state.startupPreflightHelpUrl = undefined;
       storeError = null;
+    };
+
+    const bootstrapStore = async () => {
+      if (!options?.storeBootstrap || disposed) return;
+      state.startupPreflightStatus = "checking";
+      state.startupPreflightError = undefined;
+      state.startupPreflightHelpUrl = undefined;
+      publishPresentation();
+      const result = await options.storeBootstrap.create().catch((error: unknown) => ({
+        ok: false as const,
+        error: { code: "bootstrap_failed" as const, message: formatUiError(error) },
+      }));
+      if (disposed) return;
+      if (!result.ok) {
+        state.startupPreflightStatus = "failed";
+        state.startupPreflightError = result.error.message;
+        if ("helpUrl" in result.error && result.error.helpUrl) {
+          try {
+            const parsed = new URL(result.error.helpUrl);
+            if (parsed.protocol === "https:") state.startupPreflightHelpUrl = parsed.href;
+          } catch {
+            // Ignore an invalid server help URL.
+          }
+        }
+        publishPresentation();
+        return;
+      }
+
+      // Config writes reload the plugin asynchronously. Re-read the bounded
+      // workspace list instead of assuming the mutation response is a live
+      // registry replacement.
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        try {
+          const list = await options.stores?.list(true);
+          if (list?.length) {
+            resetFactoryStoreState(factory);
+            reconcileStoreList(list);
+            storesAttempted = true;
+            storesReady = true;
+            storesLoading = false;
+            state.startupPreflightStatus = "idle";
+            publishPresentation();
+            if (await initializeStartupPreflight(true)) {
+              void refreshMetadata();
+              sessionResolver.refresh();
+              await refreshFactory({
+                host: factory,
+                client: connected ? client : null,
+                source: "manual",
+                refreshDiagnostics: host.connection.canWrite,
+              });
+            }
+            return;
+          }
+        } catch {
+          // The old plugin binding may be retiring; the next bounded read uses
+          // the successor binding.
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      state.startupPreflightStatus = "failed";
+      state.startupPreflightError =
+        "The default store was created, but Factory is still reloading. Refresh to continue.";
+      publishPresentation();
     };
 
     const refreshStoreList = async (): Promise<boolean> => {
@@ -1010,6 +1079,8 @@ export function createFactoryPage(
         showAgentFilter: true,
         onOpenSession: host.sessions.open,
         settingsHref: factorySettingsHref(host),
+        canBootstrap: Boolean(options?.storeBootstrap && host.connection.canAdmin),
+        ...(options?.storeBootstrap ? { onBootstrap: bootstrapStore } : {}),
         onOpenDashboardSettings: (returnFocusTarget) => {
           dashboardSettingsReturnFocusTarget = returnFocusTarget;
           deliveryOpen = true;

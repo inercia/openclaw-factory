@@ -44,6 +44,7 @@ export interface WriteCapability {
   readonly allowDelete: boolean;
   readonly create: boolean;
   readonly repairAssignees?: boolean;
+  readonly bootstrap?: { readonly available: boolean };
   /** Sidebar grouping and workspace policy for sessions started from a ticket. */
   readonly sessions?: {
     /** Resolved sidebar group for ticket-work sessions; absent means ungrouped. */

@@ -26,6 +26,14 @@ export interface FactoryPluginHost extends FactoryViewerGatewayHost {
   /** Trusted runtime surface; absent on hosts that cannot run a background service. */
   readonly runtime?: SchedulerRuntimeLike & {
     readonly config?: {
+      mutateConfigFile?: (input: {
+        readonly afterWrite?: { readonly mode: "auto" | "none"; readonly reason?: string };
+        readonly writeOptions?: Record<string, unknown>;
+        readonly mutate: (draft: Record<string, unknown>) => unknown | Promise<unknown>;
+      }) => Promise<{
+        readonly nextConfig?: unknown;
+        readonly result?: unknown;
+      }>;
       current?: () => {
         readonly agents?: {
           readonly entries?: Readonly<Record<string, unknown>>;

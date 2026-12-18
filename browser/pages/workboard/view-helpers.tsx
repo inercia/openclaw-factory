@@ -75,6 +75,9 @@ export type FactoryProps = {
   canRepairAssignees?: boolean;
   /** Host-built plugin-settings destination retained for a separate gear menu. */
   settingsHref?: string;
+  /** Administrative first-run action, available only with the admitted admin scope. */
+  canBootstrap?: boolean;
+  onBootstrap?: () => void | Promise<void>;
   /** Opens the store-scoped Dashboard settings dialog. */
   onOpenDashboardSettings?: (returnFocusTarget?: HTMLElement) => void;
   deliveryCapabilities?: {

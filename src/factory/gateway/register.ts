@@ -4,6 +4,7 @@ import type { WorkspaceRegistry } from "../store/workspaces.ts";
 import {
   READ_SCOPE,
   WRITE_SCOPE,
+  ADMIN_SCOPE,
   METHODS,
   ISSUE_ID,
   hasWriteScope,
@@ -234,6 +235,28 @@ export function registerFactoryViewerGateway(options: FactoryViewerGatewayOption
     writableWorkspace, configuredIds,
   };
 
+  if (options.storeBootstrap) {
+    api.registerGatewayMethod(
+      METHODS.storeBootstrap,
+      async (request) => {
+        try {
+          const caller = requestCaller(request);
+          if (!caller.scopes.includes(ADMIN_SCOPE)) {
+            fail(request, "FORBIDDEN", "operator.admin is required");
+            return;
+          }
+          const params = readParams(request.params);
+          assertKeys(params, []);
+          request.respond(true, await options.storeBootstrap!.bootstrap());
+        } catch (error) {
+          const failure = publicFailure(error);
+          fail(request, failure.code, failure.message);
+        }
+      },
+      { scope: ADMIN_SCOPE },
+    );
+  }
+
   registerWorkspaceList(context, delivery);
 
   register(METHODS.startupPreflight, async (params, caller) => {
@@ -298,6 +321,7 @@ export function registerFactoryViewerGateway(options: FactoryViewerGatewayOption
     METHODS.storeForget,
   ]);
   const controlMethods = new Set<string>([
+    METHODS.storeBootstrap,
     METHODS.schedulerStart,
     METHODS.schedulerPause,
     METHODS.schedulerLaunchConfirm,
@@ -307,6 +331,7 @@ export function registerFactoryViewerGateway(options: FactoryViewerGatewayOption
   const registered: string[] = Object.values(METHODS).filter(
     (method) => !WRITE_METHODS.has(method) && !controlMethods.has(method),
   );
+  if (options.storeBootstrap) registered.push(METHODS.storeBootstrap);
   if (options.storeAdoption) {
     registered.push(METHODS.storeAdopt, METHODS.storeIgnore, METHODS.storeForget);
   }
@@ -585,6 +610,7 @@ export function registerUnavailableViewerGateway(
   const reads = Object.values(METHODS).filter(
     (method) =>
       method !== METHODS.writeComment &&
+      method !== METHODS.storeBootstrap &&
       method !== METHODS.phaseDispatch &&
       method !== METHODS.writeScheduler &&
       method !== METHODS.writeCreate &&

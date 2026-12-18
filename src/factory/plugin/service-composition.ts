@@ -50,14 +50,13 @@ import { createPromptBoardReader, createPromptPlanReader } from "./prompt-board-
 import { composeHumanReviewHost, humanReviewPrimaryRunState } from "./human-review-composition.ts";
 import { composeFactoryNativeSessionArchiveGuard } from "./native-session-archive-composition.ts";
 import { composeFactoryNativePullRequestMergeGuard } from "./native-pull-request-merge-composition.ts";
+import { composeFactoryStoreBootstrap } from "./bootstrap-composition.ts";
 export interface FactoryServiceOverrides extends FactoryTransportOverrides {
   readonly repository?: FactoryRepository;
   readonly authorizer?: FactoryViewerAuthorizer;
   readonly repair?: FactoryViewerGatewayOptions["repair"];
 }
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === "object" && value !== null && !Array.isArray(value); }
 export function composeFactoryServices(input: {
   readonly api: FactoryPluginHost;
   readonly config: FactoryPluginConfig;
@@ -475,10 +474,9 @@ export function composeFactoryServices(input: {
     promptBoardFor, promptPlugin: buildPromptPluginContext(config), isCurrent: input.isCurrent,
     ...(phaseDispatcher ? { phaseDispatcher } : {}),
   });
-  const authorizer = resolveFactoryViewerAuthorizer(registry, overrides.authorizer);
+  const authorizer = resolveFactoryViewerAuthorizer(registry, overrides.authorizer); const storeBootstrap = composeFactoryStoreBootstrap({ api, config, registry, repository, stateRoot, doltExecutable: doltConfig.executable });
   const startupPreflight = new FactoryStartupPreflight({
-    registry,
-    reader: cliClient,
+    registry, reader: cliClient,
     doltExecutable: doltConfig.executable,
     checkDoltReachable: async (workspaceId) => {
       const server = doltServers.get(workspaceId);
@@ -530,6 +528,7 @@ export function composeFactoryServices(input: {
         api.registerService?.({ id: "factory-recovery", apiVersion: 2, start, stop }),
     } : {}),
     registry,
+    ...(storeBootstrap ? { storeBootstrap } : {}),
     startupPreflight,
     snapshots,
     repository,

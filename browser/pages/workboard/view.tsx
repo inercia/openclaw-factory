@@ -411,6 +411,15 @@ export function FactoryView(
                     Installation instructions
                   </a>
                 </Show>
+                <Show when={props.canBootstrap && props.onBootstrap && !state().workspaceId}>
+                  <button
+                    type="button"
+                    class="btn primary factory-preflight__bootstrap"
+                    onClick={() => void props.onBootstrap?.()}
+                  >
+                    Create default store
+                  </button>
+                </Show>
                 <Show when={props.settingsHref}>
                   {(href) => (
                     <a class="btn primary factory-preflight__settings" href={href()}>
