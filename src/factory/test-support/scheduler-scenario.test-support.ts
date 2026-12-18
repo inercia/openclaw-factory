@@ -7,6 +7,7 @@ import {
   startDeterministicAgentProvider,
   type DeterministicAgentProvider,
   type DeterministicAgentStep,
+  type DeterministicProviderRequest,
   type SyntheticBeadsFixture,
   type SyntheticIssueRow,
   type SyntheticScenarioSpec,
@@ -18,7 +19,10 @@ import {
 import { retainIntegrationFailure } from "./integration-artifacts.test-support.ts";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-const DEFAULT_POLL_INTERVAL_MS = 50;
+// Avoid flooding the synthetic Dolt server while the agent's guarded `bd`
+// transition is waiting for the same store. State remains authoritative;
+// this interval only bounds observation frequency.
+const DEFAULT_POLL_INTERVAL_MS = 250;
 const DEFAULT_AGENT_ID = "fixture-agent";
 const DEFAULT_WORKSPACE_ID = "fixture";
 
@@ -220,7 +224,12 @@ export async function startSchedulerScenario(options: {
   };
   const readStateForDiagnostics = async (): Promise<Record<string, unknown>> => {
     const [state, issues] = await Promise.all([readState(), fixture.list()]);
-    return { ...state, bdIssues: issues };
+    return {
+      ...state,
+      bdIssues: issues,
+      providerRequestCount: provider.requests.length,
+      providerRequests: provider.requests.map(summarizeProviderRequest),
+    };
   };
   const selectedTicket = async (state?: SchedulerScenarioState): Promise<string | undefined> => {
     const current = state ?? await readState();
@@ -309,6 +318,24 @@ export async function assertSchedulerSessionOwnership(input: {
   await fs.stat(worktree);
   const status = input.state.tickets[input.selected]?.status;
   if (status !== "in_progress") throw new Error(`Selected ticket ${ticketId} is ${status}, not in_progress`);
+}
+
+function summarizeProviderRequest(request: DeterministicProviderRequest): Record<string, unknown> {
+  const body = request.body && typeof request.body === "object"
+    ? request.body as Record<string, unknown>
+    : undefined;
+  const messages = Array.isArray(body?.messages)
+    ? body.messages.filter((value): value is Record<string, unknown> => Boolean(value) && typeof value === "object")
+    : [];
+  const system = messages.find((message) => message.role === "system")?.content;
+  return {
+    ordinal: request.ordinal,
+    method: request.method,
+    path: request.path,
+    requestBytes: Buffer.byteLength(JSON.stringify(request.body)),
+    messageRoles: messages.map((message) => message.role).filter((role) => typeof role === "string"),
+    systemPreview: typeof system === "string" ? system.slice(0, 160) : undefined,
+  };
 }
 
 function delay(ms: number): Promise<void> {

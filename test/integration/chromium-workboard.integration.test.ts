@@ -13,6 +13,7 @@ import {
   assertSchedulerSessionOwnership,
   startSchedulerScenario,
   type SchedulerScenarioRunner,
+  type SchedulerScenarioState,
 } from "../../src/factory/test-support/scheduler-scenario.test-support.ts";
 
 interface SnapshotIssue {
@@ -859,12 +860,19 @@ describe("Factory in real Chromium", () => {
       await page.locator(`[data-card-id="${uiCreated.id}"]`).waitFor();
 
       await runner.triggerPass();
+      let lastObserved: SchedulerScenarioState | undefined;
       const convergedState = await runner.waitFor("one authoritative scheduler winner", async () => {
         const state = await runner.state();
+        lastObserved = state;
         const selected = await runner.selectedTicket(state);
         const session = state.sessionRows.find((row) => row.status === "done");
         if (selected && session && runner.provider.requests.length >= 2) return { selected, state };
         return undefined;
+      }).catch((error) => {
+        throw new Error(
+          `${error instanceof Error ? error.message : String(error)} ` +
+          `Last state: ${JSON.stringify(lastObserved)} Provider requests: ${runner!.provider.requests.length}`,
+        );
       });
       const selected = convergedState.selected;
       expect(scenario.schedulerAlternatives?.[0]).toContain(selected);
@@ -912,7 +920,7 @@ describe("Factory in real Chromium", () => {
       throw error;
     } finally {
       await observer?.close({ failure });
-      await runner?.close();
+      await runner?.close({ failure });
     }
   }, 180_000);
 });
