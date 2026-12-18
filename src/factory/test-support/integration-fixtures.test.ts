@@ -116,6 +116,7 @@ describe("deterministic agent provider", () => {
         api: "openai-completions",
         auth: "none",
       });
+      expect(provider.config.models.providers[provider.providerId]?.models[0].contextWindow).toBeGreaterThanOrEqual(64_000);
       expect(provider.config.agents.defaults.model.primary).toBe(provider.model);
       const response = await fetch(`${provider.baseUrl}/chat/completions`, {
         method: "POST",

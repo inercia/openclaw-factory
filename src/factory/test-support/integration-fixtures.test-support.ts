@@ -708,7 +708,11 @@ export async function startDeterministicAgentProvider(options: {
             baseUrl,
             api: "openai-completions",
             auth: "none",
-            models: [{ id: modelId, name: "Deterministic Factory fixture", contextWindow: 16_384, maxTokens: 2_048 }],
+            // The production scheduler prompt and injected runtime context are
+            // larger than 16 KiB. A small synthetic window triggered real
+            // post-turn compaction and fed its summary requests through the
+            // bounded action script, so convergence depended on request order.
+            models: [{ id: modelId, name: "Deterministic Factory fixture", contextWindow: 131_072, maxTokens: 2_048 }],
           },
         },
       },
