@@ -41,17 +41,17 @@ function mount() {
 const cards = (container: HTMLElement) => [...container.querySelectorAll(".toast")];
 
 describe("scheduler launch notifications", () => {
-  it("announces a confirmed launch accessibly, outside the board content", () => {
+  it("announces a confirmed launch without rendering its diagnostic context", () => {
     const { feed, container } = mount();
-    feed.push([{ ...launch("a1"), reason: "P1; leaf at depth 2; unblocks 1" }]);
+    const reason = "P1; leaf at depth 2; unblocks 1\nSession context: diagnostic details";
+    feed.push([{ ...launch("a1"), reason }]);
     flush();
     const layer = container.querySelector(".factory-scheduler-notifications")!;
     expect(layer.getAttribute("role")).toBe("status");
     expect(layer.getAttribute("aria-live")).toBe("polite");
     expect(cards(container)).toHaveLength(1);
     expect(cards(container)[0].textContent).toContain("Scheduler started a1 · Ticket a1");
-    expect(cards(container)[0].querySelector(".factory-scheduler-notification__reason")?.textContent)
-      .toBe("P1; leaf at depth 2; unblocks 1");
+    expect(cards(container)[0].textContent).not.toContain(reason);
     expect(cards(container)[0].querySelector(".toast__action")?.textContent).toBe("Open session");
     expect(cards(container)[0].querySelector("button[aria-label]")?.getAttribute("aria-label")).toBe(
       "Dismiss notification",

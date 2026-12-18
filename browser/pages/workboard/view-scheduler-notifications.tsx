@@ -154,9 +154,6 @@ export function SchedulerNotifications(props: {
                 {notification().kind === "integration"
                   ? t("factory.schedulerIntegrationStarted", { title: notification().title })
                   : t("factory.schedulerStarted", { id: notification().id, title: notification().title })}
-                <Show when={notification().reason}>
-                  <span class="factory-scheduler-notification__reason">{notification().reason}</span>
-                </Show>
               </span>
               <button
                 type="button"

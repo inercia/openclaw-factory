@@ -3531,11 +3531,11 @@ describe("reused Workboard page over the factory transport", () => {
     await vi.advanceTimersByTimeAsync(100);
     await settle(() =>
       expect(document.querySelector(".factory-scheduler-notifications")?.textContent).toContain(
-        "P2; leaf at depth 0",
+        "a1 · Ready ticket",
       ),
     );
     const layer = document.querySelector(".factory-scheduler-notifications")!;
-    expect(layer.textContent).toContain("a1 · Ready ticket");
+    expect(layer.textContent).not.toContain("P2; leaf at depth 0");
     expect(page.container.querySelector(".factory-toolbar")?.textContent).toBe(toolbarBefore);
     (layer.querySelector(".toast__action") as HTMLButtonElement).click();
     expect(page.fixture.host.sessions.open).toHaveBeenCalledWith({ sessionKey: "agent:programador:auto" });

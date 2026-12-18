@@ -55,13 +55,6 @@ openclaw-factory-toast .toast--error {
   overflow-wrap: anywhere;
 }
 
-.factory-scheduler-notification__reason {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
 :is(openclaw-factory-toast, .factory-scheduler-notifications) button {
   display: grid;
   flex: 0 0 32px;
