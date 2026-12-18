@@ -29,7 +29,7 @@
     "@openclaw/normalization-core": "file:./vendor/normalization-core",
     "@solidjs/compiler": "2.0.0-rc.18",
     "@solidjs/web": "2.0.0-rc.18",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "cytoscape": "3.35.1",
     "cytoscape-dagre": "4.1.0",
     "esbuild": "0.28.2",
