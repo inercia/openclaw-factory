@@ -71,6 +71,7 @@ export async function startSchedulerScenario(options: {
   readonly packageRoot?: string;
   readonly providerSteps?: readonly DeterministicAgentStep[];
   readonly unblockWhenDependenciesClosed?: boolean;
+  readonly gatewayEnvironment?: Readonly<Record<string, string>>;
 }): Promise<SchedulerScenarioRunner> {
   const agentId = options.agentId ?? DEFAULT_AGENT_ID;
   const workspaceId = options.workspaceId ?? DEFAULT_WORKSPACE_ID;
@@ -90,7 +91,7 @@ export async function startSchedulerScenario(options: {
       { action: { name: "exec", command: claimCommand } },
       { text: "The deterministic scheduler fixture completed its bounded response." },
     ],
-    maxRequests: 8,
+    maxRequests: options.providerSteps ? Math.max(64, options.providerSteps.length + 32) : 8,
   });
   let gateway: OpenClawFactoryFixture | undefined;
   let closed = false;
@@ -168,6 +169,7 @@ export async function startSchedulerScenario(options: {
           workspaces: [workspaceId],
         },
       },
+      ...(options.gatewayEnvironment ? { gatewayEnvironment: options.gatewayEnvironment } : {}),
     });
   } catch (error) {
     await cleanup();

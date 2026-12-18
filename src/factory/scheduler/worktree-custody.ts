@@ -333,6 +333,11 @@ export function custodyEvidenceFor(input: {
   if (!bound.ok) return { ok: false, message: bound.message };
   const withBranch: DeliveryEvidence = {
     ...bound.evidence,
+    worktree: bound.evidence.worktree ?? {
+      path: input.worktree.path,
+      branch: input.worktree.branch,
+      verifiedAt: input.linkedAt,
+    },
     primarySession: {
       ...bound.evidence.primarySession!,
       verifiedWorktreeBranch: input.worktree.branch,

@@ -49,6 +49,8 @@ export interface OpenClawFactoryBootstrapOptions {
   readonly agentsConfig?: Readonly<Record<string, unknown>>;
   readonly captureFailureArtifacts?: boolean;
   readonly reloadMode?: "hybrid" | "off";
+  /** Explicit test-owned environment values passed to the isolated Gateway. */
+  readonly gatewayEnvironment?: Readonly<Record<string, string>>;
 }
 
 export interface OpenClawGatewayCallResult {
@@ -66,6 +68,7 @@ export interface OpenClawFactoryFixture {
   readonly artifact: FactoryArtifact;
   readonly packageRoot: string;
   readonly pluginRoot: string;
+  processId(): number | undefined;
   logs(): string;
   controlUiUrl(path?: string): string;
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
@@ -182,6 +185,7 @@ export async function startOpenClawFactoryBootstrap(
             },
           },
         },
+        cron: { enabled: true },
         agents: options.agentsConfig ?? { defaults: { workspace: workspaceDir } },
       }, null, 2),
       { mode: 0o600 },
@@ -189,7 +193,14 @@ export async function startOpenClawFactoryBootstrap(
 
     const cliPath = join(packageRoot, "node_modules", "openclaw", "openclaw.mjs");
     if (!existsSync(cliPath)) throw new Error(`OpenClaw CLI is missing: ${cliPath}`);
-    const environment = isolatedEnvironment(rootDir, stateDir, configPath, homeDir, workspaceDir);
+    const environment = isolatedEnvironment(
+      rootDir,
+      stateDir,
+      configPath,
+      homeDir,
+      workspaceDir,
+      options.gatewayEnvironment,
+    );
     const launchGateway = (): ChildProcess => spawn(process.execPath, [
       cliPath, "gateway", "run", "--allow-unconfigured", "--port", String(port),
     ], {
@@ -226,6 +237,7 @@ export async function startOpenClawFactoryBootstrap(
       artifact,
       packageRoot,
       pluginRoot,
+      processId: () => child?.pid,
       logs: () => log,
       controlUiUrl(path = "/") {
         const url = new URL(path, baseUrl);
@@ -242,7 +254,7 @@ export async function startOpenClawFactoryBootstrap(
             "--token", token,
             "--params", JSON.stringify(params),
             "--json",
-            "--timeout", String(15_000),
+            "--timeout", String(60_000),
           ],
         });
         const parsed = JSON.parse(response) as OpenClawGatewayCallResult & Record<string, unknown>;
@@ -404,6 +416,7 @@ function isolatedEnvironment(
   configPath: string,
   homeDir: string,
   workspaceDir: string,
+  additions: Readonly<Record<string, string>> = {},
 ): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {};
   for (const key of [
@@ -424,6 +437,12 @@ function isolatedEnvironment(
   environment.OPENCLAW_STATE_DIR = stateDir;
   environment.OPENCLAW_CONFIG_PATH = configPath;
   environment.OPENCLAW_WORKSPACE_DIR = workspaceDir;
+  for (const [key, value] of Object.entries(additions)) {
+    if (/^(?:HOME|USERPROFILE|OPENCLAW_|XDG_|TMPDIR$)/u.test(key)) {
+      throw new Error(`Gateway environment override is not isolated: ${key}`);
+    }
+    environment[key] = value;
+  }
   return environment;
 }
 

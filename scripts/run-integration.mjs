@@ -9,6 +9,7 @@ const scenarios = {
   bootstrap: { files: ["test/integration/openclaw-bootstrap.integration.test.ts"], pattern: undefined },
   scheduler: { files: ["test/integration/scheduler-scenarios.integration.test.ts"], pattern: undefined },
   chromium: { files: ["test/integration/chromium-workboard.integration.test.ts"], pattern: undefined },
+  github: { files: ["test/integration/github-native-automations.integration.test.ts"], pattern: undefined },
 };
 
 const options = parseArguments(process.argv.slice(2));

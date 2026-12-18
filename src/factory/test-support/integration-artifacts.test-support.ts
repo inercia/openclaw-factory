@@ -8,7 +8,7 @@ export interface IntegrationArtifactInput {
   readonly artifactName: string;
   readonly failure: unknown;
   readonly diagnostics?: Readonly<Record<string, unknown>>;
-  readonly outcome?: "failure" | "debug";
+  readonly outcome?: "failure" | "debug" | "success";
 }
 
 export async function createIntegrationArtifactDirectory(
@@ -40,6 +40,13 @@ export async function createIntegrationArtifactDirectory(
 export function retainIntegrationFailure(input: IntegrationArtifactInput): Promise<string> {
   return createIntegrationArtifactDirectory(input).then((artifactDir) => {
     console.error(`Factory integration artifacts: ${artifactDir}`);
+    return artifactDir;
+  });
+}
+
+export function retainIntegrationEvidence(input: IntegrationArtifactInput): Promise<string> {
+  return createIntegrationArtifactDirectory({ ...input, outcome: "success" }).then((artifactDir) => {
+    console.log(`Factory live integration evidence: ${artifactDir}`);
     return artifactDir;
   });
 }
