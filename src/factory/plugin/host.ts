@@ -6,6 +6,7 @@ import type {
 import type { SchedulerRuntimeLike } from "../scheduler/scheduler-host.ts";
 import type { NativePrCronChangedEvent } from "../delivery/native-pr-automations.ts";
 import type { FactoryArchiveHookRegistrar } from "../delivery/native-session-archive-guard.ts";
+import type { FactoryMergeHookRegistrar } from "../delivery/native-pull-request-merge-guard.ts";
 
 export type FactoryCronHookRegistrar = (
   hook: "cron_changed",
@@ -52,7 +53,8 @@ export interface FactoryPluginHost extends FactoryViewerGatewayHost {
   };
   readonly on?: FactoryPromptHookRegistrar &
     FactoryCronHookRegistrar &
-    FactoryArchiveHookRegistrar;
+    FactoryArchiveHookRegistrar &
+    FactoryMergeHookRegistrar;
   readonly registerService?: (service: {
     readonly id: string;
     readonly apiVersion: 2;

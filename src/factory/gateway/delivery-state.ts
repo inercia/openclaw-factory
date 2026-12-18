@@ -382,6 +382,7 @@ export function createDeliveryState(options: DeliveryStateOptions) {
     policy: DeliveryPolicyState,
     override?: DeliverySourceOverride,
     effective?: import("../delivery/delivery-policy.ts").DeliveryRequirements,
+    readOptions: { readonly refresh?: boolean } = {},
   ): Promise<DeliveryReadiness> => {
     if (!options.resolvePrimarySession) {
       throw new ViewerFailure("DELIVERY_BLOCKED", "Verified Git delivery readiness is unavailable", "delivery_unreadable");
@@ -479,7 +480,9 @@ export function createDeliveryState(options: DeliveryStateOptions) {
         "source_override_mismatch",
       );
     }
-    const comments = await repository.comments(workspaceId, issueId);
+    const comments = readOptions.refresh
+      ? await repository.readFresh(workspaceId, { command: "comments", id: issueId })
+      : await repository.comments(workspaceId, issueId);
     if (!comments.ok && (comments.error.code === "queue_full" || comments.error.code === "queue_timeout")) {
       throw new ViewerFailure("BUSY", "The board is busy; retrying");
     }
@@ -585,7 +588,9 @@ export function createDeliveryState(options: DeliveryStateOptions) {
         ? new ViewerFailure("BUSY", "The board is busy; retrying")
         : new ViewerFailure("UNAVAILABLE", "The delivery policy could not be read");
     }
-    const { show } = await repository.body(workspaceId, issueId);
+    const { show } = options.refresh
+      ? { show: await repository.readFresh(workspaceId, { command: "show", id: issueId }) }
+      : await repository.body(workspaceId, issueId);
     if (!show.ok && (show.error.code === "queue_full" || show.error.code === "queue_timeout")) {
       throw new ViewerFailure("BUSY", "The board is busy; retrying");
     }
@@ -610,7 +615,9 @@ export function createDeliveryState(options: DeliveryStateOptions) {
     return {
       policy: policy.state,
       row,
-      readiness: await readDeliveryReadiness(workspaceId, issueId, row, policy.state, override, requirements),
+      readiness: await readDeliveryReadiness(
+        workspaceId, issueId, row, policy.state, override, requirements, options,
+      ),
     };
   };
 

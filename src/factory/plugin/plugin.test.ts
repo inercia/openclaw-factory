@@ -645,7 +645,7 @@ describe("read-only plugin runtime", () => {
     registerFactoryPlugin(host, { reader: stubReader() });
 
     expect(host.hooks.map((entry) => entry.hook)).toEqual([
-      "before_tool_call", "before_prompt_build", "cron_changed",
+      "before_tool_call", "before_tool_call", "before_prompt_build", "cron_changed",
     ]);
     const handler = host.hooks.find((entry) => entry.hook === "before_prompt_build")!.handler;
     expect(handler({ prompt: "work the ticket" }, { workspaceDir: root })).toMatchObject({
