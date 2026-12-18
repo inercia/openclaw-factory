@@ -19,6 +19,7 @@ const ALLOWED_HOST_CAPABILITIES: Readonly<Record<string, string>> = {
   "store/events-watch.ts": "durable journal checkpoint registry written atomically beside other plugin state, never inside a store; the SSE transport itself uses fetch",
   "store/http-store-protocol.ts": "binds the HTTP endpoint identity to the local in-root CLI context; canonicalizes only the configured root's .beads path",
   "store/dolt-server.ts": "the sole Dolt server process/filesystem adapter; composed by the plugin, never reached from services or the gateway",
+  "store/bootstrap.ts": "the bounded first-use bd init adapter; accepts no caller paths or flags and verifies through the CLI transport before config persistence",
   "store/serve-server.ts": "the sole bd serve process/filesystem adapter; composed by the plugin, never reached from services or the gateway",
   "sessions/ticket-claim.ts": "O_EXCL lock files under plugin state serializing one ticket's session resolve+create; never reads store data",
   "store/outbox.ts": "durable write-ahead persistence for uncertain bd outcomes; verifies store state through the repository",

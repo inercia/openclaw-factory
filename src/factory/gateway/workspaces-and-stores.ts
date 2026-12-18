@@ -174,6 +174,7 @@ export function registerWorkspaceList(context: ReadContext, delivery: DeliverySt
         capacity: options.scheduler?.capacity ?? 2,
         pollIntervalMs: options.scheduler?.pollIntervalMs ?? 30_000,
       },
+      ...(options.storeBootstrap ? { bootstrap: { available: true } } : {}),
       snapshot: {
         pollIntervalMs: snapshots.pollIntervalMs ?? 30_000,
       },

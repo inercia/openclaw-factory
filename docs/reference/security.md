@@ -54,6 +54,12 @@ New namespace `factory.write.*`. Reads keep `factory.viewer.*` unchanged.
 | `factory.write.delivery.publication` | workspaceId, issueId, expectedStatus, expectedAssignee, expectedEvidenceRevision, publishingSession, requestId, pullRequestUrl, repositoryId, workspacePath, branch, sourceSha, boundAt | Verifies the clean publication checkout and atomically records the broker binding without replacing the implementation worktree |
 | `factory.write.delivery.integration` | workspaceId, issueId, expectedStatus, expectedAssignee, expectedEvidenceRevision, expectedPolicyRevision, title, body | Host-preflighted guarded metadata write; closes only after verified integration |
 | `factory.write.delivery.recover` | workspaceId, issueId, action, blockerCode?, expectedStatus, expectedAssignee, expectedReadinessRevision, expectedPolicyRevision | Revalidates fresh status, assignee, requirements and readiness, then authorizes one blocker-specific prompt or a safe readiness re-read; it writes no ticket data |
+| `factory.stores.bootstrap` | none | administrator-only, one bounded `bd init --server`, identity and board read-back, then a locked Gateway config mutation |
+
+Bootstrap is intentionally outside `writes.enabled`: it creates the first store
+and therefore requires `operator.admin`, not ordinary ticket-write authority.
+It accepts no path or executable from the caller, does not overwrite configured
+workspaces, and exposes only typed status data rather than filesystem paths.
 
 Implementation CHECK and agent reviewer REVIEW records use the ordinary
 `factory.write.issue.comment` surface. The operator review path is deliberately

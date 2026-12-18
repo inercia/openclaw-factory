@@ -249,6 +249,9 @@ function mountReusedPage(
     startupPreflight?: {
       check(workspaceId: string, refresh: boolean): Promise<FactoryStartupPreflightResult>;
     };
+    storeBootstrap?: {
+      create(): Promise<import("../../../src/shared/store-bootstrap.ts").FactoryStoreBootstrapResult>;
+    };
     /** Working directory the ticket declares in its metadata. */
     workdir?: string;
     /** Recorded git worktree and its branch. */
@@ -646,6 +649,7 @@ function mountReusedPage(
     emptyColumnMode: options.emptyColumnMode ?? (options.autoCollapseEmpty ? "collapse" : "show"),
     snapshotPollIntervalMs: options.snapshotPollIntervalMs,
     ...(options.startupPreflight ? { startupPreflight: options.startupPreflight } : {}),
+    ...(options.storeBootstrap ? { storeBootstrap: options.storeBootstrap } : {}),
     ...(options.noWorkspace !== undefined
       ? {
           stores: {
@@ -714,6 +718,30 @@ describe("reused Workboard page over the factory transport", () => {
     expect(check).toHaveBeenCalledWith("alpha", expect.any(Boolean));
     expect(container.querySelector(".factory-preflight--failed")).toBeNull();
     expect(container.textContent).toContain("Ready ticket");
+  });
+
+  it("creates and loads the default store from the first-run setup action", async () => {
+    const create = vi.fn(async () => ({
+      ok: true as const,
+      state: "created" as const,
+      workspaceId: "default",
+      boardReadable: true as const,
+    }));
+    const mounted = mountReusedPage(
+      { enabled: false },
+      { noWorkspace: true, storeBootstrap: { create } },
+    );
+
+    await settle(() => expect(mounted.container.querySelector(".factory-preflight__bootstrap"))
+      .not.toBeNull());
+    (mounted.container.querySelector(".factory-preflight__bootstrap") as HTMLButtonElement).click();
+
+    // The config reload makes the authoritative list change; the test fixture
+    // mirrors that boundary after the accepted Gateway operation.
+    mounted.configureWorkspace();
+    await settle(() => expect(mounted.factory.state.loaded).toBe(true));
+    expect(create).toHaveBeenCalledOnce();
+    expect(mounted.container.textContent).toContain("Ready ticket");
   });
 
   it("renders startup preflight progress before reading cards", async () => {

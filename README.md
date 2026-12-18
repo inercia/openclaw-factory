@@ -116,7 +116,17 @@ For development, testing or recovery from a previously verified archive, follow
 [Build and install a local archive](CONTRIBUTING.md#build-and-install-a-local-archive)
 instead. The package is deliberately not published to npm.
 
-### 2. Configure an existing store
+### 2. Create or configure a store
+
+On a fresh installation with no configured workspace, open Factory and choose
+**Create default store**. This administrator-only action requires the pinned
+`bd` and a supported Dolt binary. It creates the deterministic `default`
+workspace below `<OpenClaw state>/plugins/factory/stores`, or below an explicitly
+configured `store.defaultRoot`, then verifies server-mode identity and a board
+read before persisting the workspace configuration. An existing valid store is
+adopted; retries never reinitialize it.
+
+To use an existing store instead:
 
 ```json5
 {
@@ -141,7 +151,7 @@ The configured root must own its direct `.beads` directory. A repository checkou
 
 | Layout | Store root | Requirement |
 | --- | --- | --- |
-| **Store root** | Dedicated store | Owns `<root>/.beads`; initialize with `bd init --prefix ops --non-interactive --skip-agents --skip-hooks` and the supported Dolt server layout. |
+| **Store root** | Dedicated store | Owns `<root>/.beads`; Factory's first-use action initializes the supported server layout. Manual stores use `bd init --prefix ops --non-interactive --skip-agents --skip-hooks --server`. |
 | **Repository checkout** | Git checkout | The checkout itself owns the direct `<root>/.beads` directory; redirects are rejected. |
 
 The store root and ticket repository are separate ownership facts.
@@ -151,7 +161,7 @@ worktrees must be cut from the correct ticket repository.
 
 Factory manages one loopback `bd serve` endpoint per configured workspace. The bounded CLI remains available as a fallback, so no fresh-install HTTP endpoint needs to be configured manually.
 
-For a dedicated store fleet, `store.defaultRoot` is the parent used to resolve bare workspace identifiers. Keep `store.discovery` off unless bounded local discovery is explicitly authorized. Every adopted store still needs its own workspace and write/scheduler permission; discovery does not alter `custom.openclaw.store.schemaVersion` or `metadata.openclawFactory.board.icon`.
+For a dedicated store fleet, `store.defaultRoot` is the parent used to resolve bare workspace identifiers and the parent of the first-use `default` store. Keep `store.discovery` off unless bounded local discovery is explicitly authorized. Every adopted store still needs its own workspace and write/scheduler permission; discovery does not alter `custom.openclaw.store.schemaVersion` or `metadata.openclawFactory.board.icon`.
 
 ### 3. Reload and verify
 

@@ -97,6 +97,16 @@ export default defineControlUiPlugin({
                   ...(refresh ? { refresh: true } : {}),
                 }) as Promise<import("../src/shared/startup-preflight.ts").FactoryStartupPreflightResult>,
             },
+            ...(capability.bootstrap?.available
+              ? {
+                  storeBootstrap: {
+                    create: () =>
+                      host.request("factory.stores.bootstrap", {}) as Promise<
+                        import("../src/shared/store-bootstrap.ts").FactoryStoreBootstrapResult
+                      >,
+                  },
+                }
+              : {}),
             refreshCapabilities: () => transport.capabilities(),
             canWrite: capability.enabled,
             canCreate: capability.create,

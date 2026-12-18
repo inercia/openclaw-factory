@@ -184,6 +184,9 @@ export interface FactoryViewerGatewayOptions {
   };
   readonly refreshDiscovery?: () => Promise<void>;
   readonly discovery?: () => DiscoverySnapshot;
+  readonly storeBootstrap?: {
+    bootstrap(): Promise<import("../../shared/store-bootstrap.ts").FactoryStoreBootstrapResult>;
+  };
   readonly storeAdoption?: {
     list(): readonly DiscoveredStoreCandidate[];
     adopt(input: { workspaceId: string; fingerprint: string }): Promise<DiscoveredStoreCandidate>;

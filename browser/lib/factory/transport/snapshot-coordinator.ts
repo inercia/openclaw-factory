@@ -149,6 +149,7 @@ export function createSnapshotCoordinator(options: SnapshotTransportOptions) {
           prompts?: Partial<Record<PromptTemplateKey, unknown>> & { actions?: unknown };
           columns?: { hidePinnedAndHookedWhenEmpty?: unknown; autoCollapseEmpty?: unknown };
           delivery?: { requestReview?: unknown; reviewDecision?: unknown; reviewAgent?: unknown; integration?: unknown; evidence?: unknown };
+          bootstrap?: { available?: unknown };
           discovery?: { candidates?: unknown };
         };
         capability = {
@@ -156,6 +157,7 @@ export function createSnapshotCoordinator(options: SnapshotTransportOptions) {
           allowDelete: record?.writes?.allowDelete === true,
           create: record?.writes?.create === true,
           repairAssignees: record?.writes?.enabled === true && record?.writes?.repairAssignees === true,
+          bootstrap: { available: record?.bootstrap?.available === true },
           sessions: {
             ...(typeof record?.sessions?.group === "string" && record.sessions.group.trim()
               ? { group: record.sessions.group.trim() }

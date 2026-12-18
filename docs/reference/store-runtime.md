@@ -22,6 +22,24 @@ in the startup log and exposed in snapshot diagnostics.
 
 ### Configuration
 
+When no workspace is configured, `factory.stores.bootstrap` is an
+administrator-only first-use operation. The workspace id is always `default`.
+Its root is `<OpenClaw state>/plugins/factory/stores/default`, or
+`<store.defaultRoot>/default` when the operator already set that parent. The
+operation checks the pinned `bd` and minimum Dolt versions before creating
+anything, runs `bd init --server` only in the bounded absolute destination,
+refuses a non-empty unrelated destination, verifies server-mode identity and a
+`list` read, and writes the workspace through the Gateway config mutation path
+only after verification. The same operation adopts a valid store already at
+that destination. A failed config write leaves the verified store available for
+an idempotent retry; an invalid or partial initialization is cleaned up.
+
+Bootstrap never accepts a caller-supplied executable, root, database name or
+`--global`/`--database`/`--db` flags. Existing configured workspaces are read and
+verified, never replaced or reinitialized. A plugin reload adopts the persisted
+workspace; the bootstrap receipt alone is not proof that the new binding is
+active.
+
 ```json
 {
   "store": {

@@ -200,6 +200,9 @@ export async function startOpenClawFactoryBootstrap(
     });
     const startupTimeoutMs = options.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS;
     const startGateway = async (): Promise<void> => {
+      // A restart must not satisfy readiness from the previous generation's
+      // retained log. Wait for the exact new process to load the tested plugin.
+      log = "";
       child = launchGateway();
       child.stdout?.on("data", captureLog);
       child.stderr?.on("data", captureLog);

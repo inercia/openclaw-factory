@@ -169,3 +169,29 @@ it("identifies an unavailable store without hiding the healthy one and recovers 
     expect.objectContaining({ id: "beta", availability: "available" }),
   ]);
 });
+
+it("registers guarded default-store bootstrap for administrators", async () => {
+  const bootstrap = vi.fn(async () => ({
+    ok: true as const,
+    state: "created" as const,
+    workspaceId: "default",
+    boardReadable: true as const,
+  }));
+  const { registered } = setup({ storeBootstrap: { bootstrap } });
+
+  const denied = await call(registered, "factory.stores.bootstrap", {}, ["operator.read"]);
+  expect(denied).toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+  expect(bootstrap).not.toHaveBeenCalled();
+
+  const allowed = await call(registered, "factory.stores.bootstrap", {}, ["operator.admin"]);
+  expect(allowed).toMatchObject({
+    ok: true,
+    payload: { ok: true, state: "created", workspaceId: "default" },
+  });
+  expect(bootstrap).toHaveBeenCalledOnce();
+
+  const advertised = await call(registered, "factory.viewer.workspaces.list", {}, [
+    "operator.read",
+  ]);
+  expect(advertised.payload).toMatchObject({ bootstrap: { available: true } });
+});

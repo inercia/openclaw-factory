@@ -2,7 +2,7 @@ import type { FactoryViewerAuthorizer, FactoryViewerRequest, FactoryViewerCaller
 
 export const READ_SCOPE = "operator.read";
 export const WRITE_SCOPE = "operator.write";
-const ADMIN_SCOPE = "operator.admin";
+export const ADMIN_SCOPE = "operator.admin";
 
 export const METHODS = {
   workspaces: "factory.viewer.workspaces.list",
@@ -61,6 +61,7 @@ export const METHODS = {
   storeAdopt: "factory.stores.adopt",
   storeIgnore: "factory.stores.ignore",
   storeForget: "factory.stores.forget",
+  storeBootstrap: "factory.stores.bootstrap",
 } as const;
 
 const WORKSPACE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;

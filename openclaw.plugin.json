@@ -463,7 +463,7 @@
           "defaultRoot": {
             "type": "string",
             "minLength": 1,
-            "description": "Absolute parent directory for workspaces configured by bare id. It is not a store: bd init remains an operator step."
+            "description": "Absolute parent directory for workspaces configured by bare id and for the first-use default store under <root>/default. Bare ids never create stores implicitly."
           },
           "transport": {
             "type": "string",
@@ -747,9 +747,9 @@
     }
   },
   "controlUi": {
-    "entry": "dist/control-ui/4bb30ab211646a42975020e347fb8147a4d9460c62017766e81c106cf13a31fd/index.js",
+    "entry": "dist/control-ui/852774a74f504670b2a80038b95041fe01c7d53505d8bb50c9dfcc93eae29c5e/index.js",
     "styles": [
-      "dist/control-ui/4bb30ab211646a42975020e347fb8147a4d9460c62017766e81c106cf13a31fd/index.css"
+      "dist/control-ui/852774a74f504670b2a80038b95041fe01c7d53505d8bb50c9dfcc93eae29c5e/index.css"
     ]
   },
   "activation": {
@@ -904,7 +904,7 @@
     },
     "store.defaultRoot": {
       "label": "Default store root",
-      "help": "Absolute parent directory used when a workspace is configured by bare ID. Unset by default; running bd init stays an operator step."
+      "help": "Absolute parent used when a workspace is configured by bare ID and for the first-use default store. The setup action initializes <root>/default only after explicit administrator approval."
     },
     "store.transport": {
       "label": "Read transport",
