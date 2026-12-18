@@ -193,6 +193,34 @@ describe("read-only plugin runtime", () => {
     expect(runtime.config).toMatchObject({ executable: "bd", workspaces: { dev: root } });
   });
 
+  it("composes first-use bootstrap only on a host with config mutation support", async () => {
+    const unsupported = new FakeHost();
+    unsupported.pluginConfig = { workspaces: {} };
+    registerFactoryPlugin(unsupported, { reader: stubReader() });
+
+    expect(unsupported.methods.some((entry) => entry.method === "factory.stores.bootstrap")).toBe(false);
+    const unsupportedCapability = await callMethod(
+      unsupported,
+      "factory.viewer.workspaces.list",
+    );
+    expect(unsupportedCapability.payload).not.toHaveProperty("bootstrap");
+
+    const supported = new FakeHost();
+    supported.pluginConfig = { workspaces: {} };
+    supported.runtime = {
+      config: {
+        mutateConfigFile: vi.fn(async () => ({ nextConfig: {} })),
+      },
+    } as FactoryPluginHost["runtime"];
+    registerFactoryPlugin(supported, { reader: stubReader() });
+
+    expect(supported.methods.find((entry) => entry.method === "factory.stores.bootstrap")).toMatchObject({
+      scope: "operator.admin",
+    });
+    const supportedCapability = await callMethod(supported, "factory.viewer.workspaces.list");
+    expect(supportedCapability.payload).toMatchObject({ bootstrap: { available: true } });
+  });
+
   it("returns live repository discovery boundaries and scan evidence", async () => {
     const boardRoot = join(scratch, "board");
     const agentRoot = join(scratch, "agent-workspace");

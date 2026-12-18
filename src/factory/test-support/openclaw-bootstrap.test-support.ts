@@ -283,6 +283,7 @@ export async function startOpenClawFactoryBootstrap(
         }
         await stopOwnedProcess(child, options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS);
         await assertPortReleased(port);
+        await stopBootstrapDoltServer({ configPath, stateDir, environment });
         if (ownsRoot) rmSync(rootDir, { recursive: true, force: true });
         if (artifactError) throw artifactError;
       },
@@ -299,6 +300,11 @@ export async function startOpenClawFactoryBootstrap(
       if (child) await stopOwnedProcess(child, options.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS);
     } catch (cleanupError) {
       log += `\nProcess cleanup failed: ${errorText(cleanupError)}`;
+    }
+    try {
+      await stopBootstrapDoltServer({ configPath, stateDir, environment });
+    } catch (cleanupError) {
+      log += `\nBootstrap Dolt cleanup failed: ${errorText(cleanupError)}`;
     }
     try {
       await assertPortReleased(port);
@@ -333,6 +339,58 @@ function productionStateRoots(): readonly string[] {
     process.env.OPENCLAW_HOME,
     join(process.env.HOME ?? process.cwd(), ".openclaw"),
   ].filter((value): value is string => Boolean(value));
+}
+
+async function stopBootstrapDoltServer(input: {
+  readonly configPath: string;
+  readonly stateDir: string;
+  readonly environment: NodeJS.ProcessEnv;
+}): Promise<void> {
+  if (!existsSync(input.configPath)) return;
+  const config = JSON.parse(readFileSync(input.configPath, "utf8")) as {
+    plugins?: {
+      entries?: {
+        factory?: {
+          config?: {
+            executable?: unknown;
+            workspaces?: unknown;
+          };
+        };
+      };
+    };
+  };
+  const factory = config.plugins?.entries?.factory?.config;
+  const workspaces = factory?.workspaces;
+  if (typeof workspaces !== "object" || workspaces === null || Array.isArray(workspaces)) return;
+  const root = (workspaces as Record<string, unknown>).default;
+  const expected = join(input.stateDir, "plugins", "factory", "stores", "default");
+  if (typeof root !== "string" || resolve(root) !== resolve(expected) || !existsSync(root)) return;
+  const executable = typeof factory?.executable === "string" && factory.executable.trim()
+    ? factory.executable.trim()
+    : "bd";
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(executable, ["-C", root, "dolt", "stop"], {
+      cwd: root,
+      env: input.environment,
+      stdio: ["ignore", "ignore", "pipe"],
+      windowsHide: true,
+    });
+    let stderr = "";
+    child.stderr?.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("Bootstrap Dolt cleanup timed out"));
+    }, 15_000);
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0 || stderr.includes("dolt server is not running")) resolve();
+      else reject(new Error(`Bootstrap Dolt cleanup exited ${code}: ${stderr}`));
+    });
+  });
 }
 
 function isolatedEnvironment(
