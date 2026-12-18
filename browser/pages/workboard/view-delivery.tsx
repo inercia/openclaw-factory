@@ -282,6 +282,55 @@ function PullRequestOverview(input: {
   );
 }
 
+function NativeAutomationOwnership(input: { readonly delivery: ViewerDeliveryStatus }) {
+  const automations = () => input.delivery.nativeAutomations;
+  const correctionOwner = () => automations()?.autoFix.owner === "openclaw"
+    ? "OpenClaw auto-fix"
+    : "Factory";
+  const mergeOwner = () => automations()?.autoMerge.owner === "openclaw"
+    ? "OpenClaw auto-merge (Factory-gated)"
+    : "Factory policy";
+  const archiveOwner = () => automations()?.autoArchive.owner === "openclaw"
+    ? "OpenClaw auto-archive (Factory-gated)"
+    : "Factory";
+  const unknown = () => Object.values(automations() ?? {}).some((value) =>
+    typeof value === "object" && value !== null && "state" in value && value.state === "unknown"
+  );
+  const delegated = () => input.delivery.reconcilerDecision?.code === "delegated_to_native_auto_fix";
+  if (!automations()) return null;
+  return (
+    <div class="factory-delivery-card__native-automations" aria-label="Native PR automation ownership">
+      <strong>Native PR automation ownership</strong>
+      <dl>
+        <div><dt>Corrections</dt><dd>{correctionOwner()}</dd></div>
+        <div><dt>Merge</dt><dd>{mergeOwner()}</dd></div>
+        <div><dt>Archive</dt><dd>{archiveOwner()}</dd></div>
+      </dl>
+      <Show when={unknown()}>
+        <span class="factory-delivery-card__native-warning" role="status">
+          Cannot verify native automations; Factory corrections paused.
+        </span>
+      </Show>
+      <Show when={delegated()}>
+        <span class="factory-delivery-card__native-wait" role="status">
+          {automations()?.autoFix.state === "enabled"
+            ? "OpenClaw auto-fix owns CI and review-comment corrections; Factory is waiting."
+            : "Factory corrections are paused until native auto-fix ownership can be verified."}
+        </span>
+      </Show>
+      <Show when={automations()?.lastBlockReasons?.autoMerge}>
+        {(reason) => <span class="factory-delivery-card__native-block">Last merge block: {reason()}</span>}
+      </Show>
+      <Show when={automations()?.lastBlockReasons?.autoArchive}>
+        {(reason) => <span class="factory-delivery-card__native-block">Last archive block: {reason()}</span>}
+      </Show>
+      <span class="factory-delivery-card__native-hint">
+        For the primary session, manage native automations in Details → Pull requests → CI monitoring.
+      </span>
+    </div>
+  );
+}
+
 export function DeliveryEvidencePanel(input: { factory: FactoryProps; card: FactoryCard }) {
   const state = factoryViewState(() => input.factory);
   const policy = () => state().deliveryPolicy;
@@ -737,6 +786,7 @@ export function DeliveryEvidencePanel(input: { factory: FactoryProps; card: Fact
                 pullRequestMerge={policy()?.policy?.pullRequest?.merge ?? "manual"}
                 pullRequestMethod={policy()?.policy?.pullRequest?.method ?? "merge"}
               />
+              <NativeAutomationOwnership delivery={current()} />
               <div class="factory-delivery-card__records">
                 <RecordState
                   label={t("factory.deliveryCheck")}

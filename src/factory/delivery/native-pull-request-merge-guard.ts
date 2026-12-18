@@ -2,6 +2,7 @@ import { parsePullRequestUrl } from "./native-pr-automations.ts";
 import type { DeliveryPolicyState } from "./delivery-policy.ts";
 import type { DeliveryReadiness } from "./delivery-record-state.ts";
 import { ticketLinkOfRow } from "../../shared/session-link.ts";
+import type { NativePrAutomationBlockReason } from "./native-pr-automation-status.ts";
 
 export interface FactoryMergeHookEvent {
   readonly toolName: string;
@@ -40,6 +41,7 @@ export interface FactoryNativeMergeGuardDependencies {
     workspaceId: string,
     ticketId: string,
   ) => Promise<FactoryMergeFacts | undefined>;
+  readonly recordBlockReason?: (input: NativePrAutomationBlockReason) => void;
 }
 
 export interface FactoryMergeHookResult {
@@ -181,16 +183,27 @@ export async function guardFactoryNativePullRequestMerge(
   }
 
   let facts: FactoryMergeFacts | undefined;
+  const record = (result: FactoryMergeHookResult | undefined) => {
+    if (result?.block && target) {
+      deps.recordBlockReason?.({
+        workspaceId: target.workspaceId,
+        ticketId: target.ticketId,
+        concern: "autoMerge",
+        reason: result.blockReason,
+      });
+    }
+    return result;
+  };
   try {
     facts = await deps.readFacts(target.workspaceId, target.ticketId);
   } catch {
-    return verificationFailure();
+    return record(verificationFailure());
   }
-  if (!facts) return explicitUrl ? verificationFailure() : undefined;
+  if (!facts) return record(explicitUrl ? verificationFailure() : undefined);
   if (explicitUrl && canonicalPullRequestUrl(facts.publication.pullRequestUrl) !== explicitUrl) {
-    return verificationFailure();
+    return record(verificationFailure());
   }
-  return evaluateFactoryMergeGate(event.params.expectedHeadCommit, facts);
+  return record(evaluateFactoryMergeGate(event.params.expectedHeadCommit, facts));
 }
 
 export function registerFactoryNativePullRequestMergeGuard(input: {

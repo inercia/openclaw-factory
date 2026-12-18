@@ -332,6 +332,30 @@
   font-size: .85em;
 }
 .factory-delivery-card__failed-checks { color: var(--danger); overflow-wrap: anywhere; }
+.factory-delivery-card__native-automations {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--border-muted);
+  border-radius: 8px;
+}
+.factory-delivery-card__native-automations dl { display: grid; gap: 5px; margin: 0; }
+.factory-delivery-card__native-automations dl div {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr);
+  gap: 12px;
+}
+.factory-delivery-card__native-automations dt { font-weight: 600; }
+.factory-delivery-card__native-automations dd { margin: 0; overflow-wrap: anywhere; }
+.factory-delivery-card__native-warning { color: var(--warn); }
+.factory-delivery-card__native-wait,
+.factory-delivery-card__native-block,
+.factory-delivery-card__native-hint {
+  color: var(--text-muted);
+  font-size: .85em;
+  overflow-wrap: anywhere;
+}
+.factory-delivery-card__native-block { color: var(--danger); }
 .factory-delivery-card__record {
   padding: 10px;
   border: 1px solid var(--border-muted);

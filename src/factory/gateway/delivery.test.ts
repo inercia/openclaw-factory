@@ -18,6 +18,7 @@ import { deliveryEvidenceRevision } from "../delivery/delivery-transitions.ts";
 import { DeliveryIntegrationCoordinator } from "../delivery/delivery-integration.ts";
 import { GitDeliveryEvidenceHost } from "../delivery/delivery-evidence-writer.ts";
 import { GitDeliveryIntegrationHost, normalizeRepositoryIdentity } from "../delivery/delivery-integration-host.ts";
+import { nativeAutomationView } from "./native-pr-automation-view.ts";
 import { createFactorySchedulerService } from "../scheduler/scheduler-service.ts";
 import {
   deliveryPolicyConfigEntries,
@@ -27,6 +28,15 @@ import {
 import { createCachedFactoryRepository } from "../store/repository.ts";
 import { repositoryFor } from "../test-support/repository.ts";
 import { DETAIL, scratch, call, dependencies, resolution, setup } from "./fixtures.test-support.ts";
+
+it.each([
+  ["absent", "factory"],
+  ["disabled", "factory"],
+  ["enabled", "openclaw"],
+  ["unknown", "openclaw"],
+] as const)("projects native automation state %s with its owner", (state, owner) => {
+  expect(nativeAutomationView(state)).toEqual({ state, owner });
+});
 
 it("coalesces the store-wide policy read across concurrent delivery status requests", async () => {
   const { registered } = setup();

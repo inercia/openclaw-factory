@@ -241,6 +241,36 @@ describe("delivery status presentation", () => {
     expect(pullRequest?.textContent).toContain("Next poll:");
   });
 
+  it("renders native automation owners, wait text, block reasons and the Control UI hint", async () => {
+    const { panel } = await renderPanel({
+      nativeAutomations: {
+        autoFix: { state: "enabled", owner: "openclaw" },
+        autoMerge: { state: "disabled", owner: "factory" },
+        autoArchive: { state: "unknown", owner: "openclaw" },
+        lastBlockReasons: {
+          autoMerge: "Factory merge deferred: review missing.",
+          autoArchive: "Factory retained-session archive blocked: ticket is still open.",
+        },
+      },
+      reconcilerDecision: {
+        action: "wait",
+        code: "delegated_to_native_auto_fix",
+        reason: "OpenClaw auto-fix owns corrections",
+      },
+    });
+
+    const ownership = panel.querySelector('[aria-label="Native PR automation ownership"]');
+    expect(ownership?.textContent).toContain("CorrectionsOpenClaw auto-fix");
+    expect(ownership?.textContent).toContain("MergeFactory policy");
+    expect(ownership?.textContent).toContain("ArchiveOpenClaw auto-archive (Factory-gated)");
+    expect(ownership?.textContent).toContain("Cannot verify native automations; Factory corrections paused");
+    expect(ownership?.textContent).toContain("OpenClaw auto-fix owns CI and review-comment corrections; Factory is waiting");
+    expect(ownership?.textContent).toContain("Last merge block: Factory merge deferred: review missing");
+    expect(ownership?.textContent).toContain("Last archive block: Factory retained-session archive blocked");
+    expect(ownership?.textContent).toContain("Details → Pull requests → CI monitoring");
+    expect(ownership?.querySelector("button, select, input")).toBeNull();
+  });
+
   it("warns when GitHub auto-merge uses a different method without blocking", async () => {
     const { panel } = await renderPanel({
       publication: {

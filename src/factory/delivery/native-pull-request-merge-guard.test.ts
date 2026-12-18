@@ -168,11 +168,18 @@ describe("Factory native pull-request merge guard", () => {
   });
 
   it("fails safe when fresh target facts cannot be read", async () => {
+    const recordBlockReason = vi.fn();
     const result = await guardFactoryNativePullRequestMerge(mergeEvent, {}, {
       readBindings: async () => [{ workspaceId: "main", ticketId: "ob-1", pullRequestUrl }],
       readFacts: async () => { throw new Error("git unavailable"); },
+      recordBlockReason,
     });
     expect(result?.blockReason).toContain("Factory could not verify merge gates");
+    expect(recordBlockReason).toHaveBeenCalledWith(expect.objectContaining({
+      workspaceId: "main",
+      ticketId: "ob-1",
+      concern: "autoMerge",
+    }));
   });
 
   it("fails safe when a fresh binding disappears after inventory matched", async () => {

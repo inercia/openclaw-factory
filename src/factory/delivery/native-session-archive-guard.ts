@@ -3,6 +3,7 @@ import {
   decideSessionArchive,
   type ArchiveSessionFacts,
 } from "../../shared/session-archive-guard.ts";
+import type { NativePrAutomationBlockReason } from "./native-pr-automation-status.ts";
 
 export interface FactoryArchiveHookEvent {
   readonly toolName: string;
@@ -41,6 +42,7 @@ export interface FactoryArchiveGuardDependencies {
   ) => Promise<FactoryArchiveTicketRead>;
   readonly readIdleMs: (workspaceId: string) => number | Promise<number>;
   readonly now?: () => number;
+  readonly recordBlockReason?: (input: NativePrAutomationBlockReason) => void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -131,10 +133,26 @@ export async function guardFactoryNativeSessionArchive(
   if (!matches.size) return undefined;
 
   const reasons: string[] = [];
+  const record = (input: {
+    readonly workspaceId: string;
+    readonly ticketId: string;
+    readonly reason: string;
+  }) => {
+    reasons.push(input.reason);
+    deps.recordBlockReason?.({ ...input, concern: "autoArchive" });
+  };
   const now = deps.now?.() ?? Date.now();
   for (const [sessionKey, candidates] of matches) {
     if (candidates.length !== 1 || candidates[0]?.linkAmbiguous === true) {
       const tickets = [...new Set(candidates.map((candidate) => candidate.link.ticketId))].join(", ");
+      for (const candidate of candidates) {
+        deps.recordBlockReason?.({
+          workspaceId: candidate.link.workspaceId,
+          ticketId: candidate.link.ticketId,
+          concern: "autoArchive",
+          reason: `${sessionKey}: Factory ticket link is ambiguous${tickets ? ` (${tickets})` : ""}`,
+        });
+      }
       reasons.push(`${sessionKey}: Factory ticket link is ambiguous${tickets ? ` (${tickets})` : ""}`);
       continue;
     }
@@ -147,20 +165,30 @@ export async function guardFactoryNativeSessionArchive(
       ticket = await deps.readTicket(workspaceId, ticketId);
     } catch (error) {
       const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
-      reasons.push(`${sessionKey}: ticket ${ticketId} could not be read${detail}`);
+      record({
+        workspaceId,
+        ticketId,
+        reason: `${sessionKey}: ticket ${ticketId} could not be read${detail}`,
+      });
       continue;
     }
     if (ticket.status === "found" && ticket.ticketStatus !== "closed") {
-      reasons.push(
-        `${sessionKey}: ticket ${ticketId} is still ${ticket.ticketStatus}; Factory retains the session until closure`,
-      );
+      record({
+        workspaceId,
+        ticketId,
+        reason: `${sessionKey}: ticket ${ticketId} is still ${ticket.ticketStatus}; Factory retains the session until closure`,
+      });
       continue;
     }
     try {
       idleMs = await deps.readIdleMs(workspaceId);
     } catch (error) {
       const detail = error instanceof Error && error.message ? `: ${error.message}` : "";
-      reasons.push(`${sessionKey}: ticket ${ticketId} archive policy could not be read${detail}`);
+      record({
+        workspaceId,
+        ticketId,
+        reason: `${sessionKey}: ticket ${ticketId} archive policy could not be read${detail}`,
+      });
       continue;
     }
     const decision = decideSessionArchive({
@@ -170,7 +198,7 @@ export async function guardFactoryNativeSessionArchive(
       enabled: true,
     });
     if (decision.action === "skip") {
-      reasons.push(`${sessionKey}: ticket ${ticketId} ${decision.reason}`);
+      record({ workspaceId, ticketId, reason: `${sessionKey}: ticket ${ticketId} ${decision.reason}` });
     }
   }
 

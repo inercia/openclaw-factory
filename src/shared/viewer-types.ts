@@ -104,6 +104,24 @@ export interface ViewerDeliveryStatus {
     readonly workspacePath: string;
     readonly boundAt: string;
   };
+  readonly nativeAutomations?: {
+    readonly autoFix: {
+      readonly state: "absent" | "enabled" | "disabled" | "unknown";
+      readonly owner: "openclaw" | "factory";
+    };
+    readonly autoMerge: {
+      readonly state: "absent" | "enabled" | "disabled" | "unknown";
+      readonly owner: "openclaw" | "factory";
+    };
+    readonly autoArchive: {
+      readonly state: "absent" | "enabled" | "disabled" | "unknown";
+      readonly owner: "openclaw" | "factory";
+    };
+    readonly lastBlockReasons?: {
+      readonly autoMerge?: string;
+      readonly autoArchive?: string;
+    };
+  };
   readonly pullRequestObservation?: ViewerPullRequestObservationResult;
   readonly handledReviewIds?: readonly string[];
   readonly handledThreadIds?: readonly string[];

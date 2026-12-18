@@ -26,7 +26,11 @@ import type { PromptBoardContext, PromptPluginContext } from "../../shared/promp
 import type { ReconcilerConfirmations } from "./reconciler-confirmations.ts";
 import type { SchedulerReconcilerReceipt, SchedulerReconcilerPlan } from "./scheduler-reconciler.ts";
 import type { ObservePullRequestResult } from "../delivery/pull-request-observation.ts";
-import type { NativeAutoFixState, NativeAutoMergeState } from "../delivery/delivery-reconciler.ts";
+import type {
+  NativeAutoArchiveState,
+  NativeAutoFixState,
+  NativeAutoMergeState,
+} from "../delivery/delivery-reconciler.ts";
 import type { DeliveryCommandRunner } from "../delivery/delivery-integration-host.ts";
 import type { RepositoryAutoMergePrerequisites } from "../delivery/repository-auto-merge.ts";
 import type { PrObservationEntry } from "./pr-observation-store.ts";
@@ -170,6 +174,7 @@ export interface SchedulerDeliveryStatus {
   readonly publicationHeadCovered?: boolean;
   readonly nativeAutoFix?: NativeAutoFixState;
   readonly nativeAutoMerge?: NativeAutoMergeState;
+  readonly nativeAutoArchive?: NativeAutoArchiveState;
   readonly lastObservedAt?: string;
   readonly nextPollAt?: string;
 }
@@ -222,6 +227,13 @@ export interface FactorySchedulerDeps {
       readonly ticketId: string;
       readonly pullRequestUrl: string;
       readonly nativeAutoMerge: NativeAutoMergeState;
+      readonly now?: Date | string | number;
+    }): Promise<PrObservationEntry>;
+    recordNativeAutoArchive?(input: {
+      readonly workspaceId: string;
+      readonly ticketId: string;
+      readonly pullRequestUrl: string;
+      readonly nativeAutoArchive: NativeAutoArchiveState;
       readonly now?: Date | string | number;
     }): Promise<PrObservationEntry>;
     recordFailure(input: {

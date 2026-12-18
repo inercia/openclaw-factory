@@ -8,6 +8,7 @@ import type { FactorySnapshotService } from "../store/snapshots.ts";
 import type { WorkspaceRegistry } from "../store/workspaces.ts";
 import type { FactoryPluginHost } from "./host.ts";
 import type { FactoryIssueDto } from "../../shared/contracts.ts";
+import { recordNativePrAutomationBlockReason } from "../delivery/native-pr-automation-status.ts";
 
 function cardsOf(view: Awaited<ReturnType<FactorySnapshotService["refresh"]>>): readonly FactoryIssueDto[] {
   return [
@@ -80,6 +81,7 @@ export function composeFactoryNativePullRequestMergeGuard(input: {
           readiness: fresh.readiness,
         };
       },
+      recordBlockReason: recordNativePrAutomationBlockReason,
     },
   });
 }
