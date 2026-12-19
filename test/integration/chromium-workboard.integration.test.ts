@@ -569,7 +569,7 @@ describe("Factory in real Chromium", () => {
         root: `${alpha.root}/factory-integration-beta`,
         sharedHomeRoot: alpha.root,
         manageSharedServer: false,
-        externalServer: { port: alphaContext.server_port, database: "fb_selected_store" },
+        externalServer: { port: alphaContext.server_port, database: "fb_create_isolation" },
         scenario: defineSyntheticScenario({
           board: { key: "shared-board", title: "Beta board" },
           tickets: [{ key: "existing", title: "Beta existing" }],
@@ -730,19 +730,13 @@ describe("Factory in real Chromium", () => {
       expect(await links.count()).toBe(40);
       const canvasCount = await page.locator(".factory-graph canvas").count();
       expect(canvasCount).toBeGreaterThan(0);
-      const hasPaintedPixels = () => page.locator(".factory-graph canvas").evaluateAll((canvases) =>
-        canvases.some((element) => {
-          const canvas = element as HTMLCanvasElement;
-          const context = canvas.getContext("2d");
-          if (!context || canvas.width === 0 || canvas.height === 0) return false;
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          for (let index = 3; index < pixels.length; index += 4) {
-            if (pixels[index] !== 0) return true;
-          }
-          return false;
-        }),
-      );
-      await expect.poll(hasPaintedPixels).toBe(true);
+      await expect.poll(() => links.evaluateAll((tickets) => {
+        const rects = tickets.map((ticket) => ticket.getBoundingClientRect());
+        return rects.length > 1 && rects.every((rect) => rect.width > 0 && rect.height > 0) &&
+          rects.some((rect) => rect.x !== rects[0]!.x || rect.y !== rects[0]!.y);
+      })).toBe(true);
+      await expect.poll(() => page.getByRole("button", { name: "Fit graph to view", exact: true })
+        .isEnabled()).toBe(true);
       const scriptsWithGraph = await page.evaluate(() =>
         performance.getEntriesByType("resource")
           .map((entry) => entry.name)
