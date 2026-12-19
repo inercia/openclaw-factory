@@ -251,6 +251,7 @@ function mountReusedPage(
     };
     storeBootstrap?: {
       create(): Promise<import("../../../src/shared/store-bootstrap.ts").FactoryStoreBootstrapResult>;
+      recovery?: import("../../lib/workboard/bootstrap-recovery.ts").BootstrapRecoveryOptions;
     };
     /** Working directory the ticket declares in its metadata. */
     workdir?: string;
@@ -343,6 +344,7 @@ function mountReusedPage(
   const reads: string[] = [];
   let workspaceListHold: Promise<void> | undefined;
   let releaseWorkspaceList: (() => void) | undefined;
+  let unavailableWorkspaceReads = 0;
   // The departure archive guard re-reads the linked session (ob-3i5.95); this
   // map lets the fixture answer and reflect an archive like the Gateway does.
   const sessionRows = new Map<string, Record<string, unknown>>();
@@ -439,6 +441,12 @@ function mountReusedPage(
   host.request = vi.fn(async (method: string, params?: unknown) => {
     calls.push(method);
     if (method === "factory.viewer.workspaces.list") {
+      if (unavailableWorkspaceReads > 0) {
+        unavailableWorkspaceReads -= 1;
+        throw Object.assign(new Error("The plugin instance is unavailable while reloading"), {
+          code: "UNAVAILABLE",
+        });
+      }
       const held = workspaceListHold;
       workspaceListHold = undefined;
       if (held) await held;
@@ -690,8 +698,9 @@ function mountReusedPage(
     setSchedulerState(patch: Record<string, unknown>) {
       schedulerState = { ...schedulerState, ...patch };
     },
-    configureWorkspace() {
+    configureWorkspace(unavailableReads = 0) {
       options.noWorkspace = false;
+      unavailableWorkspaceReads = unavailableReads;
     },
     removeWorkspace() {
       options.noWorkspace = true;
@@ -816,6 +825,38 @@ describe("reused Workboard page over the factory transport", () => {
     mounted.configureWorkspace();
     await settle(() => expect(mounted.factory.state.loaded).toBe(true));
     expect(create).toHaveBeenCalledOnce();
+    expect(mounted.container.textContent).toContain("Ready ticket");
+  });
+
+  it("keeps a committed bootstrap recovering through delayed plugin reads", async () => {
+    const create = vi.fn(async () => ({
+      ok: true as const,
+      state: "adopted" as const,
+      workspaceId: "default",
+      boardReadable: true as const,
+    }));
+    const mounted = mountReusedPage(
+      { enabled: false },
+      {
+        noWorkspace: true,
+        storeBootstrap: {
+          create,
+          recovery: { timeoutMs: 100, initialDelayMs: 1, maxDelayMs: 1 },
+        },
+      },
+    );
+
+    await settle(() => expect(mounted.container.querySelector(".factory-preflight__bootstrap"))
+      .not.toBeNull());
+    (mounted.container.querySelector(".factory-preflight__bootstrap") as HTMLButtonElement).click();
+    await settle(() => expect(mounted.container.querySelector(".factory-preflight--checking")
+      ?.textContent).toContain("The default store was created"));
+    mounted.configureWorkspace(5);
+
+    await vi.advanceTimersByTimeAsync(10);
+    await settle(() => expect(mounted.factory.state.loaded).toBe(true));
+    expect(create).toHaveBeenCalledOnce();
+    expect(mounted.container.querySelector(".factory-preflight--failed")).toBeNull();
     expect(mounted.container.textContent).toContain("Ready ticket");
   });
 

@@ -398,8 +398,11 @@ export function FactoryView(
             </p>
             <Show when={state().startupPreflightStatus === "checking"}>
               <div class="factory-preflight factory-preflight--checking" role="status" aria-live="polite">
-                <strong>Checking Factory prerequisites…</strong>
-                <span>Verifying bd, Dolt and the configured store.</span>
+                <strong>{state().startupPreflightError
+                  ? "Completing Factory setup…"
+                  : "Checking Factory prerequisites…"}</strong>
+                <span>{state().startupPreflightError
+                  ?? "Verifying bd, Dolt and the configured store."}</span>
               </div>
             </Show>
             <Show when={state().startupPreflightStatus === "failed"}>
