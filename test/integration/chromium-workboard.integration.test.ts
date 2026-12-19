@@ -558,6 +558,10 @@ describe("Factory in real Chromium", () => {
         tickets: [{ key: "existing", title: "Alpha existing" }],
       }),
     });
+    const alphaContext = JSON.parse(await alpha.runBd(["context", "--json"])) as {
+      server_port?: number;
+    };
+    if (!alphaContext.server_port) throw new Error("Alpha fixture did not expose its Dolt server port");
     let beta: Awaited<ReturnType<typeof createSyntheticBeadsFixture>>;
     try {
       beta = await createSyntheticBeadsFixture({
@@ -565,6 +569,7 @@ describe("Factory in real Chromium", () => {
         root: `${alpha.root}/factory-integration-beta`,
         sharedHomeRoot: alpha.root,
         manageSharedServer: false,
+        externalServer: { port: alphaContext.server_port, database: "fb_create_isolation" },
         scenario: defineSyntheticScenario({
           board: { key: "shared-board", title: "Beta board" },
           tickets: [{ key: "existing", title: "Beta existing" }],
@@ -712,7 +717,11 @@ describe("Factory in real Chromium", () => {
       );
 
       const startedAt = Date.now();
-      await page.getByRole("button", { name: "Show graph view", exact: true }).click();
+      const selectView = async (name: "Graph" | "Kanban") => {
+        await page.getByRole("button", { name: "View", exact: true }).click();
+        await page.getByRole("menuitemradio", { name, exact: true }).click();
+      };
+      await selectView("Graph");
       await page.getByRole("region", { name: "Ticket relationship graph", exact: true }).waitFor();
       await page.locator(".factory-graph canvas").first().waitFor();
       expect(Date.now() - startedAt).toBeLessThan(10_000);
@@ -721,19 +730,13 @@ describe("Factory in real Chromium", () => {
       expect(await links.count()).toBe(40);
       const canvasCount = await page.locator(".factory-graph canvas").count();
       expect(canvasCount).toBeGreaterThan(0);
-      const hasPaintedPixels = await page.locator(".factory-graph canvas").evaluateAll((canvases) =>
-        canvases.some((element) => {
-          const canvas = element as HTMLCanvasElement;
-          const context = canvas.getContext("2d");
-          if (!context || canvas.width === 0 || canvas.height === 0) return false;
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          for (let index = 3; index < pixels.length; index += 4) {
-            if (pixels[index] !== 0) return true;
-          }
-          return false;
-        }),
-      );
-      expect(hasPaintedPixels).toBe(true);
+      await expect.poll(() => links.evaluateAll((tickets) => {
+        const rects = tickets.map((ticket) => ticket.getBoundingClientRect());
+        return rects.length > 1 && rects.every((rect) => rect.width > 0 && rect.height > 0) &&
+          rects.some((rect) => rect.x !== rects[0]!.x || rect.y !== rects[0]!.y);
+      })).toBe(true);
+      await expect.poll(() => page.getByRole("button", { name: "Fit graph to view", exact: true })
+        .isEnabled()).toBe(true);
       const scriptsWithGraph = await page.evaluate(() =>
         performance.getEntriesByType("resource")
           .map((entry) => entry.name)
@@ -757,9 +760,9 @@ describe("Factory in real Chromium", () => {
       await page.getByRole("button", { name: "Horizontal layout", exact: true }).click();
       await page.getByRole("button", { name: "Fit graph to view", exact: true }).click();
       for (let cycle = 0; cycle < 3; cycle += 1) {
-        await page.getByRole("button", { name: "Show board view", exact: true }).click();
+        await selectView("Kanban");
         expect(await page.locator(".factory-graph canvas").count()).toBe(0);
-        await page.getByRole("button", { name: "Show graph view", exact: true }).click();
+        await selectView("Graph");
         await page.locator(".factory-graph canvas").first().waitFor();
         expect(await page.locator(".factory-graph canvas").count()).toBe(canvasCount);
       }

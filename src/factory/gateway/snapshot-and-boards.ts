@@ -367,6 +367,7 @@ export function publicRow(issue: SnapshotView["unfiled"][number]) {
     ...(issue.manualOnly === true ? { manualOnly: true } : {}),
     ...(issue.schedulerToken ? { schedulerToken: issue.schedulerToken } : {}),
     ...(issue.delivery ? { delivery: issue.delivery } : {}),
+    ...(issue.dependencies?.length ? { dependencies: issue.dependencies.map((edge) => ({ ...edge })) } : {}),
     dependencyCount: issue.dependencyCount,
     dependentCount: issue.dependentCount,
     commentCount: issue.commentCount,
