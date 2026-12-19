@@ -79,6 +79,17 @@ it("returns snapshot metadata and rows without store internals", async () => {
   expect(payload.health).toBe("ok");
   expect(typeof payload.capturedAt).toBe("string");
   expect(payload.boards[0]!.columns.find((column) => column.status === "open")!.issues).toHaveLength(2);
+  expect(payload.boards[0]!.columns.flatMap((column) => column.issues)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: "fx-b1.2",
+        dependencies: [
+          { issueId: "fx-b1.2", dependsOnId: "fx-b1.1", type: "blocks" },
+          { issueId: "fx-b1.2", dependsOnId: "fx-b1", type: "parent-child" },
+        ],
+      }),
+    ]),
+  );
 
   const serialized = JSON.stringify(payload);
   expect(serialized).not.toContain(scratch);
