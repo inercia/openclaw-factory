@@ -83,6 +83,10 @@ import {
 import { reconcileSelectionScope } from "./view-selection.tsx";
 import { FactoryView } from "./view.tsx";
 import {
+  recoverBootstrapValue,
+  type BootstrapRecoveryOptions,
+} from "../../lib/workboard/bootstrap-recovery.ts";
+import {
   promptActionsFor,
   reconcileCardOverlays,
 } from "./workboard-page-state.ts";
@@ -107,6 +111,7 @@ export function createFactoryPage(
     };
     storeBootstrap?: {
       create(): Promise<import("../../../src/shared/store-bootstrap.ts").FactoryStoreBootstrapResult>;
+      recovery?: BootstrapRecoveryOptions;
     };
     refreshCapabilities?: () => Promise<{
       enabled: boolean;
@@ -226,6 +231,7 @@ export function createFactoryPage(
     let storesLoad: Promise<void> | null = null;
     let storesAttempted = false;
     let storeError: string | null = null;
+    let bootstrapCommitted = false;
     let startupPreflightLoad: Promise<boolean> | null = null;
     let advertisedCanWrite = options?.canWrite ?? host.connection.canWrite;
     let advertisedCanCreate = options?.canCreate;
@@ -325,6 +331,14 @@ export function createFactoryPage(
 
     const showMissingWorkspaceSetup = () => {
       state.workspaceId = undefined;
+      if (bootstrapCommitted) {
+        state.startupPreflightStatus = "checking";
+        state.startupPreflightError =
+          "The default store was created. Waiting for Factory to finish reloading…";
+        state.startupPreflightHelpUrl = undefined;
+        storeError = null;
+        return;
+      }
       state.startupPreflightStatus = "failed";
       state.startupPreflightError =
         options?.storeBootstrap
@@ -360,41 +374,45 @@ export function createFactoryPage(
         return;
       }
 
-      // Config writes reload the plugin asynchronously. Re-read the bounded
-      // workspace list instead of assuming the mutation response is a live
-      // registry replacement.
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        try {
-          const list = await options.stores?.list(true);
-          if (list?.length) {
-            resetFactoryStoreState(factory);
-            reconcileStoreList(list);
-            storesAttempted = true;
-            storesReady = true;
-            storesLoading = false;
-            state.startupPreflightStatus = "idle";
-            publishPresentation();
-            if (await initializeStartupPreflight(true)) {
-              void refreshMetadata();
-              sessionResolver.refresh();
-              await refreshFactory({
-                host: factory,
-                client: connected ? client : null,
-                source: "manual",
-                refreshDiagnostics: host.connection.canWrite,
-              });
-            }
-            return;
-          }
-        } catch {
-          // The old plugin binding may be retiring; the next bounded read uses
-          // the successor binding.
+      bootstrapCommitted = true;
+      state.startupPreflightStatus = "checking";
+      state.startupPreflightError =
+        "The default store was created. Waiting for Factory to finish reloading…";
+      publishPresentation();
+
+      // The config write reloads the plugin asynchronously. Keep the accepted
+      // bootstrap as durable progress while the replacement binding becomes
+      // readable, with a bounded exponential backoff.
+      const recovered = await recoverBootstrapValue(async () => {
+        const list = await options.stores?.list(true);
+        return list?.length ? list : undefined;
+      }, options.storeBootstrap.recovery);
+      if (disposed) return;
+      if (recovered.ok) {
+        bootstrapCommitted = false;
+        resetFactoryStoreState(factory);
+        reconcileStoreList(recovered.value);
+        storesAttempted = true;
+        storesReady = true;
+        storesLoading = false;
+        state.startupPreflightStatus = "idle";
+        state.startupPreflightError = undefined;
+        publishPresentation();
+        if (await initializeStartupPreflight(true)) {
+          void refreshMetadata();
+          sessionResolver.refresh();
+          await refreshFactory({
+            host: factory,
+            client: connected ? client : null,
+            source: "manual",
+            refreshDiagnostics: host.connection.canWrite,
+          });
         }
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        return;
       }
       state.startupPreflightStatus = "failed";
       state.startupPreflightError =
-        "The default store was created, but Factory is still reloading. Refresh to continue.";
+        "The default store was created and saved, but its replacement plugin binding did not become readable in time. Retry the setup action to resume recovery; it will preserve the existing store.";
       publishPresentation();
     };
 

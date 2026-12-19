@@ -38,7 +38,10 @@ Bootstrap never accepts a caller-supplied executable, root, database name or
 `--global`/`--database`/`--db` flags. Existing configured workspaces are read and
 verified, never replaced or reinitialized. A plugin reload adopts the persisted
 workspace; the bootstrap receipt alone is not proof that the new binding is
-active.
+active. After an accepted receipt, the Control UI keeps setup recovery visible
+and uses bounded exponential read-back attempts for the replacement binding;
+an old retiring binding or delayed registration does not turn a committed
+store into a second no-workspace setup.
 
 ```json
 {

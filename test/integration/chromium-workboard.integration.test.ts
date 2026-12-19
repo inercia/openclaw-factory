@@ -214,6 +214,7 @@ describe("Factory in real Chromium", () => {
     let failure: unknown;
     try {
       gateway = await startOpenClawFactoryBootstrap({
+        reloadMode: "hybrid",
         modelsConfig: provider.config.models,
         agentsConfig: provider.config.agents,
       });
@@ -252,29 +253,30 @@ describe("Factory in real Chromium", () => {
         path.join(gateway.stateDir, "plugins", "factory", "stores", "default"),
       );
 
-      await observer.close();
-      observer = undefined;
-      await gateway.restart();
-      const configured = await gateway.call("factory.viewer.workspaces.list", {}) as {
-        workspaces: Array<{ id: string; availability: string }>;
-      };
-      expect(configured.workspaces).toEqual([
+      let configured: { workspaces: Array<{ id: string; availability: string }> } | undefined;
+      await expect.poll(async () => {
+        try {
+          configured = await gateway!.call("factory.viewer.workspaces.list", {}) as typeof configured;
+          return configured?.workspaces[0]?.availability;
+        } catch {
+          return undefined;
+        }
+      }, { timeout: 45_000 }).toBe("available");
+      expect(configured!.workspaces).toEqual([
         expect.objectContaining({ id: "default", availability: "available" }),
       ]);
-      const snapshot = await gateway.call("factory.viewer.snapshot.read", {
-        workspaceId: "default",
-      }) as { workspaceId: string; health: string; boards: unknown[] };
-      expect(snapshot).toMatchObject({ workspaceId: "default", health: "ok", boards: [] });
-
-      observer = await startChromiumObserver({
-        gateway,
-        artifactName: "factory-chromium-first-use-bootstrap-ready",
-        waitForCard: false,
+      await observer.page.getByText("This store has no boards yet", { exact: true }).waitFor({
+        timeout: 45_000,
       });
       await expect.poll(() => observer!.page.getByRole("button", {
         name: "Create default store",
         exact: true,
       }).count()).toBe(0);
+      const snapshot = await gateway.call("factory.viewer.snapshot.read", {
+        workspaceId: "default",
+      }) as { workspaceId: string; health: string; boards: unknown[] };
+      expect(snapshot).toMatchObject({ workspaceId: "default", health: "ok", boards: [] });
+
       observer.assertNoPageErrors();
     } catch (error) {
       failure = error;
