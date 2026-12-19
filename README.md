@@ -93,13 +93,14 @@ See [Architecture](docs/architecture.md) for the shipped boundaries and [Store a
 
 - OpenClaw `2026.12.1` or a compatible later version
 - `bd` 1.3.4 on the Gateway host
-- Dolt 2.6.0 or newer
-- An existing direct `<root>/.beads` store using the supported Dolt server layout
-- `operator.read`; `operator.write` only when mutation features are enabled
+- Dolt 2.6.0 or newer on the Gateway host
+- `operator.read` to view Factory
+- `operator.admin` for first-use store bootstrap; `operator.write` is only for
+  optional ticket mutations after writes are enabled
 
-> [!IMPORTANT]
-> Keep the store and verified backups outside the plugin directory. Before installation, back up the Dolt database and verify that the configured root contains a direct `.beads` directory with server-mode identity. Keep a tested rollback archive and never restore over a live store.
-> Factory rejects redirected stores, unsupported layouts and duplicate store identities.
+The supported fresh-install path does not require an existing store. Factory can
+create its `default` workspace after the plugin is installed. Existing stores
+and custom workspace layouts are optional alternatives described below.
 
 ## Quick start
 
@@ -116,15 +117,64 @@ For development, testing or recovery from a previously verified archive, follow
 [Build and install a local archive](CONTRIBUTING.md#build-and-install-a-local-archive)
 instead. The package is deliberately not published to npm.
 
-### 2. Create or configure a store
+### 2. Create the default store
 
-On a fresh installation with no configured workspace, open Factory and choose
-**Create default store**. This administrator-only action requires the pinned
-`bd` and a supported Dolt binary. It creates the deterministic `default`
-workspace below `<OpenClaw state>/plugins/factory/stores`, or below an explicitly
-configured `store.defaultRoot`, then verifies server-mode identity and a board
-read before persisting the workspace configuration. An existing valid store is
-adopted; retries never reinitialize it.
+On a fresh installation:
+
+1. Open Factory as an administrator with `operator.admin`.
+2. Resolve any visible `bd` or Dolt prerequisite diagnostic. Both tools must be
+   installed at the required versions on the Gateway host.
+3. Choose **Create default store**.
+
+Factory creates, verifies and persists the `default` workspace at
+`<OpenClaw state>/plugins/factory/stores/default`. The action verifies the
+server-mode identity and a board read before saving the workspace configuration.
+If a valid store already exists at that destination, Factory adopts it; retries
+never reinitialize it. If an operator already set `store.defaultRoot`, Factory
+uses `<store.defaultRoot>/default` instead.
+
+The default first-use path is self-contained: do **not** run `bd init` manually,
+edit workspace JSON, configure an HTTP endpoint or apply a reload workaround.
+After the action succeeds, Factory reconnects to the persisted `default`
+workspace automatically.
+
+### 3. Verify
+
+Verify the read path using the default workspace created above:
+
+```bash
+openclaw gateway health --json
+openclaw gateway call factory.viewer.workspaces.list --json
+openclaw gateway call factory.viewer.snapshot.read \
+  --params '{"workspaceId":"default"}' --json
+openclaw skills list --agent <id> --json
+```
+
+If the selected Gateway installation exposes a state directory that can be
+reached from your shell, the direct store identity check is:
+
+```bash
+bd -C '<OpenClaw state>/plugins/factory/stores/default' where --json
+```
+
+Replace `<OpenClaw state>` with that host's actual OpenClaw state directory. If
+`store.defaultRoot` was explicitly configured, use its `default` child instead.
+A healthy installation loads `factory`, exposes `default` and marks each
+snapshot explicitly as healthy or stale. The packaged `factory` skill should
+also be eligible for the selected agent.
+
+Reload or restart is normally required only when your OpenClaw installation
+procedure asks for it after plugin installation or an operator manually edits
+configuration. The default **Create default store** action already handles its
+own plugin configuration reload.
+
+## Existing stores and advanced configuration
+
+The following material is optional for the default path. Use it when adopting an
+existing Beads store, configuring a store fleet or changing the standard
+transport topology.
+
+### Configure an existing workspace manually
 
 To use an existing store instead:
 
@@ -147,6 +197,19 @@ To use an existing store instead:
 }
 ```
 
+The `myproject` identifier above is an example for a custom workspace; the
+fresh-install workspace created by Factory is `default`.
+
+> [!IMPORTANT]
+> These precautions apply to users who already configured or are adopting an
+> existing store. Keep a manually configured store and verified backups outside
+> the installed plugin package directory. The managed `default` store instead
+> remains in OpenClaw state. Before changing an existing store's configuration,
+> back up the Dolt database and verify that the configured root contains a
+> direct `.beads` directory with server-mode identity. Keep a tested rollback
+> archive and never restore over a live store. Factory rejects redirected
+> stores, unsupported layouts and duplicate store identities.
+
 The configured root must own its direct `.beads` directory. A repository checkout is also valid when the checkout itself owns the store; redirects are rejected.
 
 | Layout | Store root | Requirement |
@@ -163,20 +226,9 @@ Factory manages one loopback `bd serve` endpoint per configured workspace. The b
 
 For a dedicated store fleet, `store.defaultRoot` is the parent used to resolve bare workspace identifiers and the parent of the first-use `default` store. Keep `store.discovery` off unless bounded local discovery is explicitly authorized. Every adopted store still needs its own workspace and write/scheduler permission; discovery does not alter `custom.openclaw.store.schemaVersion` or `metadata.openclawFactory.board.icon`.
 
-### 3. Reload and verify
-
-Reload or restart the Gateway using the procedure for your installation, then verify the read path:
-
-```bash
-openclaw gateway health --json
-openclaw gateway call factory.viewer.workspaces.list --json
-openclaw gateway call factory.viewer.snapshot.read \
-  --params '{"workspaceId":"myproject"}' --json
-openclaw skills list --agent <id> --json
-bd -C /srv/beads/myproject where --json
-```
-
-A healthy installation loads `factory`, exposes the configured workspace and marks each snapshot explicitly as healthy or stale. The packaged `factory` skill should also be eligible for the selected agent.
+For custom workspace IDs, substitute the configured ID in the verification
+RPCs. For example, a workspace named `myproject` uses
+`{"workspaceId":"myproject"}` and its configured absolute root for `bd -C`.
 
 ## Opt-in controls
 
@@ -186,9 +238,12 @@ Writes and scheduling are independent and disabled by default. The write RPC met
 writes: {
   enabled: true,
   allowDelete: false,
-  workspaces: ["myproject"],
+  workspaces: ["default"],
 }
 ```
+
+Replace `default` with a custom workspace ID only when that workspace is
+actually configured and permitted.
 
 When enabled, mutations require `operator.write`, an allowlisted `bd` invocation and optimistic status or assignee guards. Delete requires a repeated ticket ID and is not reversible.
 
