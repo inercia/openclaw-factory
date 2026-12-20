@@ -137,7 +137,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-it("resolves the linked ticket from the real accessory host session contract", async () => {
+it("resolves and opens the linked ticket from the real accessory host session contract", async () => {
   const sessionKey = "agent:programador:dashboard:ec0c1c4a-5274-45d5-973a-9749a6955f35";
   const card = createFactoryCard({
     id: "ob-3i5.288.8",
@@ -145,7 +145,7 @@ it("resolves the linked ticket from the real accessory host session contract", a
     metadata: { automation: { boardId: "openclaw-beads" } },
   });
   delete (card as { sessionKey?: string }).sessionKey;
-  const { container, request } = mountAccessory(
+  const { host, container, request } = mountAccessory(
     sessionKey,
     { cards: [card], workspaceId: "openclaw-beads" },
     "programador",
@@ -155,8 +155,19 @@ it("resolves the linked ticket from the real accessory host session contract", a
   expect(request).toHaveBeenCalledWith("factory.viewer.snapshot.read", {
     workspaceId: "openclaw-beads",
   });
-  expect(container.querySelector<HTMLAnchorElement>(".factory-session-chip")?.href)
+  const chip = container.querySelector<HTMLAnchorElement>(".factory-session-chip")!;
+  expect(chip.href)
     .toContain("ticketId%22%3A%22ob-3i5.288.8");
+  chip.click();
+
+  expect(host.navigation.openPage).toHaveBeenCalledWith({
+    id: "factory",
+    path: ["openclaw-beads"],
+    params: {
+      workspaceId: "openclaw-beads",
+      ticketId: "ob-3i5.288.8",
+    },
+  });
 });
 
 it("shows the linked ticket ID and opens its exact board-scoped viewer route", async () => {

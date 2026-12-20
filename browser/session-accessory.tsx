@@ -231,8 +231,8 @@ export function createFactorySessionAccessory(
                 ) {
                   return;
                 }
-                const activeCard = findFactorySessionCard(cards, context.props.sessionKey);
-                if (!activeCard || !isActiveFactoryCard(activeCard)) {
+                const activeCard = current();
+                if (!isActiveFactoryCard(activeCard)) {
                   return;
                 }
                 if (
