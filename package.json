@@ -37,7 +37,7 @@
     "jsdom": "^27.0.0",
     "kysely": "0.29.10",
     "marked": "18.0.11",
-    "openclaw": "2026.12.1",
+    "openclaw": "2026.12.15",
     "playwright-core": "1.66.1",
     "solid-js": "2.0.0-rc.18",
     "tsx": "^4.20.0",
