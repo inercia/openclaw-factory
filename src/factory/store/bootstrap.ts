@@ -22,7 +22,7 @@ import {
   DOLT_INSTALL_URL,
 } from "../../shared/startup-preflight.ts";
 import {
-  FACTORY_PINNED_VERSION,
+  isBdVersionSupported,
   parseBdVersionBanner,
   unsupportedBdVersionMessage,
 } from "./bd-version.ts";
@@ -234,7 +234,7 @@ export class FactoryStoreBootstrap {
       );
     }
     const detectedBd = parseBdVersionBanner(bd.stdout)?.version;
-    if (!detectedBd || detectedBd !== FACTORY_PINNED_VERSION) {
+    if (!detectedBd || !isBdVersionSupported(detectedBd)) {
       throw new FactoryStoreBootstrapError(
         "bd_version_unsupported",
         unsupportedBdVersionMessage(detectedBd),

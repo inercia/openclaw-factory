@@ -21,7 +21,7 @@ its own write path.
 Beads stays the only source of truth. The UI becomes a second, audited client of
 the same store; agents keep writing with `bd`.
 
-### 2. Pinned bd behavior (1.3.4)
+### 2. Supported bd behavior (1.3.4 or newer)
 
 | Fact | Evidence |
 | --- | --- |
@@ -129,7 +129,7 @@ bd -C <root> update <id> --assignee <assignee> [--if-assignee <expected>]
 ```
 
 Unassign uses an explicit empty `--assignee` value. The `bd assign` shorthand
-does not accept `--if-assignee` in pinned bd 1.3.4; use `update` to apply the
+does not accept `--if-assignee` in the minimum supported bd 1.3.4; use `update` to apply the
 holder check and assignment atomically. A stale guard exits 13 without writing.
 `--force` is never passed: an unguarded overwrite of another actor's live claim
 is surfaced as `CLAIM_HELD`; the operator recovers it with `bd reclaim`.

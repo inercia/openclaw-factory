@@ -92,26 +92,25 @@ See [Architecture](docs/architecture.md) for the shipped boundaries and [Store a
 ## Requirements
 
 - OpenClaw `2026.12.1` or a compatible later version
-- `bd` 1.3.4 on the Gateway host
+- `bd` 1.3.4 or newer on the Gateway host
 - Dolt 2.6.0 or newer on the Gateway host
 - `operator.read` to view Factory
 - `operator.admin` for first-use store bootstrap; `operator.write` is only for
   optional ticket mutations after writes are enabled
 
-Factory currently pins the `bd` store contract to exactly 1.3.4. Homebrew may
-install `bd` 1.4.0, whose store migration is one-way and is not compatible with
-this pinned Factory contract. Install the required binary explicitly and make
-sure it is first on the Gateway's `PATH`:
+Factory requires the verified `bd` store contract from 1.3.4 onward. Compatible
+newer releases, including Homebrew 1.4.0, are accepted. Install a supported
+binary and make sure it is first on the Gateway's `PATH`; for example, to use
+the deterministic minimum release:
 
 ```bash
 npm install -g @beads/bd@1.3.4
 bd --version
 ```
 
-The reported banner must resolve to 1.3.4. Avoid `brew upgrade beads` while the
-installation is pinned; a Homebrew dependency upgrade can otherwise replace it
-with 1.4.0. If another package needs the Homebrew build, isolate it from the
-Gateway's `PATH` rather than letting it override the Factory-supported binary.
+The reported semantic version must be 1.3.4 or newer. Factory parses the full
+banner strictly while allowing distribution metadata such as `(Homebrew)`.
+Older versions and malformed version banners are rejected.
 
 The supported fresh-install path does not require an existing store. Factory can
 create its `default` workspace after the plugin is installed. Existing stores

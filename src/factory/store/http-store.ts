@@ -1,7 +1,7 @@
 /**
  * HTTP transport for one `bd serve` instance (ob-3i5.203.4).
  *
- * The wire contract is the v0 OpenAPI document shipped with the pinned `bd`
+ * The wire contract is the v0 OpenAPI document shipped with the minimum `bd`
  * (1.3.4: `internal/httpapi/spec/openapi.v0.yaml`). Two rules keep this adapter
  * honest:
  *

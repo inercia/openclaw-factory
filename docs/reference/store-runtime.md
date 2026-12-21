@@ -26,7 +26,7 @@ When no workspace is configured, `factory.stores.bootstrap` is an
 administrator-only first-use operation. The workspace id is always `default`.
 Its root is `<OpenClaw state>/plugins/factory/stores/default`, or
 `<store.defaultRoot>/default` when the operator already set that parent. The
-operation checks the pinned `bd` and minimum Dolt versions before creating
+operation checks the minimum `bd` and Dolt versions before creating
 anything, runs `bd init --server` only in the bounded absolute destination,
 refuses a non-empty unrelated destination, verifies server-mode identity and a
 `list` read, and writes the workspace through the Gateway config mutation path
@@ -453,12 +453,12 @@ comment written through the CLI was read back through
 30 HTTP list calls averaged 13.8 ms each against 78-84 ms for
 `bd list --all --limit 0 --json`, and the context probe cost 0.8 ms.
 
-The wire contract is the v0 OpenAPI document shipped with the pinned `bd`
+The wire contract is the v0 OpenAPI document shipped with the minimum supported `bd`
 (`internal/httpapi/spec/openapi.v0.yaml`, document version 0.1.0). Re-read it
 before adopting a different `bd` minor.
 
 
-## Pinned `bd` read contracts (v1)
+## Minimum `bd` read contracts (v1)
 
 Evidence for the read-only plugin surface. Everything below was captured by
 running the pinned binary against a real embedded store; items that could not be
@@ -497,10 +497,10 @@ Plain text: `bd version <semver> (<build-metadata>)`. Not JSON. Parse the full
 banner strictly, but keep the semantic version independent from the
 parenthesized distribution metadata: both `bd version 1.3.4 (7ef2fd05e)` and
 `bd version 1.4.0 (Homebrew)` are valid banner shapes. Compatibility is decided
-from the exact semantic version; unsupported releases retain their detected
-version in the diagnostic. Malformed banners fail closed as an unsupported
-contract. Factory currently pins 1.3.4 because 1.4.0 introduces a one-way store
-schema migration.
+from the semantic version: 1.3.4 and newer releases are compatible; older
+releases retain their detected version in the diagnostic. Malformed banners
+fail closed as an unsupported contract. Distribution metadata is ignored for
+compatibility decisions.
 
 #### `bd where --json`
 

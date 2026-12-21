@@ -1620,7 +1620,7 @@ Save protocol:
 
 #### Concurrency boundary
 
-The pinned CLI (`bd 1.3.4`) provides no compare-and-swap for `bd config set`.
+The minimum supported CLI (`bd 1.3.4`) provides no compare-and-swap for `bd config set`.
 The pre-read guard plus post-write verification is optimistic concurrency, not a
 fence. Concurrent writers can still interleave between the final read-back and a
 later external write; the plugin reports observable conflicts but cannot prevent

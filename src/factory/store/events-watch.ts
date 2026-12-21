@@ -6,7 +6,7 @@
  * every committed `bd` mutation in sequence, and `bd serve` exposes it as
  * Server-Sent Events at `GET /v0/beads/events:watch?since=N`.
  *
- * Verified against the pinned `bd` 1.3.4 (v0 OpenAPI document) on a throwaway
+ * Verified against the minimum `bd` 1.3.4 (v0 OpenAPI document) on a throwaway
  * store:
  *
  * - `200 text/event-stream`, first line `retry: <ms>`, then blocks of

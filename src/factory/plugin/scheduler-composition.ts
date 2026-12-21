@@ -48,7 +48,7 @@ import {
 import { createTicketClaim } from "../sessions/ticket-claim.ts";
 import { decodeShowPayload } from "../store/decode.ts";
 import type { FactoryRepository } from "../store/repository.ts";
-import { FACTORY_PINNED_VERSION } from "../store/runner.ts";
+import { isBdVersionSupported } from "../store/bd-version.ts";
 import type { DashboardSettingsResolution, DashboardSettingsService } from "../store/dashboard-settings.ts";
 import { FactorySnapshotService, type SnapshotView } from "../store/snapshots.ts";
 import type { WorkspaceRegistry } from "../store/workspaces.ts";
@@ -299,12 +299,13 @@ export function createSchedulerControl(
             enabled: async () => input.canWriteWorkspace(workspaceId) &&
               (await input.dashboard!.read(workspaceId, { fresh: true })).schedulerAutoCloseCompletedEpics,
             supportsGuardedClose: async () => {
-              // The pinned store release supports conditional status writes on
+              // Supported store releases provide conditional status writes on
               // both the CLI and the HTTP update adapter.
               const context = await input.repository.readFresh<{ bd_version?: string }>(
                 workspaceId, { command: "context" },
               );
-              return context.ok && context.value?.bd_version === FACTORY_PINNED_VERSION;
+              return context.ok && typeof context.value?.bd_version === "string" &&
+                isBdVersionSupported(context.value.bd_version);
             },
             readLinks: () => readBackendSessionLinksWithRunState(runtime, agentIds, true),
             log: (message) => api.logger.info(message),

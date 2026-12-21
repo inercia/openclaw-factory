@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { deliveryPolicyConfigEntries, type DeliveryPolicy } from "../delivery/delivery-policy.ts";
 import type { FactoryRepository } from "../store/repository.ts";
 import { FactoryReadError } from "../store/runner.ts";
+import { isBdVersionSupported } from "../store/bd-version.ts";
 import { closeCompletedEpics } from "./scheduler-epic-close.ts";
 import { captureScope } from "../../shared/scheduler.ts";
 
@@ -64,7 +65,9 @@ const fixture = () => {
     workspaceId: "store",
     scope: captureScope("board"),
     enabled: async () => enabled,
-    supportsGuardedClose: async () => (await readFresh("store", { command: "context" })).value.bd_version === "1.3.4",
+    supportsGuardedClose: async () => isBdVersionSupported(
+      (await readFresh("store", { command: "context" })).value.bd_version,
+    ),
     isCurrent: () => true,
     readLinks: async () => new Map([["busy", link]]),
     log,
@@ -92,6 +95,18 @@ it("honors opt-in, scopes the write, and closes nested epics on separate passes"
   expect(f.ticket("outer").status).toBe("closed");
   await f.run();
   expect(f.write.mock.calls.map(([, request]) => request.id)).toEqual(["inner", "outer"]);
+});
+
+it.each(["1.4.0", "2.1.0"])("allows guarded closes with compatible bd %s", async (version) => {
+  const f = fixture();
+  const original = f.readFresh.getMockImplementation()!;
+  f.readFresh.mockImplementation(async (workspaceId, request) => {
+    if (request.command === "context") return ok({ bd_version: version });
+    return original(workspaceId, request);
+  });
+
+  await f.run();
+  expect(f.write).toHaveBeenCalledWith("store", expect.objectContaining({ id: "inner" }));
 });
 
 it.each(["reopen", "reparent", "manual close", "incomplete children", "unsupported guard"])(

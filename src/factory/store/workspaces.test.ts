@@ -283,7 +283,8 @@ describe("effective-store validation", () => {
     },
     { label: "unknown mode", over: { dolt_mode: "shared" }, code: "store_not_embedded" },
     { label: "schema", over: { schema_version: 2 }, code: "unsupported_identity" },
-    { label: "version", over: { bd_version: "1.4.0" }, code: "version_mismatch" },
+    { label: "old version", over: { bd_version: "1.3.3" }, code: "version_mismatch" },
+    { label: "malformed version", over: { bd_version: "future" }, code: "version_mismatch" },
     { label: "project", over: { project_id: "" }, code: "invalid_store_payload" },
     { label: "identity", over: { project_id: "!!" }, code: "unsupported_identity" },
   ])("fails closed for $label", async ({ over, code }) => {
@@ -294,6 +295,15 @@ describe("effective-store validation", () => {
     });
 
     await expect(registry.verify("ws", reader)).rejects.toMatchObject({ code });
+  });
+
+  it.each(["1.3.4", "1.4.0", "2.1.0"])("accepts compatible bd context version %s", async (bdVersion) => {
+    const { root, ticketsDir } = storeRoot(`compatible-${bdVersion}`);
+    const registry = WorkspaceRegistry.create({ executable: "bd", workspaces: { ws: root } });
+
+    await expect(registry.verify("ws", readerFor({
+      ws: { where: wherePayload(ticketsDir), context: contextPayload(ticketsDir, { bd_version: bdVersion }) },
+    }))).resolves.toMatchObject({ workspaceId: "ws" });
   });
 
   it("names the store-root shape for redirected stores", async () => {
