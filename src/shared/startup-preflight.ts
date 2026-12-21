@@ -1,4 +1,5 @@
 export const BD_INSTALL_URL = "https://github.com/steveyegge/beads#installation";
+export const BD_PINNED_INSTALL_URL = "https://github.com/steveyegge/beads/releases/tag/v1.3.4";
 export const DOLT_INSTALL_URL = "https://docs.dolthub.com/introduction/installation";
 
 export type FactoryStartupPreflightErrorCode =

@@ -1,8 +1,14 @@
 import {
   BD_INSTALL_URL,
+  BD_PINNED_INSTALL_URL,
   DOLT_INSTALL_URL,
   type FactoryStartupPreflightResult,
 } from "../../shared/startup-preflight.ts";
+import {
+  FACTORY_PINNED_VERSION,
+  parseBdVersionBanner,
+  unsupportedBdVersionMessage,
+} from "./bd-version.ts";
 import type { FactoryReadResult } from "./store-client.ts";
 import {
   compareVersions,
@@ -11,7 +17,7 @@ import {
   spawnDoltRunner,
   type DoltRunner,
 } from "./dolt-server.ts";
-import { buildChildEnvironment, FACTORY_PINNED_VERSION } from "./store-client.ts";
+import { buildChildEnvironment } from "./store-client.ts";
 import type { FactoryStoreReader, WorkspaceRegistry } from "./workspaces.ts";
 
 export interface FactoryStartupPreflightOptions {
@@ -81,22 +87,22 @@ export class FactoryStartupPreflight {
             helpUrl: BD_INSTALL_URL,
           }, bd);
     }
-    const detectedBd = /^bd version (\d+\.\d+\.\d+) \([0-9a-f]+\)$/.exec(bd.value.trim())?.[1];
+    const detectedBd = parseBdVersionBanner(bd.value)?.version;
     if (!detectedBd) {
       return this.failure(workspaceId, checkedAt(), {
         code: "bd_version_unsupported",
-        message: `bd reported an unsupported version. Factory requires bd ${FACTORY_PINNED_VERSION}.`,
+        message: unsupportedBdVersionMessage(),
         requiredVersion: FACTORY_PINNED_VERSION,
-        helpUrl: BD_INSTALL_URL,
+        helpUrl: BD_PINNED_INSTALL_URL,
       });
     }
     if (detectedBd !== FACTORY_PINNED_VERSION) {
       return this.failure(workspaceId, checkedAt(), {
         code: "bd_version_unsupported",
-        message: `bd ${detectedBd} is not supported. Factory requires bd ${FACTORY_PINNED_VERSION}.`,
+        message: unsupportedBdVersionMessage(detectedBd),
         detectedVersion: detectedBd,
         requiredVersion: FACTORY_PINNED_VERSION,
-        helpUrl: BD_INSTALL_URL,
+        helpUrl: BD_PINNED_INSTALL_URL,
       });
     }
 

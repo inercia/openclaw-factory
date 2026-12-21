@@ -493,8 +493,14 @@ Other codes are unverified and must be reported as failures, not retried blindly
 
 #### `bd --version`
 
-Plain text: `bd version <semver> (<shorthash>)`. Not JSON; parse with a strict
-regex and treat a mismatch as `unsupported_contract`.
+Plain text: `bd version <semver> (<build-metadata>)`. Not JSON. Parse the full
+banner strictly, but keep the semantic version independent from the
+parenthesized distribution metadata: both `bd version 1.3.4 (7ef2fd05e)` and
+`bd version 1.4.0 (Homebrew)` are valid banner shapes. Compatibility is decided
+from the exact semantic version; unsupported releases retain their detected
+version in the diagnostic. Malformed banners fail closed as an unsupported
+contract. Factory currently pins 1.3.4 because 1.4.0 introduces a one-way store
+schema migration.
 
 #### `bd where --json`
 

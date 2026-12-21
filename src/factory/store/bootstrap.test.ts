@@ -17,6 +17,7 @@ function fixture(overrides: Partial<{
   initFails: boolean;
   verifyFails: boolean;
   mutateFails: boolean;
+  bdVersion: string;
 }> = {}) {
   const stateRoot = mkdtempSync(join(tmpdir(), "factory-bootstrap-"));
   const commands: { executable: string; args: readonly string[]; cwd: string }[] = [];
@@ -31,7 +32,7 @@ function fixture(overrides: Partial<{
     run: vi.fn(async (executable, args, options) => {
       commands.push({ executable, args, cwd: options.cwd });
       if (executable === "bd" && args[0] === "--version") {
-        return { stdout: `${BD_VERSION}\n`, stderr: "", exitCode: 0 };
+        return { stdout: `${overrides.bdVersion ?? BD_VERSION}\n`, stderr: "", exitCode: 0 };
       }
       if (executable === "dolt") {
         return { stdout: `${DOLT_VERSION}\n`, stderr: "", exitCode: 0 };
@@ -173,6 +174,22 @@ describe("FactoryStoreBootstrap", () => {
         error: { code: executable === "bd" ? "bd_missing" : "dolt_missing" },
       });
       expect(existsSync(resolveDefaultStoreRoot(f.stateRoot))).toBe(false);
+    }
+  });
+
+  it("reports a Homebrew bd version by semantic version with exact install guidance", async () => {
+    const result = await fixture({ bdVersion: "bd version 1.4.0 (Homebrew)" }).service.bootstrap();
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "bd_version_unsupported",
+        helpUrl: "https://github.com/steveyegge/beads/releases/tag/v1.3.4",
+      },
+    });
+    if (!result.ok) {
+      expect(result.error.message).toContain("Detected 1.4.0");
+      expect(result.error.message).toContain("npm install -g @beads/bd@1.3.4");
     }
   });
 
