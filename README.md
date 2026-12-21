@@ -98,6 +98,21 @@ See [Architecture](docs/architecture.md) for the shipped boundaries and [Store a
 - `operator.admin` for first-use store bootstrap; `operator.write` is only for
   optional ticket mutations after writes are enabled
 
+Factory currently pins the `bd` store contract to exactly 1.3.4. Homebrew may
+install `bd` 1.4.0, whose store migration is one-way and is not compatible with
+this pinned Factory contract. Install the required binary explicitly and make
+sure it is first on the Gateway's `PATH`:
+
+```bash
+npm install -g @beads/bd@1.3.4
+bd --version
+```
+
+The reported banner must resolve to 1.3.4. Avoid `brew upgrade beads` while the
+installation is pinned; a Homebrew dependency upgrade can otherwise replace it
+with 1.4.0. If another package needs the Homebrew build, isolate it from the
+Gateway's `PATH` rather than letting it override the Factory-supported binary.
+
 The supported fresh-install path does not require an existing store. Factory can
 create its `default` workspace after the plugin is installed. Existing stores
 and custom workspace layouts are optional alternatives described below.

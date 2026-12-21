@@ -315,6 +315,22 @@ describe("bd read runner", () => {
     await expect(mismatch.verifyVersion()).rejects.toMatchObject({ code: "unsupported_version" });
   });
 
+  it("extracts a Homebrew version but still refuses the unsupported release", async () => {
+    const homebrew = track(runnerFor("homebrewversion"));
+    await expect(homebrew.verifyVersion()).rejects.toMatchObject({
+      code: "unsupported_version",
+      message: expect.stringContaining("Detected 1.4.0"),
+    });
+  });
+
+  it("fails closed on malformed version banners", async () => {
+    const malformed = track(runnerFor("malformedversion"));
+    await expect(malformed.verifyVersion()).rejects.toMatchObject({
+      code: "unsupported_version",
+      message: expect.stringContaining("version banner could not be parsed"),
+    });
+  });
+
 });
 
 describe("child environment policy", () => {

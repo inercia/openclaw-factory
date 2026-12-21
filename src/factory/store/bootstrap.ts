@@ -16,9 +16,18 @@ import {
   type FactoryStoreBootstrapErrorCode,
   type FactoryStoreBootstrapResult,
 } from "../../shared/store-bootstrap.ts";
-import { BD_INSTALL_URL, DOLT_INSTALL_URL } from "../../shared/startup-preflight.ts";
+import {
+  BD_INSTALL_URL,
+  BD_PINNED_INSTALL_URL,
+  DOLT_INSTALL_URL,
+} from "../../shared/startup-preflight.ts";
+import {
+  FACTORY_PINNED_VERSION,
+  parseBdVersionBanner,
+  unsupportedBdVersionMessage,
+} from "./bd-version.ts";
 import { compareVersions, DOLT_PINNED_VERSION, parseDoltVersion } from "./dolt-server.ts";
-import { buildChildEnvironment, createCliStoreClient, FACTORY_PINNED_VERSION } from "./store-client.ts";
+import { buildChildEnvironment, createCliStoreClient } from "./store-client.ts";
 import { WorkspaceRegistry } from "./workspaces.ts";
 
 interface CommandResult {
@@ -224,12 +233,12 @@ export class FactoryStoreBootstrap {
         BD_INSTALL_URL,
       );
     }
-    const detectedBd = /^bd version (\d+\.\d+\.\d+) \([0-9a-f]+\)$/.exec(bd.stdout.trim())?.[1];
-    if (detectedBd !== FACTORY_PINNED_VERSION) {
+    const detectedBd = parseBdVersionBanner(bd.stdout)?.version;
+    if (!detectedBd || detectedBd !== FACTORY_PINNED_VERSION) {
       throw new FactoryStoreBootstrapError(
         "bd_version_unsupported",
-        `Factory requires bd ${FACTORY_PINNED_VERSION}; ${detectedBd ? `detected ${detectedBd}` : "the detected version is unsupported"}.`,
-        BD_INSTALL_URL,
+        unsupportedBdVersionMessage(detectedBd),
+        BD_PINNED_INSTALL_URL,
       );
     }
 

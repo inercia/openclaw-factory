@@ -133,6 +133,46 @@ describe("FactoryStartupPreflight", () => {
     });
   });
 
+  it("reports a Homebrew bd banner as detected 1.4.0 with exact install guidance", async () => {
+    const input = fixture();
+    vi.mocked(input.reader.read).mockResolvedValueOnce({
+      ok: true,
+      value: "bd version 1.4.0 (Homebrew)",
+      durationMs: 1,
+    });
+
+    const result = await service(input).check("board");
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "bd_version_unsupported",
+        detectedVersion: "1.4.0",
+        requiredVersion: FACTORY_PINNED_VERSION,
+      },
+    });
+    if (!result.ok) {
+      expect(result.error.message).toContain("Detected 1.4.0");
+      expect(result.error.message).toContain("npm install -g @beads/bd@1.3.4");
+    }
+  });
+
+  it("fails closed on a malformed bd version banner", async () => {
+    const input = fixture();
+    vi.mocked(input.reader.read).mockResolvedValueOnce({
+      ok: true,
+      value: "bd version 1.4.0",
+      durationMs: 1,
+    });
+
+    expect(await service(input).check("board")).toMatchObject({
+      ok: false,
+      error: {
+        code: "bd_version_unsupported",
+        message: expect.stringContaining("version banner could not be parsed"),
+      },
+    });
+  });
+
   it("distinguishes an unreachable Dolt server from store failures", async () => {
     const result = await service(fixture(), { reachable: () => false }).check("board");
     expect(result).toMatchObject({

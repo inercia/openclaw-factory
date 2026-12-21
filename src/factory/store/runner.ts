@@ -16,6 +16,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { delimiter, isAbsolute, join } from "node:path";
 import { FACTORY_PLUGIN_ACTOR } from "../../shared/delivery-actors.js";
+import {
+  FACTORY_PINNED_VERSION,
+  parseBdVersionBanner,
+  unsupportedBdVersionMessage,
+} from "./bd-version.ts";
 
 import {
   assertNoForbiddenFlags,
@@ -26,8 +31,7 @@ import {
   type FactoryWriteRequest,
 } from "./write-commands.js";
 
-/** Pinned CLI version; a different major/minor is a contract change. */
-export const FACTORY_PINNED_VERSION = "1.3.4";
+export { FACTORY_PINNED_VERSION } from "./bd-version.ts";
 
 export interface FactoryReadBudgets {
   /** Wall-clock budget for one child process. */
@@ -511,17 +515,14 @@ export class FactoryReadRunner {
   async verifyVersion(): Promise<string> {
     const result = await this.read<string>(this.firstWorkspaceId(), { command: "version" });
     if (!result.ok) throw result.error;
-    const match = /^bd version (\d+\.\d+\.\d+) \(([0-9a-f]+)\)$/.exec(result.value.trim());
-    if (!match) {
-      throw new FactoryReadError("unsupported_version", "Unrecognized bd version banner");
-    }
-    if (match[1] !== FACTORY_PINNED_VERSION) {
+    const banner = parseBdVersionBanner(result.value);
+    if (!banner || banner.version !== FACTORY_PINNED_VERSION) {
       throw new FactoryReadError(
         "unsupported_version",
-        `bd ${match[1]} is not the pinned ${FACTORY_PINNED_VERSION}`,
+        unsupportedBdVersionMessage(banner?.version),
       );
     }
-    return match[1]!;
+    return banner.version;
   }
 
   /**

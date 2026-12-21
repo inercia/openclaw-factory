@@ -87,6 +87,14 @@ switch (scenario) {
     finish("bd version 2.0.0 (abcdef0)\n");
     break;
   }
+  case "homebrewversion": {
+    finish("bd version 1.4.0 (Homebrew)\n");
+    break;
+  }
+  case "malformedversion": {
+    finish("bd version 1.4.0\n");
+    break;
+  }
   case "slow": {
     await sleep(5000);
     finish("[]");
