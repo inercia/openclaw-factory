@@ -1117,6 +1117,21 @@ describe("delivery transition guard on factory.write.issue.status", () => {
     expect(writes).toMatchObject([{ kind: "status", status: "closed", expectedStatus: "in_review" }]);
   });
 
+  it("refuses a stale close guard before the dedicated close command", async () => {
+    dependencies.reader.showImpl = () => [{
+      ...(DETAIL as Array<Record<string, unknown>>)[0],
+      status: "blocked",
+      metadata: { "factory.repo": "/repo" },
+    }];
+    const { writes, close } = guarded();
+    const response = await close({ expectedStatus: "open" });
+    expect(response).toMatchObject({
+      ok: false,
+      error: { code: "CONFLICT", message: expect.stringContaining("status is now blocked") },
+    });
+    expect(writes).toEqual([]);
+  });
+
   it("guards no-checkout closure on task CHECK or completion evidence", async () => {
     dependencies.reader.configImpl = () => POLICY;
     dependencies.reader.showImpl = () => [{
@@ -1146,6 +1161,11 @@ describe("delivery transition guard on factory.write.issue.status", () => {
   });
 
   it("surfaces genuine store refusal from an explicit closure", async () => {
+    dependencies.reader.showImpl = () => [{
+      ...(DETAIL as Array<Record<string, unknown>>)[0],
+      status: "in_review",
+      metadata: { "factory.repo": "/repo" },
+    }];
     const { registered } = setup({
       writes: { enabled: true, allowDelete: false, workspaces: ["alpha"] },
       writer: {

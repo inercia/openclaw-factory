@@ -255,6 +255,41 @@ describe("manual move transition confirmation", () => {
     expect(calls.filter(([method]) => method === "factory.cards.move")).toEqual([]);
   });
 
+  it("keeps a rejected close visible and preserves the actionable failure", async () => {
+    const card = createFactoryCard({
+      id: "a1",
+      title: "Fix closure",
+      status: "blocked",
+      agentId: "main",
+    });
+    const refusal = new Error("Cannot close: the ticket still has an open blocker");
+    const client = createFactoryTestClient((method) => {
+      if (method === "factory.cards.children") return { children: [] };
+      if (method === "factory.cards.move") throw refusal;
+      if (method === "factory.cards.list") return { cards: [card], statuses: ["blocked", "closed"] };
+      return {};
+    });
+    const view = createFactoryView({ client, canWrite: true, connected: true, agentsList });
+    view.state.cards = [card];
+    view.state.detailCardId = card.id;
+    view.renderView();
+
+    await moveCardToStatus(
+      createFactoryRenderProps(view.host, { client, canWrite: true, connected: true, agentsList }),
+      card,
+      "closed",
+    );
+
+    expect(view.state.cards[0]?.status).toBe("blocked");
+    await waitForFast(() =>
+      expect(view.container.textContent).toContain("Cannot close: the ticket still has an open blocker"),
+    );
+    expect(client.request).toHaveBeenCalledWith(
+      "factory.cards.move",
+      expect.objectContaining({ id: "a1", status: "closed", expectedStatus: "blocked" }),
+    );
+  });
+
   it("starts a deferred ticket now when the move is confirmed", async () => {
     const card = createFactoryCard({
       id: "a1",

@@ -87,6 +87,10 @@ export function capabilityForRead(request: FactoryReadRequest): string {
 export function capabilityForWrite(request: FactoryWriteRequest): string | undefined {
   switch (request.kind) {
     case "status":
+      // The v0 update endpoint has the same generic-update close refusal as
+      // `bd update --status closed`. Route closure to the CLI fallback so it
+      // uses the dedicated, guarded `bd close` path.
+      return request.status === "closed" ? undefined : CAPABILITY.update;
     case "assign":
     case "update":
       return CAPABILITY.update;

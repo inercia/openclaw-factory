@@ -16,7 +16,7 @@ const args = {
   command: argv.includes("--version")
     ? "version"
     : argv.find((value) =>
-        ["version", "where", "context", "config", "statuses", "list", "show", "ready", "blocked", "comments", "children"].includes(
+        ["version", "where", "context", "config", "statuses", "list", "show", "ready", "blocked", "comments", "children", "close", "update"].includes(
           value,
         ),
       ),

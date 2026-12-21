@@ -128,7 +128,7 @@ describe("allowlisted write commands", () => {
     ]);
   });
 
-  it("carries a close reason as a note so the guard survives", () => {
+  it("uses the dedicated close command while preserving the completion reason", () => {
     const args = buildWriteArguments({
       kind: "status",
       id: "ob-1",
@@ -136,9 +136,14 @@ describe("allowlisted write commands", () => {
       expectedStatus: "in_progress",
       reason: "  done in review  ",
     });
-    expect(args).toContain("--if-status");
-    expect(args).toContain("--append-notes");
-    expect(args[args.indexOf("--append-notes") + 1]).toBe("done in review");
+    expect(args).toEqual(["close", "ob-1", "--reason", "done in review", "--json"]);
+    expect(args).not.toContain("--force");
+    expect(buildWriteArguments({
+      kind: "status",
+      id: "ob-1",
+      status: "closed",
+      expectedStatus: "blocked",
+    })).toEqual(["close", "ob-1", "--json"]);
   });
 
   it("records and clears scheduler ownership through metadata", () => {

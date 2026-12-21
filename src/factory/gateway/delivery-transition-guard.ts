@@ -33,6 +33,13 @@ export function createDeliveryTransitionGuard(
     const metadata = isRecord(row.metadata) ? row.metadata : {};
     const repositoryRoot = metadata["factory.repo"];
     const integration = readDeliveryIntegrationChoice(metadata).value;
+    if (params.status === "closed" && typeof params.expectedStatus === "string" &&
+        row.status !== params.expectedStatus) {
+      throw new ViewerFailure(
+        "CONFLICT",
+        `Ticket ${issueId} changed while it was open: its status is now ${String(row.status)}. Refresh it before closing.`,
+      );
+    }
     if (params.status === "closed" &&
         (integration !== "none" || typeof repositoryRoot === "string" && repositoryRoot.trim() !== "")) {
       return;
