@@ -17,7 +17,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { delimiter, isAbsolute, join } from "node:path";
 import { FACTORY_PLUGIN_ACTOR } from "../../shared/delivery-actors.js";
 import {
-  FACTORY_PINNED_VERSION,
+  isBdVersionSupported,
   parseBdVersionBanner,
   unsupportedBdVersionMessage,
 } from "./bd-version.ts";
@@ -31,7 +31,7 @@ import {
   type FactoryWriteRequest,
 } from "./write-commands.js";
 
-export { FACTORY_PINNED_VERSION } from "./bd-version.ts";
+export { FACTORY_MINIMUM_BD_VERSION, FACTORY_PINNED_VERSION } from "./bd-version.ts";
 
 export interface FactoryReadBudgets {
   /** Wall-clock budget for one child process. */
@@ -511,12 +511,12 @@ export class FactoryReadRunner {
     }
   }
 
-  /** Verifies the pinned CLI version once per runner. */
+  /** Verifies the minimum supported CLI version once per runner. */
   async verifyVersion(): Promise<string> {
     const result = await this.read<string>(this.firstWorkspaceId(), { command: "version" });
     if (!result.ok) throw result.error;
     const banner = parseBdVersionBanner(result.value);
-    if (!banner || banner.version !== FACTORY_PINNED_VERSION) {
+    if (!banner || !isBdVersionSupported(banner.version)) {
       throw new FactoryReadError(
         "unsupported_version",
         unsupportedBdVersionMessage(banner?.version),

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BD_INSTALL_URL, DOLT_INSTALL_URL } from "../../shared/startup-preflight.ts";
 import type { FactoryReadResult } from "./runner.ts";
-import { FactoryReadError, FACTORY_PINNED_VERSION } from "./runner.ts";
+import { FactoryReadError, FACTORY_MINIMUM_BD_VERSION } from "./runner.ts";
 import type { FactoryStoreReader, WorkspaceRegistry } from "./workspaces.ts";
 import { WorkspaceRegistry as Registry } from "./workspaces.ts";
 import { DOLT_PINNED_VERSION, type DoltRunnerResult } from "./dolt-server.ts";
@@ -26,7 +26,7 @@ function fixture(): { root: string; registry: WorkspaceRegistry; reader: Factory
   const reader: FactoryStoreReader = {
     read: vi.fn(async (_workspaceId, request): Promise<FactoryReadResult<unknown>> => {
       if (request.command === "version") {
-        return { ok: true, value: `bd version ${FACTORY_PINNED_VERSION} (0123456)`, durationMs: 1 };
+        return { ok: true, value: `bd version ${FACTORY_MINIMUM_BD_VERSION} (0123456)`, durationMs: 1 };
       }
       if (request.command === "where") {
         return { ok: true, value: { path: beads, database_path: join(beads, "dolt") }, durationMs: 1 };
@@ -35,7 +35,7 @@ function fixture(): { root: string; registry: WorkspaceRegistry; reader: Factory
         return {
           ok: true,
           value: {
-            bd_version: FACTORY_PINNED_VERSION,
+            bd_version: FACTORY_MINIMUM_BD_VERSION,
             beads_dir: beads,
             is_redirected: false,
             is_worktree: false,
@@ -117,7 +117,7 @@ describe("FactoryStartupPreflight", () => {
       error: {
         code: "bd_version_unsupported",
         detectedVersion: "1.2.0",
-        requiredVersion: FACTORY_PINNED_VERSION,
+        requiredVersion: FACTORY_MINIMUM_BD_VERSION,
       },
     });
 
@@ -133,11 +133,25 @@ describe("FactoryStartupPreflight", () => {
     });
   });
 
-  it("reports a Homebrew bd banner as detected 1.4.0 with exact install guidance", async () => {
+  it.each(["1.4.0 (Homebrew)", "2.1.0 (Buildkit)"])(
+    "accepts compatible bd banner %s",
+    async (banner) => {
+      const input = fixture();
+      vi.mocked(input.reader.read).mockResolvedValueOnce({
+        ok: true,
+        value: `bd version ${banner}`,
+        durationMs: 1,
+      });
+
+      await expect(service(input).check("board")).resolves.toMatchObject({ ok: true });
+    },
+  );
+
+  it("reports an older bd banner with minimum-version guidance", async () => {
     const input = fixture();
     vi.mocked(input.reader.read).mockResolvedValueOnce({
       ok: true,
-      value: "bd version 1.4.0 (Homebrew)",
+      value: "bd version 1.3.3 (Homebrew)",
       durationMs: 1,
     });
 
@@ -146,12 +160,13 @@ describe("FactoryStartupPreflight", () => {
       ok: false,
       error: {
         code: "bd_version_unsupported",
-        detectedVersion: "1.4.0",
-        requiredVersion: FACTORY_PINNED_VERSION,
+        detectedVersion: "1.3.3",
+        requiredVersion: FACTORY_MINIMUM_BD_VERSION,
       },
     });
     if (!result.ok) {
-      expect(result.error.message).toContain("Detected 1.4.0");
+      expect(result.error.message).toContain("Detected 1.3.3");
+      expect(result.error.message).toContain("1.3.4 or newer");
       expect(result.error.message).toContain("npm install -g @beads/bd@1.3.4");
     }
   });
@@ -185,7 +200,7 @@ describe("FactoryStartupPreflight", () => {
     const input = fixture();
     vi.mocked(input.reader.read).mockImplementation(async (_workspaceId, request) => {
       if (request.command === "version") {
-        return { ok: true, value: `bd version ${FACTORY_PINNED_VERSION} (0123456)`, durationMs: 1 };
+        return { ok: true, value: `bd version ${FACTORY_MINIMUM_BD_VERSION} (0123456)`, durationMs: 1 };
       }
       if (request.command === "where") {
         return {
@@ -198,7 +213,7 @@ describe("FactoryStartupPreflight", () => {
         return {
           ok: true,
           value: {
-            bd_version: FACTORY_PINNED_VERSION,
+            bd_version: FACTORY_MINIMUM_BD_VERSION,
             beads_dir: join(input.root, ".beads"),
             is_redirected: true,
             is_worktree: false,

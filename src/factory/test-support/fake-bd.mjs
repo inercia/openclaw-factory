@@ -84,11 +84,15 @@ switch (scenario) {
     break;
   }
   case "wrongversion": {
-    finish("bd version 2.0.0 (abcdef0)\n");
+    finish("bd version 1.3.3 (abcdef0)\n");
     break;
   }
   case "homebrewversion": {
     finish("bd version 1.4.0 (Homebrew)\n");
+    break;
+  }
+  case "futureversion": {
+    finish("bd version 2.1.0 (abcdef0)\n");
     break;
   }
   case "malformedversion": {

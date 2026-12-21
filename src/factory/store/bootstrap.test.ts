@@ -177,8 +177,16 @@ describe("FactoryStoreBootstrap", () => {
     }
   });
 
-  it("reports a Homebrew bd version by semantic version with exact install guidance", async () => {
-    const result = await fixture({ bdVersion: "bd version 1.4.0 (Homebrew)" }).service.bootstrap();
+  it.each(["1.4.0 (Homebrew)", "2.1.0 (Buildkit)"])(
+    "accepts a compatible bd version %s",
+    async (version) => {
+      await expect(fixture({ bdVersion: `bd version ${version}` }).service.bootstrap())
+        .resolves.toMatchObject({ ok: true });
+    },
+  );
+
+  it("reports older bd versions with detected and minimum versions", async () => {
+    const result = await fixture({ bdVersion: "bd version 1.3.3 (Homebrew)" }).service.bootstrap();
 
     expect(result).toMatchObject({
       ok: false,
@@ -188,7 +196,8 @@ describe("FactoryStoreBootstrap", () => {
       },
     });
     if (!result.ok) {
-      expect(result.error.message).toContain("Detected 1.4.0");
+      expect(result.error.message).toContain("Detected 1.3.3");
+      expect(result.error.message).toContain("1.3.4 or newer");
       expect(result.error.message).toContain("npm install -g @beads/bd@1.3.4");
     }
   });

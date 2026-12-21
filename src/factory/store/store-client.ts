@@ -14,6 +14,7 @@
 
 import {
   BD_READ_BUDGETS,
+  FACTORY_MINIMUM_BD_VERSION,
   FACTORY_PINNED_VERSION,
   FactoryReadError,
   FactoryReadRunner,
@@ -29,7 +30,13 @@ import type { FactoryStoreReader } from "./workspaces.ts";
 // Runner-facing primitives are re-exported here so a transport adapter added
 // beside the CLI one (http-store.ts) never imports ./runner itself: the
 // boundary test keeps the runner class and its process adapter in one place.
-export { BD_READ_BUDGETS, buildChildEnvironment, FactoryReadError, FACTORY_PINNED_VERSION };
+export {
+  BD_READ_BUDGETS,
+  buildChildEnvironment,
+  FactoryReadError,
+  FACTORY_MINIMUM_BD_VERSION,
+  FACTORY_PINNED_VERSION,
+};
 export type {
   FactoryReadBudgets,
   FactoryReadRequest,

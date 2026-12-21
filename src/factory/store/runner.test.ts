@@ -308,19 +308,13 @@ describe("bd read runner", () => {
     await expect(runner.shutdown()).resolves.toBeUndefined();
   });
 
-  it("pins the CLI version banner", async () => {
+  it("accepts the minimum and newer CLI version banners", async () => {
     await expect(track(runnerFor("ok")).verifyVersion()).resolves.toBe("1.3.4");
+    await expect(track(runnerFor("homebrewversion")).verifyVersion()).resolves.toBe("1.4.0");
+    await expect(track(runnerFor("futureversion")).verifyVersion()).resolves.toBe("2.1.0");
 
     const mismatch = track(runnerFor("wrongversion"));
     await expect(mismatch.verifyVersion()).rejects.toMatchObject({ code: "unsupported_version" });
-  });
-
-  it("extracts a Homebrew version but still refuses the unsupported release", async () => {
-    const homebrew = track(runnerFor("homebrewversion"));
-    await expect(homebrew.verifyVersion()).rejects.toMatchObject({
-      code: "unsupported_version",
-      message: expect.stringContaining("Detected 1.4.0"),
-    });
   });
 
   it("fails closed on malformed version banners", async () => {

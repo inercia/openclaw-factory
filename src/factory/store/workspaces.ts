@@ -15,11 +15,11 @@ import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
 import {
-  FACTORY_PINNED_VERSION,
   type FactoryReadFailureCode,
   type FactoryReadRequest,
   type FactoryReadResult,
 } from "./runner.ts";
+import { FACTORY_MINIMUM_BD_VERSION, isBdVersionSupported } from "./bd-version.ts";
 
 /** Minimal reader surface; every store client satisfies it structurally. */
 export interface FactoryStoreReader {
@@ -361,10 +361,10 @@ export class WorkspaceRegistry {
     const context = await this.readObject("context", descriptor, reader);
 
     const bdVersion = requireString(context, "bd_version", workspaceId);
-    if (bdVersion !== FACTORY_PINNED_VERSION) {
+    if (!isBdVersionSupported(bdVersion)) {
       throw new WorkspaceError(
         "version_mismatch",
-        `bd ${bdVersion} is not the pinned ${FACTORY_PINNED_VERSION}`,
+        `bd ${bdVersion} is older than the minimum ${FACTORY_MINIMUM_BD_VERSION} or malformed`,
         workspaceId,
       );
     }

@@ -5,7 +5,8 @@ import {
   type FactoryStartupPreflightResult,
 } from "../../shared/startup-preflight.ts";
 import {
-  FACTORY_PINNED_VERSION,
+  FACTORY_MINIMUM_BD_VERSION,
+  isBdVersionSupported,
   parseBdVersionBanner,
   unsupportedBdVersionMessage,
 } from "./bd-version.ts";
@@ -92,16 +93,16 @@ export class FactoryStartupPreflight {
       return this.failure(workspaceId, checkedAt(), {
         code: "bd_version_unsupported",
         message: unsupportedBdVersionMessage(),
-        requiredVersion: FACTORY_PINNED_VERSION,
+        requiredVersion: FACTORY_MINIMUM_BD_VERSION,
         helpUrl: BD_PINNED_INSTALL_URL,
       });
     }
-    if (detectedBd !== FACTORY_PINNED_VERSION) {
+    if (!isBdVersionSupported(detectedBd)) {
       return this.failure(workspaceId, checkedAt(), {
         code: "bd_version_unsupported",
         message: unsupportedBdVersionMessage(detectedBd),
         detectedVersion: detectedBd,
-        requiredVersion: FACTORY_PINNED_VERSION,
+        requiredVersion: FACTORY_MINIMUM_BD_VERSION,
         helpUrl: BD_PINNED_INSTALL_URL,
       });
     }
