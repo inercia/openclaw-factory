@@ -527,11 +527,30 @@ describe("HttpStoreClient writes", () => {
     const result = await client.write("board", {
       kind: "status",
       id: "ob-4",
-      status: "closed",
+      status: "blocked",
       expectedStatus: "open",
     });
     expect(result.ok).toBe(false);
     expect(requests.filter((entry) => entry.method === "PATCH")).toHaveLength(1);
+  });
+
+  it("delegates closure to the CLI close command", async () => {
+    const { baseUrl, requests } = await fakeServer((request) => {
+      if (request.path === "/v0/beads/context") return { body: contextBody() };
+      return { status: 500, body: {} };
+    });
+    const fallback = fakeFallback();
+    const client = clientFor(baseUrl, { fallback: fallback.client });
+    const request = {
+      kind: "status" as const,
+      id: "ob-4",
+      status: "closed" as const,
+      expectedStatus: "blocked" as const,
+    };
+
+    expect((await client.write("board", request)).ok).toBe(true);
+    expect(fallback.write).toHaveBeenCalledWith("board", request);
+    expect(requests.filter((entry) => entry.method === "PATCH")).toHaveLength(0);
   });
 
   it("refuses a write when the actor is missing", async () => {
@@ -673,7 +692,12 @@ describe("HttpStoreClient supervised endpoint behaviour", () => {
     expect((await client.read("board", { command: "list" })).ok).toBe(true);
 
     await closeServer(first.server);
-    const written = await client.write("board", { kind: "status", id: "ob-4", status: "closed" });
+    const written = await client.write("board", {
+      kind: "status",
+      id: "ob-4",
+      status: "blocked",
+      expectedStatus: "open",
+    });
     expect(written.ok).toBe(false);
     expect(fallback.write).not.toHaveBeenCalled();
   });

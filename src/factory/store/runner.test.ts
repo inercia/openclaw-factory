@@ -232,6 +232,21 @@ describe("bd read runner", () => {
     expect(lines).toEqual(["start list", "end list", "start update", "end update"]);
   });
 
+  it("routes closed status writes through the dedicated bd close command", async () => {
+    const runner = track(runnerFor("record"));
+    const result = await runner.write("ws", {
+      kind: "status",
+      id: "fx-1",
+      status: "closed",
+      expectedStatus: "blocked",
+      reason: "verified completion",
+    });
+
+    expect(result.ok).toBe(true);
+    const argv = JSON.parse(readFileSync(join(scratch, "record", "argv.json"), "utf8"));
+    expect(argv).toMatchObject({ command: "close", readonly: false, sandbox: true });
+  });
+
   it("admits a write when the store read queue is full", async () => {
     const runner = track(
       runnerFor("priority", {

@@ -527,6 +527,19 @@ export function buildWriteArguments(request: FactoryWriteRequest): string[] | Co
           throw new WriteCommandError("INVALID_REQUEST", "Close reason has control characters");
         }
       }
+      // `bd update --status closed` is a generic field update. Beads treats a
+      // live blocker as a close refusal there and expects the dedicated close
+      // command (without --force) to run its normal closure checks. Keep the
+      // status guard at the Gateway and use `close` as the authoritative
+      // command so a blocked ticket can actually be closed from the board.
+      if (status === "closed") {
+        return [
+          "close",
+          id,
+          ...(reason ? ["--reason", reason] : []),
+          "--json",
+        ];
+      }
       return [
         "update",
         id,
