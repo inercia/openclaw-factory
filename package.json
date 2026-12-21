@@ -1,6 +1,6 @@
 {
   "name": "openclaw-factory",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "description": "Guarded Factory work board with sessions, delivery tracking and optional writes for OpenClaw and the native bd CLI.",
   "keywords": [
